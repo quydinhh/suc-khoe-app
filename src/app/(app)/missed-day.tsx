@@ -12,10 +12,7 @@ export function MissedDay({ day, session }: { day: string; session: Session }) {
   const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
   return (
     <Card className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold">Hôm qua có lịch {sessionInText(session)}. Bạn có tập không?</h2>
-        <p className="text-sm text-muted">Không tập thì app dời buổi này sang ngày còn trống trong tuần.</p>
-      </div>
+      <h2 className="font-semibold">Hôm qua có lịch {sessionInText(session)}. Bạn có tập không?</h2>
       <PlanStatus state={state} />
       <form action={formAction}>
         <input type="hidden" name="day" value={day} />

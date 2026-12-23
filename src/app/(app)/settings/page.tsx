@@ -29,15 +29,6 @@ export default function SettingsPage() {
         </Suspense>
       </Card>
 
-      <Card className="flex flex-col gap-2">
-        <h2 className="font-semibold">Cài lên màn hình chính iPhone</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
-          <li>Mở app này bằng Safari.</li>
-          <li>Bấm nút Chia sẻ ở thanh dưới.</li>
-          <li>Chọn “Thêm vào Màn hình chính”.</li>
-        </ol>
-      </Card>
-
       <Card className="flex flex-col gap-3">
         <h2 className="font-semibold">Tài khoản</h2>
         <form action={logout}>

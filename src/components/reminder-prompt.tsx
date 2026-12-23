@@ -31,10 +31,7 @@ export function ReminderPrompt() {
 
   return (
     <Card className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold">Để app nhắc bạn</h2>
-        <p className="text-sm text-muted">Nhắc nhập số liệu buổi sáng, nhắc giờ tập, và buổi tối nếu hôm đó còn thiếu. Ngày nghỉ cũng nhắc.</p>
-      </div>
+      <h2 className="font-semibold">Nhắc nhập số liệu và giờ tập</h2>
       <EnableReminders state={state} onChange={setState} />
       <button type="button" onClick={dismiss} className="h-11 text-sm font-medium text-muted">
         Để sau

@@ -30,7 +30,7 @@ describe("describeChanges", () => {
 describe("noteText", () => {
   it("turns a day index into that week's date", () => {
     expect(noteText({ code: "strength_before_match", day: 0 }, MONDAY)).toBe(
-      "Thứ Hai 21/12: hôm sau có buổi cường độ cao, giữ bài chân ở RPE 7.",
+      "Thứ Hai 21/12: hôm sau có buổi nặng, tập chân dừng khi còn 3 lần.",
     );
   });
 

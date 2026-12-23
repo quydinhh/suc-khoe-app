@@ -45,7 +45,7 @@ export function noteText(note: PlanNote, monday: string): string {
     case "few_high_intensity":
       return `Tuần này chỉ có ${note.count} buổi cường độ cao, mục tiêu là 2.`;
     case "strength_before_match":
-      return `${formatDayShortVi(addDays(monday, note.day))}: hôm sau có buổi cường độ cao, giữ bài chân ở RPE 7.`;
+      return `${formatDayShortVi(addDays(monday, note.day))}: hôm sau có buổi nặng, tập chân dừng khi còn 3 lần.`;
     case "back_to_back_high_intensity":
       return `${formatDayShortVi(addDays(monday, note.day))}: hai buổi cường độ cao liền nhau, ngủ đủ và giãn cơ kỹ.`;
   }

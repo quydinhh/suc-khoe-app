@@ -27,16 +27,12 @@ export type Prescription = {
   rest?: number | Range;
   /** Short addition to the target, such as "không tạ". */
   note?: string;
-  /** Why the exercise is in this session. */
-  why?: string;
   alternatives?: readonly Alternative[];
 };
 
 export type Block =
   | { kind: "steps"; title: string; meta?: string; note?: string; steps: readonly Step[] }
   | { kind: "exercises"; title: string; meta?: string; note?: string; items: readonly Prescription[] };
-
-export type Source = { text: string; url: string };
 
 export type SessionGuide = {
   tone: Tone;
@@ -45,10 +41,7 @@ export type SessionGuide = {
   /** Shortest and longest usual duration in minutes, or null when there is nothing to time. */
   minutes: readonly [number, number] | null;
   effort: string;
-  goal: string;
-  focus: readonly string[];
   blocks: readonly Block[];
-  sources?: readonly Source[];
 };
 
 /** Title of the block that makes up the session itself, as opposed to extras. */
@@ -87,9 +80,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
     tone: "strength",
     load: 2,
     minutes: [55, 65],
-    effort: "RPE 7–8",
-    goal: "Sức mạnh toàn thân với các bài tạ đòn chính. Mỗi hiệp dừng khi còn dư 2–3 lần, không tập đến thất bại.",
-    focus: ["Đùi trước", "Đùi sau", "Ngực", "Xô"],
+    effort: "dừng khi còn 2–3 lần",
     blocks: [
       GYM_WARM_UP,
       {
@@ -155,39 +146,27 @@ export const GUIDES: Record<Session, SessionGuide> = {
       {
         kind: "exercises",
         title: "Bổ trợ cho sân 5",
-        note: "Chọn một bài khi còn sức. Bỏ qua nếu hôm sau có trận.",
+        note: "Chọn một bài. Bỏ qua nếu mai có trận.",
         items: [
           {
             exercise: "lying-leg-curl",
             target: { sets: 2, amount: [10, 12] },
             rest: 60,
-            why: "Đùi sau chịu tải lớn khi bứt tốc. Có người giữ chân thì thay bằng Nordic curl 2 × 5, hạ người thật chậm.",
+            note: "hoặc Nordic curl 2 × 5",
           },
           {
             exercise: "side-plank",
             target: { sets: 2, amount: 30, unit: "seconds", side: "bên" },
             rest: 45,
-            why: "Giữ thân vững khi tì đè và đổi hướng.",
           },
           {
             exercise: "lateral-squat",
             target: { sets: 2, amount: 8, side: "bên" },
             rest: 60,
-            why: "Tập đẩy ngang, hướng mà squat và chạy thẳng không có.",
           },
         ],
       },
       GYM_COOL_DOWN,
-    ],
-    sources: [
-      {
-        text: "Phân tích gộp 15 nghiên cứu (8.459 người): chương trình có Nordic curl giảm khoảng một nửa số chấn thương đùi sau.",
-        url: "https://search.pedro.org.au/search-results/record-detail/56553",
-      },
-      {
-        text: "Hướng dẫn tập kháng lực của ACSM: khi làm dư được 1–2 lần so với mục tiêu thì tăng tạ 2–10%. App tính mức tạ đề xuất theo mốc này.",
-        url: "https://pubmed.ncbi.nlm.nih.gov/19204579/",
-      },
     ],
   },
 
@@ -195,9 +174,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
     tone: "strength",
     load: 2,
     minutes: [55, 65],
-    effort: "RPE 7–8",
-    goal: "Sức mạnh một chân, mông và háng, sát với chạy và đổi hướng trên sân. Dừng khi còn dư 2–3 lần.",
-    focus: ["Mông", "Háng", "Vai", "Lưng giữa"],
+    effort: "dừng khi còn 2–3 lần",
     blocks: [
       GYM_WARM_UP,
       {
@@ -247,7 +224,6 @@ export const GUIDES: Record<Session, SessionGuide> = {
             exercise: "copenhagen-plank",
             target: { sets: [2, 3], amount: [20, 30], unit: "seconds", side: "bên" },
             rest: 45,
-            why: "Bài đáng giữ nhất cho người đá banh vì tập thẳng vào cơ khép háng.",
             alternatives: [
               { exercise: "adductor-machine", when: "Mới tập hoặc háng đang mỏi." },
               { exercise: "cable-adduction", when: "Muốn tập háng ở tư thế đứng." },
@@ -264,39 +240,26 @@ export const GUIDES: Record<Session, SessionGuide> = {
       {
         kind: "exercises",
         title: "Bổ trợ cho sân 5",
-        note: "Chọn một bài khi còn sức. Bỏ qua nếu hôm sau có trận.",
+        note: "Chọn một bài. Bỏ qua nếu mai có trận.",
         items: [
           {
             exercise: "step-up",
             target: { sets: 2, amount: 8, side: "chân" },
             rest: 60,
-            why: "Lực đạp một chân khi bứt tốc từ đứng yên.",
           },
           {
             exercise: "ab-rollout",
             target: { sets: 2, amount: 8 },
             rest: 60,
-            why: "Giữ thân không gập khi sút và tranh chấp.",
           },
           {
             exercise: "back-extension",
             target: { sets: 2, amount: 12 },
             rest: 60,
-            why: "Lưng dưới và đùi sau bền hơn ở cuối trận.",
           },
         ],
       },
       GYM_COOL_DOWN,
-    ],
-    sources: [
-      {
-        text: "Thử nghiệm trên 35 đội bóng Na Uy: nhóm tập bài khép háng Copenhagen có nguy cơ gặp vấn đề ở háng thấp hơn 41%.",
-        url: "https://research.regionh.dk/en/publications/the-adductor-strengthening-programme-prevents-groin-problems-amon/",
-      },
-      {
-        text: "Hướng dẫn tập kháng lực của ACSM: khi làm dư được 1–2 lần so với mục tiêu thì tăng tạ 2–10%. App tính mức tạ đề xuất theo mốc này.",
-        url: "https://pubmed.ncbi.nlm.nih.gov/19204579/",
-      },
     ],
   },
 
@@ -304,9 +267,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
     tone: "intense",
     load: 3,
     minutes: [75, 90],
-    effort: "RPE 8–9",
-    goal: "Trận sân 5 là buổi nặng nhất tuần. Khởi động đủ để vào trận không bị cứng và ít chấn thương hơn.",
-    focus: ["Bứt tốc", "Đổi hướng", "Sức bền"],
+    effort: "rất nặng",
     blocks: [
       {
         kind: "steps",
@@ -322,7 +283,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
         kind: "exercises",
         title: "Kích hoạt cơ",
         meta: "6–8 phút",
-        note: "Tập ngay trên sân, không dùng tạ dù hình vẽ có tạ.",
+        note: "Không dùng tạ.",
         items: [
           { exercise: "plank", target: { sets: 2, amount: 30, unit: "seconds" } },
           { exercise: "side-plank", target: { sets: 2, amount: 20, unit: "seconds", side: "bên" } },
@@ -351,29 +312,21 @@ export const GUIDES: Record<Session, SessionGuide> = {
         ],
       },
     ],
-    sources: [
-      {
-        text: "Thử nghiệm trên 71 người chơi futsal nghiệp dư: nhóm khởi động theo FIFA 11+ có 6,5 chấn thương mỗi 1.000 giờ, nhóm còn lại 11,6.",
-        url: "https://www.bisp-surf.de/Record/PU202010009266",
-      },
-    ],
   },
 
   match_sim: {
     tone: "intense",
     load: 3,
     minutes: [40, 50],
-    effort: "Nặng, thở gấp ở đoạn nhanh",
-    goal: "Thay cho trận đấu: chạy nhanh ngắn, hồi chưa hết rồi chạy tiếp, giống nhịp sân 5.",
-    focus: ["Sức bền tốc độ", "Hồi phục nhanh"],
+    effort: "nặng",
     blocks: [
       {
         kind: "exercises",
         title: "Bổ trợ sau khi chạy",
         note: "Chỉ làm khi chân còn khỏe.",
         items: [
-          { exercise: "standing-calf-raise", target: { sets: 2, amount: 15 }, rest: 45, why: "Bắp chân chịu tải lớn khi chạy biến tốc." },
-          { exercise: "side-plank", target: { sets: 2, amount: 30, unit: "seconds", side: "bên" }, rest: 45, why: "Giữ thân vững khi chân đã mỏi." },
+          { exercise: "standing-calf-raise", target: { sets: 2, amount: 15 }, rest: 45 },
+          { exercise: "side-plank", target: { sets: 2, amount: 30, unit: "seconds", side: "bên" }, rest: 45 },
         ],
       },
       {
@@ -383,21 +336,13 @@ export const GUIDES: Record<Session, SessionGuide> = {
         steps: [{ name: "Bắp chân, đùi sau", dose: "45 giây mỗi bên" }],
       },
     ],
-    sources: [
-      {
-        text: "Thử nghiệm trên 19 cầu thủ trẻ: tập thêm bài 4 × 4 phút hai lần mỗi tuần trong 8 tuần, quãng đường chạy trong trận tăng 20% và số lần chạy nước rút tăng gấp đôi.",
-        url: "https://pubmed.ncbi.nlm.nih.gov/11689745/",
-      },
-    ],
   },
 
   zone2: {
     tone: "easy",
     load: 1,
     minutes: [40, 55],
-    effort: "RPE 3–4",
-    goal: "Xây nền sức bền mà không làm mệt thêm. Nói được cả câu dài là đúng mức.",
-    focus: ["Sức bền nền", "Hồi phục", "Độ linh hoạt"],
+    effort: "nhẹ, vẫn nói chuyện được",
     blocks: [
       {
         kind: "steps",
@@ -440,8 +385,6 @@ export const GUIDES: Record<Session, SessionGuide> = {
     load: 0,
     minutes: null,
     effort: "Không tập",
-    goal: "Cơ thể khỏe lên trong lúc nghỉ. Ngày này không cần bù buổi nào.",
-    focus: ["Ngủ", "Ăn đủ", "Đi lại nhẹ"],
     blocks: [
       {
         kind: "steps",

@@ -27,19 +27,24 @@ export type CoachInput = {
 };
 
 const HOUR_MS = 3_600_000;
-/** Adults need at least this much sleep (American Academy of Sleep Medicine). */
+/** Adults need at least this much sleep (Watson et al. 2015). */
 const SLEEP_GOAL = 7 * 60;
 
 /** Local wall-clock time as a number, only for comparing with others of its kind. */
 const wallClock = (day: string, time: string) => Date.parse(`${day}T${time.slice(0, 5)}:00Z`);
 
-/** Hours until the watch considers the last match or run recovered from. */
-export function recoveryLeft(workouts: readonly Workout[], day: string, time: string): { workout: Workout; hours: number } | null {
-  const workout = workouts.find((w) => w.recoveryHours !== null);
-  if (!workout || workout.recoveryHours === null) return null;
-  const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000 + workout.recoveryHours * HOUR_MS;
-  const hours = Math.ceil((end - wallClock(day, time)) / HOUR_MS);
-  return hours > 0 ? { workout, hours } : null;
+/**
+ * Leg strength is still down 72 hours after a match (Silva et al. 2018). The
+ * first two days are the ones worth a warning; after that it is a few percent.
+ */
+const RECOVERY_HOURS = 48;
+
+/** The last match or match-like session, if it ended so recently that the legs are not back yet. */
+export function unrecovered(workouts: readonly Workout[], day: string, time: string): Workout | null {
+  const workout = workouts.find((w) => isHighIntensity(w.session));
+  if (!workout) return null;
+  const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000;
+  return wallClock(day, time) - end < RECOVERY_HOURS * HOUR_MS ? workout : null;
 }
 
 /** What a coach would bring up today, most important first. Pure. */
@@ -61,21 +66,18 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
       tone: "act",
       title: isStrength(row.session) ? `Ghi lại ${SESSION_LABEL[row.session]} ${when}` : `Gửi ảnh ${sessionInText(row.session)} ${when}`,
       text: isStrength(row.session)
-        ? "Chưa có số kí và số lần, nên buổi sau app chưa biết tăng tạ thế nào."
-        : "Có nhịp tim của buổi này app mới biết bạn cần nghỉ bao lâu và lần sau chạy nhanh cỡ nào.",
+        ? "Cần số kí và số lần để tính mức tạ buổi sau."
+        : "Cần nhịp tim để tính buổi sau.",
       href: `/workouts/${row.session}?day=${row.day}`,
     });
   }
 
-  const recovery = recoveryLeft(workouts, day, time);
-  if (recovery && trainsToday && GUIDES[today.session].load >= 2) {
-    const after = `${sessionInText(recovery.workout.session)} ${formatDayShortVi(recovery.workout.day)}`;
+  const hard = unrecovered(workouts, day, time);
+  if (hard && hard.day !== day && trainsToday && GUIDES[today.session].load >= 2) {
     notes.push({
       tone: "watch",
-      title: `Còn khoảng ${recovery.hours} giờ nữa mới hồi phục hết`,
-      text: isStrength(today.session)
-        ? `Đồng hồ tính từ buổi ${after}. Hôm nay bài chân dừng ở RPE 6–7, phần tay và ngực tập bình thường.`
-        : `Đồng hồ tính từ buổi ${after}. Nếu chân còn nặng thì đổi hôm nay sang Zone 2 hoặc nghỉ.`,
+      title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${formatDayShortVi(hard.day)}`,
+      text: isStrength(today.session) ? "Bài chân dừng khi còn làm thêm được 3–4 lần." : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
     });
   }
 
@@ -85,7 +87,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
     notes.push({
       tone: "watch",
       title: "Bạn đang thiếu ngủ",
-      text: `${recent.length} đêm gần nhất trung bình ${formatDurationVi(sleep)}, trong khi người lớn cần ít nhất 7 giờ. Tối nay đi ngủ sớm hơn ${formatDurationVi(Math.min(90, Math.ceil((SLEEP_GOAL - sleep) / 15) * 15))}.`,
+      text: `Trung bình ${formatDurationVi(sleep)}, cần ít nhất 7 giờ. Tối nay ngủ sớm hơn ${formatDurationVi(Math.min(90, Math.ceil((SLEEP_GOAL - sleep) / 15) * 15))}.`,
     });
   }
 
@@ -93,7 +95,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
     notes.push({
       tone: "good",
       title: increases.length === 1 ? "Hôm nay tăng một bài" : `Hôm nay tăng ${increases.length} bài`,
-      text: `${increases.join(", ")}. Mức mới đã điền sẵn trong giáo án.`,
+      text: `${increases.join(", ")}. Đã điền sẵn.`,
       href: `/workouts/${today.session}?day=${day}`,
     });
   }
@@ -140,14 +142,14 @@ export function weekStats(days: readonly CoachDay[], logs: readonly ExerciseSetL
 }
 
 /** The week in a few sentences. `daysLeft` counts today when it is not over. Pure. */
-export function weekVerdict(days: readonly CoachDay[], day: string, current: WeekStats, previous: WeekStats | null): CoachNote[] {
+export function weekVerdict(days: readonly CoachDay[], day: string): CoachNote[] {
   const notes: CoachNote[] = [];
   const missed = days.filter((row) => row.day < day && row.session !== "rest" && !row.busy && !row.done);
   if (missed.length > 0) {
     notes.push({
       tone: "act",
       title: `${missed.length} buổi chưa rõ có tập không`,
-      text: `${missed.map((row) => `${SESSION_LABEL[row.session]} ${formatDayShortVi(row.day)}`).join(", ")}. Đánh dấu đã tập hoặc báo nghỉ để app xếp lại.`,
+      text: `${missed.map((row) => `${SESSION_LABEL[row.session]} ${formatDayShortVi(row.day)}`).join(", ")}. Đánh dấu đã tập hoặc báo nghỉ.`,
       href: "/plan",
     });
   }
@@ -155,16 +157,7 @@ export function weekVerdict(days: readonly CoachDay[], day: string, current: Wee
   const strength = days.filter((row) => row.done && isStrength(row.session)).length;
   const intense = days.filter((row) => row.done && isHighIntensity(row.session)).length;
   if (strength >= 2 && intense >= 2) {
-    notes.push({ tone: "good", title: "Đủ cả sức mạnh lẫn sức bền", text: "Tuần này bạn đã có hai buổi tạ và hai buổi cường độ cao, đúng mục tiêu." });
-  }
-
-  if (previous && previous.tonnage > 0 && current.tonnage > 0) {
-    const change = Math.round((current.tonnage / previous.tonnage - 1) * 100);
-    if (change >= 30) {
-      notes.push({ tone: "watch", title: `Khối lượng tạ tăng ${change}%`, text: "Tăng nhanh như vậy dễ mỏi dồn. Tuần sau giữ nguyên mức này trước khi tăng tiếp." });
-    } else if (change >= 1) {
-      notes.push({ tone: "good", title: `Khối lượng tạ tăng ${change}%`, text: "Tăng đều như vậy là đúng nhịp." });
-    }
+    notes.push({ tone: "good", title: "Đủ cả sức mạnh lẫn sức bền", text: "Hai buổi tạ, hai buổi cường độ cao." });
   }
 
   const left = days.filter((row) => row.day >= day && row.session !== "rest" && !row.busy && !row.done);

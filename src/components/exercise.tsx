@@ -86,7 +86,6 @@ export function ExerciseRow({ id, note, children }: { id: ExerciseId; note?: str
       <div className="flex flex-col gap-3 pb-4">
         {children}
         <ExerciseFrames id={id} />
-        {note ? <p className="text-sm text-muted">{summary}</p> : null}
         <MuscleChips id={id} />
         <Cues id={id} />
       </div>

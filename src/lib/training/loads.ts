@@ -10,10 +10,10 @@ export type Load =
   | { kind: "bodyweight" }
   | { kind: "hold" };
 
-const barbell = (step: number): Load => ({ kind: "weight", hint: "tổng cả thanh đòn", step, grain: 2.5, bar: 20 });
+const barbell = (step: number): Load => ({ kind: "weight", hint: "cả đòn", step, grain: 2.5, bar: 20 });
 const dumbbell = (step: number): Load => ({ kind: "weight", hint: "mỗi tay", step, grain: 1 });
-const stack = (step: number): Load => ({ kind: "weight", hint: "số trên cọc tạ", step, grain: 2.5 });
-const plates = (step: number): Load => ({ kind: "weight", hint: "tổng đĩa tạ", step, grain: 2.5 });
+const stack = (step: number): Load => ({ kind: "weight", hint: "cọc tạ", step, grain: 2.5 });
+const plates = (step: number): Load => ({ kind: "weight", hint: "đĩa tạ", step, grain: 2.5 });
 const bodyweight: Load = { kind: "bodyweight" };
 const hold: Load = { kind: "hold" };
 
@@ -45,7 +45,7 @@ export const LOADS: Record<ExerciseId, Load> = {
   "t-bar-row": plates(5),
   "dumbbell-curl": dumbbell(1),
   // Curl bars weigh anything from 7 to 20 kg.
-  "barbell-curl": { kind: "weight", hint: "tổng cả thanh đòn", step: 2.5, grain: 2.5 },
+  "barbell-curl": { kind: "weight", hint: "cả đòn", step: 2.5, grain: 2.5 },
   "hammer-curl": dumbbell(1),
   "rope-hammer-curl": stack(2.5),
   plank: hold,

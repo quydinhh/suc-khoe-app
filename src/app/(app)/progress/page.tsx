@@ -51,7 +51,7 @@ async function Progress() {
   const days = week?.days ?? [];
   const current = weekStats(days, logs, activities);
   const previous = lastWeek.length > 0 ? weekStats(lastWeek, logs, activities) : null;
-  const verdict = weekVerdict(days, day, current, previous);
+  const verdict = weekVerdict(days, day);
 
   return (
     <>
@@ -98,7 +98,7 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
     <Card>
       <h2 className="font-semibold">Mức tạ từng bài</h2>
       {lifts.length === 0 ? (
-        <p className="mt-1 text-sm text-muted">Chưa có bài nào. Ghi số kí và số lần trong buổi tạ, mức của từng bài sẽ hiện ở đây.</p>
+        <p className="mt-1 text-sm text-muted">Chưa có bài nào.</p>
       ) : (
         <ul className="mt-1 divide-y divide-border">
           {lifts.map((lift) => (
@@ -152,7 +152,7 @@ function Workouts({ activities }: { activities: readonly Activity[] }) {
     <Card>
       <h2 className="font-semibold">Trận đấu và buổi chạy</h2>
       {activities.length === 0 ? (
-        <p className="mt-1 text-sm text-muted">Chưa có buổi nào. Chọn ảnh chia sẻ từ Huawei Health, kể cả của các buổi cũ.</p>
+        <p className="mt-1 text-sm text-muted">Chưa có buổi nào.</p>
       ) : (
         <ul className="mt-1 divide-y divide-border">
           {activities.slice(0, SHOWN).map((activity) => (

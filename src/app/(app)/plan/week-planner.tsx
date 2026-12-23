@@ -88,10 +88,7 @@ export function WeekPlanner({
 
       {editable ? (
         <Card className="flex flex-col gap-3">
-          <div>
-            <h2 className="font-semibold">Ngày làm coach tuần này</h2>
-            <p className="text-sm text-muted">Chọn nhanh ở đây, hoặc bật tắt trong phần Đổi lịch của từng ngày.</p>
-          </div>
+          <h2 className="font-semibold">Ngày làm coach tuần này</h2>
           <form action={formAction}>
             <input type="hidden" name="monday" value={monday} />
             <fieldset disabled={pending} className="grid grid-cols-3 gap-2">
@@ -154,7 +151,7 @@ function DayCard({
               {SESSION_LABEL[day.session]}
             </span>
             <span className="block text-sm text-muted">
-              {guide.minutes ? `${formatMinutes(guide.minutes)}, ${guide.effort}` : "Nghỉ hẳn hoặc đi bộ nhẹ"}
+              {guide.minutes ? formatMinutes(guide.minutes) : "Nghỉ hẳn hoặc đi bộ nhẹ"}
             </span>
           </span>
           <Chevron className="-rotate-90" />
@@ -186,15 +183,7 @@ function DayCard({
               +{exercises.length - PREVIEW}
             </span>
           </span>
-        ) : day.session === "rest" ? null : (
-          <span className="flex flex-wrap gap-1.5">
-            {guide.focus.map((focus) => (
-              <span key={focus} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-muted">
-                {focus}
-              </span>
-            ))}
-          </span>
-        )}
+        ) : null}
 
         {day.reached && !day.busy && day.session !== "rest" ? (
           <span className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent">
@@ -285,7 +274,7 @@ function DayControls({ day }: { day: PlannerDay }) {
             {day.manual ? <OpButton value={planOp.session(null)}>Để app tự xếp</OpButton> : null}
           </div>
           {day.manual ? (
-            <p className="text-xs text-muted">Bạn đã tự chọn buổi này nên app sẽ không dời nó.</p>
+            <p className="text-xs text-muted">Buổi bạn tự chọn, app không dời.</p>
           ) : null}
         </div>
       )}

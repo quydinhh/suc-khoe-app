@@ -61,7 +61,7 @@ export function QuickUpdate({
       {wanted.length > 0 ? (
         <div className="flex flex-col gap-2">
           <PhotoInboxButton today={today} label="Chọn ảnh Huawei Health" />
-          <p className="text-xs text-muted">Còn thiếu ảnh {wanted.join(", ")}. Chọn nhiều ảnh cùng lúc cũng được.</p>
+          <p className="text-xs text-muted">Còn thiếu: {wanted.join(", ")}.</p>
         </div>
       ) : null}
       {unrated

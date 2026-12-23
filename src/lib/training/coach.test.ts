@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
-import { dailyNotes, recoveryLeft, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
+import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Workout } from "./conditioning";
 import { liftHistories } from "./lifts";
 import { resultLines } from "./results";
@@ -31,12 +31,8 @@ describe("workout review", () => {
   });
 
   it("tells an easy run apart from one that replaces a match", () => {
-    expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("còn nhẹ") }]);
+    expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("Còn nhẹ so với trận thật") }]);
     expect(reviewWorkout(HARD_RUN, [MATCH])).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
-  });
-
-  it("warns about a long recovery", () => {
-    expect(reviewWorkout(MATCH, []).at(-1)).toMatchObject({ tone: "watch", text: expect.stringContaining("60 giờ") });
   });
 
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
@@ -46,7 +42,7 @@ describe("workout review", () => {
   });
 
   it("takes easy running and match targets from the peak", () => {
-    expect(planFor("zone2", [MATCH])?.targets[0].value).toBe("108–135");
+    expect(planFor("zone2", [MATCH])?.targets[0].value).toBe("115–137");
     expect(planFor("football", [MATCH])?.targets).toHaveLength(3);
     expect(planFor("zone2", [])).toBeNull();
   });
@@ -69,10 +65,10 @@ describe("dailyNotes", () => {
     expect(titles({ logs: [squat("2026-11-16", 60)], workouts: [MATCH] })).toEqual([expect.stringContaining("Nhận xét đá banh")]);
   });
 
-  it("warns before a hard session while the last match is not recovered from", () => {
-    expect(recoveryLeft([MATCH], "2026-11-19", "09:00")).toMatchObject({ hours: 24 });
-    expect(recoveryLeft([MATCH], "2026-11-21", "09:00")).toBeNull();
-    expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Còn khoảng 24 giờ nữa mới hồi phục hết");
+  it("warns before a hard session within two days of a match", () => {
+    expect(unrecovered([MATCH], "2026-11-19", "09:00")).toBe(MATCH);
+    expect(unrecovered([MATCH], "2026-11-20", "09:00")).toBeNull();
+    expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
   });
 
   it("notices short nights", () => {
@@ -92,10 +88,8 @@ describe("week numbers", () => {
     expect(stats).toEqual({ planned: 4, done: 2, tonnage: 960, hardMinutes: 32, calories: 0 });
   });
 
-  it("points out open days and the change in tonnage", () => {
-    const current = { planned: 4, done: 2, tonnage: 1320, hardMinutes: 32, calories: 0 };
-    const verdict = weekVerdict(DAYS, "2026-11-20", current, { ...current, tonnage: 960 });
-    expect(verdict.map((note) => note.title)).toEqual(["1 buổi chưa rõ có tập không", "Khối lượng tạ tăng 38%", "Còn 1 buổi trong tuần"]);
+  it("points out open days", () => {
+    expect(weekVerdict(DAYS, "2026-11-20").map((note) => note.title)).toEqual(["1 buổi chưa rõ có tập không", "Còn 1 buổi trong tuần"]);
   });
 
   it("shows results in program order and lifts from old to new", () => {

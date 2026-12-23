@@ -26,7 +26,7 @@ export function ActivityEditor({
   return (
     <>
       <Card className="flex flex-col gap-3">
-        <p className="text-sm text-muted">Trong Huawei Health, mở buổi tập, bấm chia sẻ và lưu thành ảnh dài. Chọn ảnh đó ở đây, app tự điền số.</p>
+        <p className="text-sm text-muted">Dùng ảnh dài từ nút chia sẻ của buổi tập trong Huawei Health.</p>
         <PhotoButton
           maxDay={maxDay}
           summary={summary}

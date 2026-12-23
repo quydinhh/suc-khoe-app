@@ -66,7 +66,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted">Thông báo có thể tới trễ tối đa khoảng 15 phút.</p>
+      <p className="text-xs text-muted">Có thể trễ khoảng 15 phút.</p>
 
       {state === "on" ? (
         <div className="grid grid-cols-2 gap-2">

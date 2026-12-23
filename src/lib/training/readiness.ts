@@ -16,7 +16,10 @@ export function readinessBand(score: number): ReadinessBand {
   return BANDS.find((band) => score >= band.min) ?? BANDS[BANDS.length - 1];
 }
 
-export type MorningState = { readiness: number | null; energy: number | null; soreness: number | null };
+export type MorningState = { readiness: number | null; energy: number | null; soreness: number | null; sleepMinutes: number | null };
+
+/** Performance drops measurably after a night this short (Craven et al. 2022). */
+const SHORT_NIGHT = 6 * 60;
 
 /** From training as planned down to leaving it for another day. */
 const LEVELS = ["full", "steady", "reduced", "recover"] as const;
@@ -30,17 +33,27 @@ export type Advice = {
   offerEasy: boolean;
 };
 
-function levelFor({ readiness, energy, soreness }: MorningState): AdviceLevel | null {
-  if (readiness === null && energy === null && soreness === null) return null;
+/**
+ * No maker has published how its readiness score is worked out, let alone
+ * validated it (Doherty et al. 2025), while how athletes say they feel tracks
+ * training load better than objective measures do (Saw et al. 2016). So the
+ * score sets the starting point and the owner's own rating moves it.
+ */
+function levelFor({ readiness, energy, soreness, sleepMinutes }: MorningState): AdviceLevel | null {
+  const rated = energy !== null || soreness !== null;
+  if (readiness === null && !rated) return null;
 
-  let index = 0;
-  if (readiness !== null) index = readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
-  // How the owner feels can only lower the day, never overrule a poor score.
+  let index = readiness === null || readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
   const drained = energy === 1 || soreness === 5;
   const tired = energy === 2 || soreness === 4;
-  if (drained) index = Math.max(index, 3);
+  const fresh = energy !== null && energy >= 4 && soreness !== null && soreness <= 2;
+  if (drained) index = 3;
   else if (tired) index = Math.max(index + (readiness === null ? 0 : 1), 2);
-  return LEVELS[Math.min(index, LEVELS.length - 1)];
+  else if (fresh) index -= 1;
+  // A poor score alone does not cancel a session the owner feels up to.
+  else if (rated) index = Math.min(index, 2);
+  if (sleepMinutes !== null && sleepMinutes <= SHORT_NIGHT) index = Math.max(index, 1);
+  return LEVELS[Math.min(Math.max(index, 0), LEVELS.length - 1)];
 }
 
 const TITLE: Record<AdviceLevel, string> = {
@@ -53,31 +66,31 @@ const TITLE: Record<AdviceLevel, string> = {
 const STEADY_TITLE = { easy: TITLE.full, intense: "Tập như lịch, giữ sức một chút" };
 
 const STRENGTH: Record<AdviceLevel, string> = {
-  full: "Làm đủ giáo án ở RPE 7–8, theo mức tạ đề xuất ở từng bài.",
-  steady: "Làm đủ giáo án, giữ mức tạ của lần trước và dừng ở RPE 7.",
-  reduced: "Bớt một hiệp và khoảng 10% tạ ở mỗi bài chính, dừng ở RPE 6–7 và bỏ phần bổ trợ.",
-  recover: "Đổi hôm nay sang Zone 2 nhẹ, app sẽ xếp lại buổi tạ nếu tuần còn chỗ.",
+  full: "Mỗi hiệp dừng khi còn làm thêm được 2–3 lần.",
+  steady: "Giữ mức tạ lần trước, dừng khi còn 3 lần.",
+  reduced: "Đã bớt một hiệp và 10% tạ mỗi bài. Bỏ phần bổ trợ.",
+  recover: "Nên đổi hôm nay sang Zone 2 nhẹ.",
 };
 
 const FOOTBALL: Record<AdviceLevel, string> = {
   full: "Khởi động đủ rồi chơi hết sức.",
-  steady: "Khởi động đủ 15–20 phút, chia sức cho cả trận.",
-  reduced: "Khởi động kỹ hơn, xin ra nghỉ nhiều lượt và hạn chế nước rút liên tục.",
-  recover: "Cân nhắc bỏ trận này. Nếu vẫn đá thì vào sân ít phút và chơi nhẹ.",
+  steady: "Khởi động đủ, chia sức cho cả trận.",
+  reduced: "Khởi động kỹ, xin ra nghỉ nhiều lượt.",
+  recover: "Nên bỏ trận này, hoặc chỉ vào sân ít phút.",
 };
 
 const MATCH_SIM: Record<AdviceLevel, string> = {
-  full: "Chạy đủ bài theo tốc độ app đề xuất.",
-  steady: "Chạy đủ bài, app đã giảm tốc độ đi 0,5 km/h.",
-  reduced: "App đã rút bài còn một nửa và giảm 1 km/h.",
-  recover: "Đổi hôm nay sang Zone 2 nhẹ hoặc nghỉ.",
+  full: "Chạy đủ bài.",
+  steady: "Đã giảm tốc độ 0,5 km/h.",
+  reduced: "Đã rút bài còn một nửa và giảm 1 km/h.",
+  recover: "Nên đổi hôm nay sang Zone 2 nhẹ hoặc nghỉ.",
 };
 
 const EASY: Record<AdviceLevel, string> = {
-  full: "30–45 phút ở mức vẫn nói chuyện được.",
-  steady: "30–45 phút ở mức vẫn nói chuyện được.",
-  reduced: "Rút còn 20–30 phút, chọn đạp xe hoặc đi bộ.",
-  recover: "Đi bộ 20 phút và giãn cơ là đủ.",
+  full: "Giữ mức vẫn nói chuyện được.",
+  steady: "Giữ mức vẫn nói chuyện được.",
+  reduced: "Rút còn 20–30 phút.",
+  recover: "Đi bộ 20 phút là đủ.",
 };
 
 /** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */

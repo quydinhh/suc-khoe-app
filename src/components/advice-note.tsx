@@ -13,7 +13,7 @@ export function AdviceNote({ advice }: { advice: Advice }) {
     <section aria-label="Gợi ý mức tập hôm nay" className={`rounded-2xl border px-4 py-3 text-sm ${COLOR[advice.level]}`}>
       <p className="font-semibold">{advice.title}</p>
       <p>{advice.text}</p>
-      <p className="mt-1 text-xs text-muted">Theo số liệu sáng nay. Đau nhói, chóng mặt hoặc tức ngực thì dừng tập.</p>
+      {advice.offerEasy || advice.level === "recover" ? <p className="mt-1 text-xs text-muted">Đau nhói, chóng mặt hoặc tức ngực thì dừng tập.</p> : null}
     </section>
   );
 }

@@ -11,66 +11,50 @@ import { SetLogger } from "./set-logger";
 /** Given when the session can be logged: a strength session today or on an earlier day. */
 export type Logging = LoggerContext & { session: SetsInput["session"]; live: boolean };
 
-/** One part of a session: a checklist of steps or a set of exercises. */
-export function GuideBlock({ block, tone, logging }: { block: Block; tone: Tone; logging: Logging | null }) {
-  if (block.kind === "exercises") {
-    // The main lifts get full cards. Extras stay folded so they do not bury the program.
-    const main = block.items.some((item) => item.alternatives);
-    return main ? (
-      <section className="flex flex-col gap-3">
-        <BlockHeading block={block} />
-        <ol className="flex flex-col gap-3">
-          {block.items.map((item, index) => (
-            <li key={item.exercise}>
-              <ExerciseCard item={item} number={index + 1} tone={tone} logging={logging} />
-            </li>
-          ))}
-        </ol>
-      </section>
-    ) : (
-      <Card>
-        <BlockHeading block={block} />
-        <ul className="mt-1 divide-y divide-border">
-          {block.items.map((item) => (
-            <li key={item.exercise}>
-              <ExerciseRow id={item.exercise} note={[formatTarget(item.target), item.note, item.rest ? `nghỉ ${formatRest(item.rest)}` : null].filter(Boolean).join(", ")}>
-                {item.why ? <p className="text-sm">{item.why}</p> : null}
-                {logging ? <ItemLogger item={item} logging={logging} /> : null}
-              </ExerciseRow>
-            </li>
-          ))}
-        </ul>
-      </Card>
+/** One part of a session. The main lifts are always in view, everything else folds. */
+export function GuideBlock({ block, tone, logging, open }: { block: Block; tone: Tone; logging: Logging | null; open: boolean }) {
+  if (block.kind === "exercises" && block.items.some((item) => item.alternatives)) {
+    return (
+      <ol aria-label={block.title} className="flex flex-col gap-3">
+        {block.items.map((item, index) => (
+          <li key={item.exercise}>
+            <ExerciseCard item={item} number={index + 1} tone={tone} logging={logging} />
+          </li>
+        ))}
+      </ol>
     );
   }
 
   return (
-    <Card className="flex flex-col gap-3">
-      <BlockHeading block={block} />
-      <ul className="divide-y divide-border">
-        {block.steps.map((step) => (
-          <li key={step.name} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-            <span>
-              <span className="font-medium">{step.name}</span>
-              {step.detail ? <span className="block text-muted">{step.detail}</span> : null}
-            </span>
-            <span className="max-w-[45%] shrink-0 text-right text-muted">{step.dose}</span>
-          </li>
-        ))}
-      </ul>
+    <Card className="py-1!">
+      <details open={open} className="group/block">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+          <h2 className="flex-1 font-semibold">{block.title}</h2>
+          {block.meta ? <span className="text-sm text-muted">{block.meta}</span> : null}
+          <Chevron className="group-open/block:rotate-180" />
+        </summary>
+        {block.note ? <p className="text-sm text-muted">{block.note}</p> : null}
+        <ul className="divide-y divide-border">
+          {block.kind === "exercises"
+            ? block.items.map((item) => (
+                <li key={item.exercise}>
+                  <ExerciseRow id={item.exercise} note={[formatTarget(item.target), item.note, item.rest ? `nghỉ ${formatRest(item.rest)}` : null].filter(Boolean).join(", ")}>
+                    {logging ? <ItemLogger item={item} logging={logging} /> : null}
+                  </ExerciseRow>
+                </li>
+              ))
+            : block.steps.map((step) => (
+                <li key={step.name} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+                  <span>
+                    <span className="font-medium">{step.name}</span>
+                    {step.detail ? <span className="block text-muted">{step.detail}</span> : null}
+                  </span>
+                  <span className="max-w-[45%] shrink-0 text-right text-muted">{step.dose}</span>
+                </li>
+              ))}
+        </ul>
+      </details>
     </Card>
-  );
-}
-
-function BlockHeading({ block }: { block: Block }) {
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{block.title}</h2>
-        {block.meta ? <span className="shrink-0 text-sm text-muted">{block.meta}</span> : null}
-      </div>
-      {block.note ? <p className="text-sm text-muted">{block.note}</p> : null}
-    </div>
   );
 }
 
@@ -83,51 +67,31 @@ function ExerciseCard({ item, number, tone, logging }: { item: Prescription; num
   const color = TONE_CLASS[tone];
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${color.tint} ${color.text}`}>
           {number}
         </span>
         <div>
           <h3 className="font-semibold">{exercise.name}</h3>
-          <p className="text-sm text-muted">{exercise.summary}</p>
+          <p className="text-sm text-muted">
+            {[formatTarget(item.target), item.rest ? `nghỉ ${formatRest(item.rest)}` : null].filter(Boolean).join(", ")}
+          </p>
         </div>
       </div>
 
       <ExerciseFrames id={item.exercise} />
 
-      <dl className="grid grid-cols-2 gap-3 rounded-xl bg-background px-3 py-2.5">
-        <div>
-          <dt className="text-xs text-muted">Hiệp × lần</dt>
-          <dd className="font-semibold">{formatTarget(item.target)}</dd>
-        </div>
-        {item.rest ? (
-          <div>
-            <dt className="text-xs text-muted">Nghỉ giữa hiệp</dt>
-            <dd className="font-semibold">{formatRest(item.rest)}</dd>
-          </div>
-        ) : null}
-      </dl>
-
       {logging ? <ItemLogger item={item} logging={logging} /> : null}
 
-      {item.why ? <p className={`text-sm font-medium ${color.text}`}>{item.why}</p> : null}
-      {logging ? (
-        // Folded while logging, so the next exercise stays close.
-        <Fold title="Lưu ý kỹ thuật">
-          <div className="flex flex-col gap-3 pt-1 pb-3">
-            <Cues id={item.exercise} />
-            <MuscleChips id={item.exercise} />
-          </div>
-        </Fold>
-      ) : (
-        <>
+      <Fold title="Kỹ thuật">
+        <div className="flex flex-col gap-3 pt-1 pb-3">
           <Cues id={item.exercise} />
           <MuscleChips id={item.exercise} />
-        </>
-      )}
+        </div>
+      </Fold>
 
       {item.alternatives ? (
-        <Fold title={`Bài thay thế (${item.alternatives.length})`}>
+        <Fold title="Bài thay thế">
           <ul className="divide-y divide-border">
             {item.alternatives.map((alternative) => (
               <li key={alternative.exercise}>

@@ -97,8 +97,8 @@ export function suggestNext({
   if (!last) {
     const reason =
       load.kind === "weight"
-        ? `Chọn mức tạ làm được ${high} ${unit} mà vẫn còn dư 2–3 lần. Từ buổi sau app tính mức tạ cho bạn.`
-        : "Làm đủ mức này với tư thế đúng. Từ buổi sau app tính tiếp cho bạn.";
+        ? `Chọn mức tạ làm được ${high} ${unit} mà vẫn còn dư 2–3 lần.`
+        : "Làm đủ mức này với tư thế đúng.";
     return { kind: "first", sets: maxSets, kg: null, amount: low, reason };
   }
 

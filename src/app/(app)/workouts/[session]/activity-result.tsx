@@ -9,7 +9,7 @@ import { planFor, planSimulation, reviewWorkout } from "@/lib/training/condition
 import type { AdviceLevel } from "@/lib/training/readiness";
 import { RunPlanCard } from "./run-plan-card";
 
-const STATS: readonly ActivityKey[] = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "topSpeed", "aerobicEffect", "anaerobicEffect", "recoveryHours"];
+const STATS: readonly ActivityKey[] = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "topSpeed"];
 
 /** What was recorded of a match or run, what the coach makes of it, and the numbers for the next one. */
 export function ActivitySection({
@@ -52,10 +52,7 @@ export function ActivitySection({
         </Card>
       ) : day !== null && day <= today ? (
         <Card className="flex flex-col gap-3">
-          <div>
-            <h2 className="font-semibold">Tập xong thì gửi ảnh</h2>
-            <p className="text-sm text-muted">Trong Huawei Health, mở buổi tập, bấm chia sẻ và lưu thành ảnh dài. App đọc số, nhận xét và chỉnh buổi sau cho bạn.</p>
-          </div>
+          <h2 className="font-semibold">Tập xong thì gửi ảnh</h2>
           <PhotoInboxButton today={today} label={session === "football" ? "Chọn ảnh trận đấu" : "Chọn ảnh buổi chạy"} />
           <Link href={edit} className="flex h-11 items-center justify-center text-sm font-medium text-accent">
             Nhập tay

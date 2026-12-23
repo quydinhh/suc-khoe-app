@@ -27,7 +27,7 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
       </fieldset>
 
       <p className="text-xs text-muted">
-        Ngày trận và ngày coach ở đây chỉ áp dụng cho các tuần chưa có lịch. Các tuần đã có lịch thì sửa trong mục Lịch tuần.
+        Chỉ áp dụng cho các tuần chưa có lịch.
       </p>
 
       <FormError messages={state.errors} />

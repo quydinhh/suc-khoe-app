@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
-import { ArtCredit } from "@/components/exercise";
 import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
 import { isCardioSession } from "@/lib/activity-form";
 import { getCheckin } from "@/lib/checkins";
@@ -50,11 +49,8 @@ async function Workout({ params, searchParams }: Props) {
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
   const guide = GUIDES[session];
   const tone = TONE_CLASS[guide.tone];
-
-  const facts = [
-    { label: "Thời lượng", value: guide.minutes ? formatMinutes(guide.minutes) : "Cả ngày" },
-    { label: "Cường độ", value: guide.effort },
-  ];
+  // The lifts or the run plan are what the page is for. Everything around them starts folded.
+  const hasPlan = isStrength(session) || session === "match_sim";
 
   return (
     <>
@@ -62,30 +58,17 @@ async function Workout({ params, searchParams }: Props) {
         Lịch tuần
       </Link>
 
-      <header className={`-mt-1 flex flex-col gap-4 rounded-2xl border p-4 ${tone.border} ${tone.tint}`}>
-        <div className="flex items-center gap-3">
-          <SessionIcon session={session} size="lg" />
-          <div>
-            {day ? <p className="text-sm text-muted">{formatDayVi(day)}</p> : null}
-            <h1 className="text-2xl font-bold">{SESSION_LABEL[session]}</h1>
-          </div>
+      <header className={`-mt-1 flex items-center gap-3 rounded-2xl border p-4 ${tone.border} ${tone.tint}`}>
+        <SessionIcon session={session} size="lg" />
+        <div>
+          {day ? <p className="text-sm text-muted">{formatDayVi(day)}</p> : null}
+          <h1 className="text-2xl font-bold">{SESSION_LABEL[session]}</h1>
+          {guide.minutes ? (
+            <p className="text-sm">
+              {formatMinutes(guide.minutes)}, {guide.effort}
+            </p>
+          ) : null}
         </div>
-        <p className="text-sm">{guide.goal}</p>
-        <dl className="grid grid-cols-2 gap-3">
-          {facts.map((fact) => (
-            <div key={fact.label}>
-              <dt className="text-xs text-muted">{fact.label}</dt>
-              <dd className="font-semibold">{fact.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Trọng tâm">
-          {guide.focus.map((focus) => (
-            <li key={focus} className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${tone.border} ${tone.text}`}>
-              {focus}
-            </li>
-          ))}
-        </ul>
       </header>
 
       {advice ? <AdviceNote advice={advice} /> : null}
@@ -99,26 +82,10 @@ async function Workout({ params, searchParams }: Props) {
       ) : null}
 
       <SetEntries key={`${session}:${day}`}>
-        {guide.blocks.map((block) => (
-          <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} />
+        {guide.blocks.map((block, index) => (
+          <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} open={index === 0 && !hasPlan} />
         ))}
       </SetEntries>
-
-      {guide.sources ? (
-        <section className="flex flex-col gap-1 text-xs text-muted">
-          <h2 className="font-semibold">Cơ sở của gợi ý</h2>
-          {guide.sources.map((source) => (
-            <p key={source.url}>
-              {source.text}{" "}
-              <a href={source.url} target="_blank" rel="noreferrer" className="underline">
-                Xem nguồn
-              </a>
-            </p>
-          ))}
-        </section>
-      ) : null}
-
-      <ArtCredit />
     </>
   );
 }

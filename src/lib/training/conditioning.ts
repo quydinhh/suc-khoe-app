@@ -19,10 +19,10 @@ export type Workout = ActivityMetrics & { day: string; session: CardioSession; s
 
 export type Remark = { tone: "good" | "watch"; text: string };
 
-/** Share of the highest heart rate a match or a match-like run should reach. */
+/** Share of the highest heart rate a match-like run should reach. Futsal averages 85–90% (Spyrou et al. 2020). */
 const MATCH_SHARE = 0.85;
-/** Easy running stays in this band. */
-export const EASY_BAND = [0.6, 0.75] as const;
+/** Moderate intensity as the ACSM defines it (Garber et al. 2011). */
+export const EASY_BAND = [0.64, 0.76] as const;
 /** Four-minute intervals aim for this band, as in Helgerud et al. 2001. */
 export const INTERVAL_BAND = [0.9, 0.95] as const;
 /** Where the heart rate should end up in a run that replaces a match. */
@@ -69,8 +69,8 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
       const share = percent(w.avgHr, peak);
       remarks.push(
         share >= 85
-          ? { tone: "good", text: `Nhịp tim trung bình bằng ${share}% mức cao nhất của bạn. Đây là cường độ thi đấu thật, tính là buổi nặng nhất tuần.` }
-          : { tone: "good", text: `Nhịp tim trung bình bằng ${share}% mức cao nhất của bạn, nhẹ hơn một trận căng (khoảng 85–90%).` },
+          ? { tone: "good", text: `Nhịp tim trung bình ${share}% mức cao nhất: đúng cường độ thi đấu.` }
+          : { tone: "good", text: `Nhịp tim trung bình ${share}% mức cao nhất, nhẹ hơn một trận căng (85–90%).` },
       );
     }
     if (hard !== null && hard > 0) remarks.push({ tone: "good", text: `${hard} phút ở ngưỡng lactate trở lên.` });
@@ -82,8 +82,8 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
     const [low, high] = heartBand(peak, EASY_BAND);
     remarks.push(
       w.avgHr > high
-        ? { tone: "watch", text: `Nhịp tim trung bình ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại hoặc xen đi bộ.` }
-        : { tone: "good", text: `Nhịp tim trung bình ${w.avgHr}, đúng mức nhẹ để xây nền sức bền (tối đa ${high}).` },
+        ? { tone: "watch", text: `Nhịp tim ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại.` }
+        : { tone: "good", text: `Nhịp tim ${w.avgHr}, đúng vùng nhẹ (tối đa ${high}).` },
     );
   }
 
@@ -95,10 +95,6 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
       dropBefore === null ? "" : drop > dropBefore ? `, nhanh hơn lần trước (${dropBefore})` : drop < dropBefore ? `, lần trước là ${dropBefore}` : ", bằng lần trước";
     remarks.push({ tone: "good", text: `Sau 2 phút nghỉ, nhịp tim giảm ${drop} nhịp${trend}.` });
   }
-
-  if ((w.recoveryHours ?? 0) >= 48) {
-    remarks.push({ tone: "watch", text: `Đồng hồ báo cần ${w.recoveryHours} giờ để hồi phục hoàn toàn. Hôm sau chỉ nên nghỉ hoặc tập nhẹ.` });
-  }
   return remarks;
 }
 
@@ -109,7 +105,7 @@ function reviewSimulation(w: Workout, others: readonly Workout[], peak: number |
   }
   if (w.avgHr === null || peak === null) return [];
   const compare = match?.avgHr ? `Trung bình ${w.avgHr}, còn trận gần nhất là ${match.avgHr}.` : `Trung bình ${w.avgHr}, bằng ${percent(w.avgHr, peak)}% mức cao nhất của bạn.`;
-  return [{ tone: "watch", text: `Buổi này còn nhẹ so với trận thật. ${compare} Nó hợp với một buổi Zone 2 hơn.` }];
+  return [{ tone: "watch", text: `Còn nhẹ so với trận thật. ${compare}` }];
 }
 
 function isMatchLike(w: Workout, peak: number | null, hard: number | null): boolean {
@@ -138,12 +134,6 @@ export type Simulation = {
 
 /** How much slower to run than on a good day, in km/h. */
 const EASING: Record<AdviceLevel, number> = { full: 0, steady: 0.5, reduced: 1, recover: 1 };
-const EASING_TEXT: Record<AdviceLevel, string> = {
-  full: "",
-  steady: " Hôm nay giảm 0,5 km/h vì cơ thể ở mức trung bình.",
-  reduced: " Hôm nay cơ thể chưa sẵn sàng: rút ngắn bài và giảm 1 km/h.",
-  recover: " Hôm nay nên nghỉ. Nếu vẫn chạy thì dùng bài ngắn này.",
-};
 
 /**
  * Alternates between short bursts and four-minute intervals once a run is as
@@ -178,7 +168,7 @@ export function planSimulation(workouts: readonly Workout[], level: AdviceLevel 
     kind,
     burst: planned - (level ? EASING[level] : 0),
     short: isShortRun(level),
-    reason: reason + (level ? EASING_TEXT[level] : ""),
+    reason,
     pulse: peak === null ? null : { bursts: heartBand(peak, MATCH_BAND).join("–"), long: heartBand(peak, INTERVAL_BAND).join("–") },
   };
 }
@@ -204,7 +194,7 @@ export function planEasy(workouts: readonly Workout[]): RunPlan | null {
   const [low, high] = heartBand(peak, EASY_BAND);
   return {
     title: "30–45 phút nhẹ",
-    text: `Mức này tính từ nhịp tim cao nhất đã ghi được của bạn (${peak}).`,
+    text: `Tính từ nhịp tim cao nhất đã ghi (${peak}).`,
     targets: [{ label: "Giữ nhịp tim", value: `${low}–${high}` }],
   };
 }
@@ -215,10 +205,10 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
   if (peak === null) return null;
   const band = (range: readonly [number, number]) => heartBand(peak, range).join("–");
   return {
-    title: "Dùng nhịp tim của trận để tập",
-    text: `Mức cao nhất đã ghi được của bạn là ${peak}. Các buổi chạy khác nên giữ nhịp tim theo mức đó.`,
+    title: "Vùng nhịp tim của bạn",
+    text: `Tính từ nhịp tim cao nhất đã ghi (${peak}).`,
     targets: [
-      { label: "Zone 2, xây nền sức bền", value: band(EASY_BAND) },
+      { label: "Zone 2", value: band(EASY_BAND) },
       { label: "Chạy mô phỏng trận", value: band(MATCH_BAND) },
       { label: "4 × 4 phút, từ phút thứ 2", value: band(INTERVAL_BAND) },
     ],

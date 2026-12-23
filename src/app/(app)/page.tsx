@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CoachNotes } from "@/components/coach-notes";
 import { ReminderPrompt } from "@/components/reminder-prompt";
+import { Chevron } from "@/components/exercise";
 import { Card } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
 import { isCardioSession } from "@/lib/activity-form";
@@ -23,7 +24,7 @@ export const metadata: Metadata = { title: "Hôm nay" };
 
 const HISTORY_DAYS = 7;
 /** More than this at once is a list to skim, not advice. */
-const MAX_NOTES = 3;
+const MAX_NOTES = 2;
 
 export default function TodayPage() {
   return (
@@ -110,23 +111,26 @@ async function TodayContent() {
         </Card>
       ) : null}
 
-      <Card className="flex flex-col gap-3">
-        <h2 className="font-semibold">{HISTORY_DAYS - 1} ngày trước</h2>
-        {history.length === 0 ? (
-          <p className="text-sm text-muted">Chưa có dữ liệu. Sau vài ngày nhập, xu hướng sẽ hiện ở đây.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {history.map((checkin) => (
-              <li key={checkin.day}>
-                <Link href={`/checkin?day=${checkin.day}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                  <span className="font-medium">{formatDayVi(checkin.day)}</span>
-                  <span className="text-right text-muted">{summarize(checkin)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {history.length > 0 ? (
+        <Card className="py-1!">
+          <details className="group">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
+              {HISTORY_DAYS - 1} ngày trước
+              <Chevron className="group-open:rotate-180" />
+            </summary>
+            <ul className="divide-y divide-border">
+              {history.map((checkin) => (
+                <li key={checkin.day}>
+                  <Link href={`/checkin?day=${checkin.day}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="font-medium">{formatDayVi(checkin.day)}</span>
+                    <span className="text-right text-muted">{summarize(checkin)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </Card>
+      ) : null}
     </>
   );
 }

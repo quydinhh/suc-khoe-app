@@ -20,13 +20,10 @@ export function ScreenshotReader({
     <Card className="flex flex-col gap-3">
       <div>
         <h2 className="font-semibold">Nhập bằng ảnh Huawei Health</h2>
-        <p className="text-sm text-muted">
-          Chụp màn hình Chế độ Ngủ (cả phần cuộn xuống), Nhịp tim và thẻ Trạng thái sẵn sàng ở trang Hôm nay. Ảnh chia sẻ của trận bóng hoặc buổi chạy cũng chọn ở đây.
-        </p>
+        <p className="text-sm text-muted">Chế độ Ngủ (cả phần cuộn xuống), Nhịp tim, điểm sẵn sàng.</p>
       </div>
       <PhotoButton maxDay={maxDay} label={children ? "Chọn ảnh khác" : undefined} summary={summary} onRead={onRead} />
       {children}
-      <p className="text-xs text-muted">Ảnh được đọc ngay trên điện thoại, không gửi đi đâu.</p>
     </Card>
   );
 }

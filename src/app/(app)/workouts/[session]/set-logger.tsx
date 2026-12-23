@@ -229,7 +229,7 @@ export function SetLogger({
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-[2rem_1fr_1fr_3rem] gap-2 text-xs text-muted">
+        <div className="grid grid-cols-[2rem_1.2fr_1fr_3rem] gap-2 text-xs text-muted">
           <span />
           <span className="text-center">{weighted && option.load.kind === "weight" ? `kg (${option.load.hint})` : ""}</span>
           <span className="text-center">{unit}</span>
@@ -237,7 +237,7 @@ export function SetLogger({
         </div>
         {rows.map((row, index) => (
           <div key={index}>
-            <div className="grid grid-cols-[2rem_1fr_1fr_3rem] items-center gap-2">
+            <div className="grid grid-cols-[2rem_1.2fr_1fr_3rem] items-center gap-2">
               {weighted ? (
                 <button
                   type="button"
@@ -285,8 +285,6 @@ export function SetLogger({
           {problem}
         </p>
       ) : null}
-
-      {weighted ? <p className="text-xs text-muted">Chạm số thứ tự để đổi hiệp đó thành khởi động (KĐ). Khởi động không tính vào kết quả.</p> : null}
 
       <div className="flex flex-wrap gap-2">
         {weighted && rows.every((row) => !row.warmup && !row.done) ? <SmallButton onClick={addWarmup}>Thêm khởi động</SmallButton> : null}
@@ -354,7 +352,7 @@ function SmallButton({ onClick, children }: { onClick: () => void; children: str
 
 function Stepper({ label, value, step, onChange }: { label: string; value: string; step: number; onChange: (value: string) => void }) {
   const move = (delta: number) => onChange(toText(Math.max(0, (toValue(value) ?? 0) + delta)));
-  const button = "flex w-8 shrink-0 items-center justify-center text-lg text-muted active:text-foreground";
+  const button = "flex w-7 shrink-0 items-center justify-center text-lg text-muted active:text-foreground";
   return (
     <div className="flex h-12 rounded-xl border border-border bg-background focus-within:border-accent">
       <button type="button" aria-label={`${label}, giảm`} onClick={() => move(-step)} className={button}>

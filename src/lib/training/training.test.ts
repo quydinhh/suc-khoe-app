@@ -90,7 +90,7 @@ describe("readinessBand", () => {
 });
 
 describe("trainingAdvice", () => {
-  const none = { readiness: null, energy: null, soreness: null };
+  const none = { readiness: null, energy: null, soreness: null, sleepMinutes: null };
 
   it("stays silent without any input and on rest days", () => {
     expect(trainingAdvice("strength_a", none)).toBeNull();
@@ -102,15 +102,25 @@ describe("trainingAdvice", () => {
     expect([85, 75, 65, 40].map(level)).toEqual(["full", "steady", "reduced", "recover"]);
   });
 
-  it("lowers the day when the owner feels worse than the score, but never raises it", () => {
-    expect(trainingAdvice("strength_a", { readiness: 85, energy: 2, soreness: null })?.level).toBe("reduced");
-    expect(trainingAdvice("strength_a", { readiness: 85, energy: null, soreness: 5 })?.level).toBe("recover");
-    expect(trainingAdvice("strength_a", { readiness: 50, energy: 5, soreness: 1 })?.level).toBe("recover");
+  it("lets the owner's own rating move the day away from the score", () => {
+    const level = (readiness: number, energy: number | null, soreness: number | null) => trainingAdvice("strength_a", { ...none, readiness, energy, soreness })?.level;
+    expect(level(85, 2, null)).toBe("reduced");
+    expect(level(85, null, 5)).toBe("recover");
+    expect(level(65, 2, null)).toBe("recover");
+    expect(level(75, 5, 1)).toBe("full");
+    expect(level(50, 3, 3)).toBe("reduced");
+    expect(level(50, 5, 1)).toBe("reduced");
   });
 
   it("works from the ratings alone when there is no score", () => {
-    expect(trainingAdvice("zone2", { readiness: null, energy: 4, soreness: 2 })?.level).toBe("full");
-    expect(trainingAdvice("strength_b", { readiness: null, energy: 3, soreness: 4 })?.level).toBe("reduced");
+    expect(trainingAdvice("zone2", { ...none, energy: 4, soreness: 2 })?.level).toBe("full");
+    expect(trainingAdvice("strength_b", { ...none, energy: 3, soreness: 4 })?.level).toBe("reduced");
+  });
+
+  it("holds back after a night of six hours or less", () => {
+    expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 380 })?.level).toBe("full");
+    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 350 })).toBeNull();
   });
 
   it("offers an easy day only for sessions the planner can move", () => {
