@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Card } from "@/components/ui";
+import type { DailyCheckin } from "@/db/schema";
+import { listCheckinsSince } from "@/lib/checkins";
+import { requireOwner } from "@/lib/dal";
+import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
+import { today } from "@/lib/today";
+
+export const metadata: Metadata = { title: "Hôm nay" };
+
+const HISTORY_DAYS = 7;
+
+export default function TodayPage() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold">Hôm nay</h1>
+      <Suspense fallback={<TodaySkeleton />}>
+        <TodayContent />
+      </Suspense>
+    </>
+  );
+}
+
+async function TodayContent() {
+  await requireOwner();
+  const day = today();
+  const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
+  const todayCheckin = checkins.find((c) => c.day === day);
+  const history = checkins.filter((c) => c.day !== day).reverse();
+
+  return (
+    <>
+      <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Số liệu sáng nay</h2>
+          {todayCheckin ? (
+            <Link href={`/checkin?day=${day}`} className="text-sm font-medium text-accent">
+              Sửa
+            </Link>
+          ) : null}
+        </div>
+        {todayCheckin ? (
+          <CheckinMetrics checkin={todayCheckin} />
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              Chưa có số liệu hôm nay. Mở Huawei Health, xem giấc ngủ và nhịp tim đêm qua rồi nhập vào đây.
+            </p>
+            <Link
+              href="/checkin"
+              className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
+            >
+              Nhập số liệu sáng nay
+            </Link>
+          </>
+        )}
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-semibold">{HISTORY_DAYS - 1} ngày trước</h2>
+        {history.length === 0 ? (
+          <p className="text-sm text-muted">Chưa có dữ liệu. Sau vài ngày nhập, xu hướng sẽ hiện ở đây.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {history.map((checkin) => (
+              <li key={checkin.day}>
+                <Link href={`/checkin?day=${checkin.day}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="font-medium">{formatDayVi(checkin.day)}</span>
+                  <span className="text-right text-muted">{summarize(checkin)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
+  const metrics: { label: string; value: string }[] = [
+    { label: "Giấc ngủ", value: checkin.sleepMinutes === null ? "–" : formatDurationVi(checkin.sleepMinutes) },
+    { label: "Điểm giấc ngủ", value: checkin.sleepScore === null ? "–" : String(checkin.sleepScore) },
+    { label: "Nhịp tim nghỉ", value: checkin.restingHr === null ? "–" : `${checkin.restingHr} bpm` },
+    { label: "HRV", value: checkin.hrvMs === null ? "–" : `${checkin.hrvMs} ms` },
+    { label: "Năng lượng", value: checkin.energy === null ? "–" : `${checkin.energy}/5` },
+    { label: "Độ mỏi cơ", value: checkin.soreness === null ? "–" : `${checkin.soreness}/5` },
+  ];
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        {metrics.map((metric) => (
+          <div key={metric.label}>
+            <dt className="text-xs text-muted">{metric.label}</dt>
+            <dd className="text-lg font-semibold">{metric.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {checkin.note ? <p className="text-sm text-muted">{checkin.note}</p> : null}
+    </>
+  );
+}
+
+function summarize(checkin: DailyCheckin): string {
+  const parts = [
+    checkin.sleepMinutes === null ? null : `Ngủ ${formatDurationVi(checkin.sleepMinutes)}`,
+    checkin.restingHr === null ? null : `${checkin.restingHr} bpm`,
+    checkin.hrvMs === null ? null : `HRV ${checkin.hrvMs}`,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(" · ") : "Đã nhập";
+}
+
+function TodaySkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-4">
+      <div className="h-44 animate-pulse rounded-2xl bg-surface" />
+      <div className="h-32 animate-pulse rounded-2xl bg-surface" />
+    </div>
+  );
+}

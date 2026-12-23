@@ -1,0 +1,45 @@
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Calendar day (YYYY-MM-DD) of `instant` in the given IANA time zone. */
+export function dayInTimeZone(instant: Date, timeZone: string): string {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
+
+/** True for a real calendar date written as YYYY-MM-DD. */
+export function isIsoDay(value: string): boolean {
+  if (!ISO_DAY.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** Adds (or subtracts) whole days to a YYYY-MM-DD day. */
+export function addDays(day: string, delta: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+/** "Thứ Tư, 23/12" style label for a YYYY-MM-DD day. */
+export function formatDayVi(day: string): string {
+  const label = new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+  }).format(new Date(`${day}T00:00:00Z`));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** 450 -> "7 giờ 30 phút". */
+export function formatDurationVi(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes} phút`;
+  return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`;
+}
