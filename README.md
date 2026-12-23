@@ -98,7 +98,7 @@ Cấu hình nằm trong `vercel.json`:
 
 - Build command: `npm run db:migrate && npm run build`, nên migration chạy trước mỗi lần build production.
 - Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
-- Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật.
+- Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật. Việc này do `scripts/vercel-ignore.mjs` quyết định theo `VERCEL_ENV`.
 
 Trong Vercel chỉ cần đặt `DATABASE_URL` cho môi trường Production. Mỗi lần push lên `main` Vercel tự deploy.
 
