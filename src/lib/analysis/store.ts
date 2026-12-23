@@ -9,12 +9,14 @@ import { getPlanDay, listPlanDays } from "@/lib/plan/week";
 import { sendToDevices } from "@/lib/push/store";
 import { now } from "@/lib/today";
 import type { AnalysisInput } from "./form";
+import { plannedDay } from "./plan-day";
 
 /** Six weeks shows a trend in weights and pace; four weeks is enough for sleep and heart rate. */
 const TRAINING_DAYS = 42;
 const CHECKIN_DAYS = 28;
 const PLAN_DAYS_BACK = 14;
-const PLAN_DAYS_AHEAD = 3;
+/** Far enough to always show the rest of this week. */
+const PLAN_DAYS_AHEAD = 6;
 const EARLIER_ANALYSES = 7;
 
 export async function getAnalysis(day: string): Promise<Analysis | undefined> {
@@ -55,7 +57,7 @@ export async function trainingSnapshot() {
   return {
     day,
     time,
-    plan: days.map(compact),
+    plan: days.map(plannedDay),
     checkins: checkins.map(compact),
     activities: activities.filter((activity) => activity.day >= since).map(compact),
     strength: logs.filter((log) => log.day >= since).map(compact),
