@@ -57,6 +57,16 @@ export const dailyCheckins = pgTable(
   ],
 );
 
+/**
+ * Attempt counters for throttling sign-in and setup. Kept in the database
+ * because the app runs on serverless instances that share no memory.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  resetAt: timestamp("reset_at", { withTimezone: true }).notNull(),
+});
+
 export type DailyCheckin = typeof dailyCheckins.$inferSelect;
 export type NewDailyCheckin = typeof dailyCheckins.$inferInsert;
 

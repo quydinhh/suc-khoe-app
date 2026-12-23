@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { appCredentials } from "@/db/schema";
 import { env } from "@/lib/env";
 import { hashPassword, safeEqual, verifyPassword } from "@/lib/password";
-import { RateLimiter } from "@/lib/rate-limit";
+import { hitRateLimit, resetRateLimit } from "@/lib/rate-limit-store";
 import { clientAddress } from "@/lib/request";
 import { createSession, deleteSession } from "@/lib/session";
 
@@ -14,8 +14,8 @@ export type AuthFormState = { error?: string };
 const MIN_PASSWORD_LENGTH = 10;
 const WINDOW_MS = 15 * 60 * 1000;
 // Per address, plus a global cap in case the forwarded address is spoofed.
-const perAddress = new RateLimiter(5, WINDOW_MS);
-const overall = new RateLimiter(30, WINDOW_MS);
+const PER_ADDRESS_LIMIT = 5;
+const OVERALL_LIMIT = 30;
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -24,8 +24,8 @@ function field(formData: FormData, name: string): string {
 
 async function throttle(scope: string): Promise<{ key: string; error?: string }> {
   const key = `${scope}:${await clientAddress()}`;
-  const local = perAddress.hit(key);
-  const global = overall.hit(scope);
+  const local = await hitRateLimit(key, PER_ADDRESS_LIMIT, WINDOW_MS);
+  const global = await hitRateLimit(scope, OVERALL_LIMIT, WINDOW_MS);
   if (!local.allowed || !global.allowed) {
     const minutes = Math.ceil(Math.max(local.retryAfterSec, global.retryAfterSec) / 60);
     return { key, error: `Thử quá nhiều lần. Hãy thử lại sau ${minutes} phút.` };
@@ -47,7 +47,7 @@ export async function login(_prev: AuthFormState, formData: FormData): Promise<A
     return { error: "Mật khẩu không đúng." };
   }
 
-  perAddress.reset(key);
+  await resetRateLimit(key);
   await createSession();
   redirect("/");
 }
@@ -82,7 +82,7 @@ export async function setup(_prev: AuthFormState, formData: FormData): Promise<A
     return { error: "App đã được thiết lập rồi. Hãy đăng nhập." };
   }
 
-  perAddress.reset(key);
+  await resetRateLimit(key);
   await createSession();
   redirect("/");
 }

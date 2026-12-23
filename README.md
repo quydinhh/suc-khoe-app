@@ -81,7 +81,7 @@ scripts/migrate.mjs Chạy migration
 - Mật khẩu băm bằng scrypt (`node:crypto`), không lưu dạng thô.
 - Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày.
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
-- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ. Bộ đếm nằm trong bộ nhớ của từng instance, nên reset khi instance khởi động lại.
+- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 30 lần mỗi 15 phút tính chung. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
 
 ## Deploy (Vercel + Neon)
 

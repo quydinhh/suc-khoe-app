@@ -15,6 +15,13 @@
       "when": 1798002687987,
       "tag": "0001_week_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798004645888,
+      "tag": "0002_login_throttle",
+      "breakpoints": true
     }
   ]
 }
