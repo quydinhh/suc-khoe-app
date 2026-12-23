@@ -43,7 +43,7 @@ describe("the program in a cycle", () => {
   it("halves the sets and drops the extras in a light week", () => {
     const light = guideFor("strength_a", cycleOn("2026-11-30", MONDAY));
     expect(light.minutes).toEqual([30, 40]);
-    expect(light.blocks.map((block) => block.title)).toEqual(["Khởi động", "Bài chính", "Thả lỏng"]);
+    expect(light.blocks.map((block) => block.title)).toEqual(["Khởi động", "Nhanh nhạy", "Bài chính", "Thả lỏng"]);
     expect(mainPrescriptions("strength_a", cycleOn("2026-11-30", MONDAY)).map(({ target }) => target.sets)).toEqual([2, 2, 2, 2, 1, 1, 2]);
   });
 

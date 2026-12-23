@@ -2,6 +2,8 @@ import { isStrength, type Session } from "@/lib/plan/sessions";
 import { stageOf, type Cycle } from "./cycle";
 import type { ExerciseId } from "./exercises";
 import { LOADS } from "./loads";
+import { quicknessBlock } from "./quickness";
+import type { AdviceLevel } from "./readiness";
 
 /** Kind of strain a session puts on the body. Decides its color everywhere in the app. */
 export type Tone = "strength" | "intense" | "easy" | "rest";
@@ -120,6 +122,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
             rest: 120,
             alternatives: [
               { exercise: "dumbbell-romanian-deadlift", when: "Muốn nhẹ hơn cho lưng dưới." },
+              { exercise: "lying-leg-curl", when: "Lưng dưới đang mỏi." },
               { exercise: "back-extension", when: "Không còn thanh đòn trống." },
             ],
           },
@@ -153,29 +156,6 @@ export const GUIDES: Record<Session, SessionGuide> = {
             target: { sets: 3, amount: [45, 60], unit: "seconds" },
             rest: 45,
             alternatives: [{ exercise: "ab-rollout", when: "Giữ 60 giây đã thấy dễ." }],
-          },
-        ],
-      },
-      {
-        kind: "exercises",
-        title: "Bổ trợ cho sân 5",
-        note: "Chọn một bài. Bỏ qua nếu mai có trận.",
-        items: [
-          {
-            exercise: "lying-leg-curl",
-            target: { sets: 2, amount: [10, 12] },
-            rest: 60,
-            note: "hoặc Nordic curl 2 × 5",
-          },
-          {
-            exercise: "side-plank",
-            target: { sets: 2, amount: 30, unit: "seconds", side: "bên" },
-            rest: 45,
-          },
-          {
-            exercise: "lateral-squat",
-            target: { sets: 2, amount: 8, side: "bên" },
-            rest: 60,
           },
         ],
       },
@@ -253,28 +233,6 @@ export const GUIDES: Record<Session, SessionGuide> = {
             target: { sets: 3, amount: [15, 20] },
             rest: 60,
             alternatives: [{ exercise: "seated-calf-raise", when: "Muốn tập phần bắp chân sâu." }],
-          },
-        ],
-      },
-      {
-        kind: "exercises",
-        title: "Bổ trợ cho sân 5",
-        note: "Chọn một bài. Bỏ qua nếu mai có trận.",
-        items: [
-          {
-            exercise: "step-up",
-            target: { sets: 2, amount: 8, side: "chân" },
-            rest: 60,
-          },
-          {
-            exercise: "ab-rollout",
-            target: { sets: 2, amount: 8 },
-            rest: 60,
-          },
-          {
-            exercise: "back-extension",
-            target: { sets: 2, amount: 12 },
-            rest: 60,
           },
         ],
       },
@@ -502,8 +460,8 @@ const LIGHT_MINUTES: Partial<Record<Session, Range>> = { strength_a: [30, 40], s
 /** Minutes the extra sets of a cycle add. */
 const MINUTES_PER_SET = 10;
 
-/** A session's guide in one week of a cycle. */
-export function guideFor(session: Session, cycle: Cycle): SessionGuide {
+/** A session's guide in one week of a cycle. Tired legs skip the jumps: `level` is how fresh the owner is today, when known. */
+export function guideFor(session: Session, cycle: Cycle, level: AdviceLevel | null = null): SessionGuide {
   const guide = GUIDES[session];
   const minutes = (cycle.light && LIGHT_MINUTES[session]) || guide.minutes;
   if (!isStrength(session)) return { ...guide, minutes };
@@ -515,8 +473,8 @@ export function guideFor(session: Session, cycle: Cycle): SessionGuide {
     effort: cycle.light ? "nhẹ, dừng khi còn 4 lần" : guide.effort,
     blocks: guide.blocks.flatMap((block): Block[] => {
       if (block.kind !== "exercises") return [block];
-      if (block.title === MAIN_BLOCK) return [{ ...block, items: block.items.map((item) => prescribe(item, cycle)) }];
-      return cycle.light ? [] : [block];
+      const lifts = { ...block, items: block.items.map((item) => prescribe(item, cycle)) };
+      return level === "reduced" || level === "recover" ? [lifts] : [quicknessBlock(session, cycle), lifts];
     }),
   };
 }

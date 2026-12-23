@@ -69,7 +69,7 @@ async function Workout({ params, searchParams }: Props) {
   const advice = day === now ? await adviceFor(session, now) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null, cycle) : null;
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
-  const guide = guideFor(session, cycle);
+  const guide = guideFor(session, cycle, advice?.level ?? null);
   const tone = TONE_CLASS[guide.tone];
   // The lifts or the run plan are what the page is for. Everything around them starts folded.
   const hasPlan = isStrength(session) || session === "match_sim";

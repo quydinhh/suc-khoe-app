@@ -200,6 +200,6 @@ describe("targets", () => {
       const ids = loggableExercises(session);
       expect(new Set(ids).size).toBe(ids.length);
     }
-    expect(loggableExercises("strength_b")).toEqual(expect.arrayContaining(["step-up", "ab-rollout", "standing-calf-raise"]));
+    expect(loggableExercises("strength_b")).toEqual(expect.arrayContaining(["step-up", "standing-calf-raise"]));
   });
 });
