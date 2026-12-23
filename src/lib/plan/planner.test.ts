@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { planWeek, trainingFor, type PlanDayInput, type PlanInput } from "./planner";
+import { planDays, trainingFor, weekNotes, type PlanDayInput, type PlanInput } from "./planner";
 import type { Session } from "./sessions";
 
-const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5;
+const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5, SUN = 6;
 
 function week(overrides: Partial<Record<number, Partial<PlanDayInput>>> = {}): PlanDayInput[] {
   return Array.from({ length: 7 }, (_, i) => ({
@@ -15,12 +15,15 @@ function week(overrides: Partial<Record<number, Partial<PlanDayInput>>> = {}): P
 }
 
 function plan(days: PlanDayInput[], extra: Partial<Omit<PlanInput, "days">> = {}) {
-  return planWeek({ days, coachDayMode: "normal", before: null, ...extra });
+  const sessions = planDays({ days, coachDayMode: "normal", before: [], ...extra });
+  return { sessions, notes: weekNotes(sessions, extra.before?.at(-1) ?? null) };
 }
 
 const USUAL_FOOTBALL = { [TUE]: { football: true }, [THU]: { football: true } };
 
-describe("planWeek", () => {
+const USUAL: Session[] = ["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"];
+
+describe("planDays", () => {
   it("returns the usual week when nothing special is going on", () => {
     const result = plan(week(USUAL_FOOTBALL));
     expect(result.sessions).toEqual(["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"]);
@@ -114,7 +117,7 @@ describe("planWeek", () => {
   });
 
   it("does not start the week with strength right after a strength Sunday", () => {
-    const result = plan(week(USUAL_FOOTBALL), { before: "strength_a" });
+    const result = plan(week(USUAL_FOOTBALL), { before: ["strength_a"] });
     expect(["strength_a", "strength_b"]).not.toContain(result.sessions[MON]);
     expect(result.sessions).toContain("strength_a");
   });
@@ -140,8 +143,9 @@ describe("planWeek", () => {
     expect(plan(days)).toEqual(plan(days));
   });
 
-  it("rejects anything but seven days", () => {
+  it("rejects anything but whole weeks", () => {
     expect(() => plan(week().slice(0, 6))).toThrow();
+    expect(() => plan([])).toThrow();
   });
 
   it("holds its rules for every combination of busy, match and coaching days", () => {
@@ -181,8 +185,58 @@ describe("planWeek", () => {
   });
 });
 
+describe("planning across weeks", () => {
+  const usualWeek = week(USUAL_FOOTBALL);
+  const weeks = (first: PlanDayInput[], rest: PlanDayInput[] = usualWeek) => plan([...first, ...rest, ...rest, ...rest]).sessions;
+
+  /** Strength on Monday, the middle of the week called off, Saturday and Sunday free. */
+  const interrupted = week({ [MON]: { locked: "strength_a" }, [TUE]: { locked: "rest" }, [WED]: { busy: true }, [THU]: { busy: true }, [FRI]: { busy: true } });
+
+  it("ends an interrupted week so that the next one can be the usual one", () => {
+    const sessions = weeks(interrupted);
+    expect(sessions.slice(SAT, SUN + 1)).toEqual(["strength_b", "zone2"]);
+    expect(sessions.slice(7, 14)).toEqual(USUAL);
+  });
+
+  it("runs on the Sunday instead when nothing hard follows at once", () => {
+    const sessions = weeks(interrupted, week({ [MON]: { busy: true }, [THU]: { football: true } }));
+    expect(sessions.slice(SAT, SUN + 1)).toEqual(["strength_b", "match_sim"]);
+    expect(sessions[7 + TUE]).toBe("strength_a");
+  });
+
+  it("takes turns between the two strength sessions", () => {
+    const sessions = plan([...usualWeek, ...usualWeek], { before: ["match_sim", "strength_b"] }).sessions;
+    expect(sessions.filter((s) => s.startsWith("strength")).slice(0, 2)).toEqual(["strength_a", "strength_b"]);
+  });
+
+  it("comes back to the usual week after a holiday", () => {
+    const off = week(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, { busy: true }])));
+    expect(plan([...off, ...usualWeek, ...usualWeek], { before: USUAL }).sessions.slice(7)).toEqual([...USUAL, ...USUAL]);
+  });
+
+  it.each([2, 3, 4, 5, 6])("lifts twice again in the first week after %i weeks away", (weeksOff) => {
+    const off = Array.from({ length: weeksOff }, () => week(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, { busy: true }])))).flat();
+    const back = plan([...off, ...usualWeek, ...usualWeek], { before: USUAL }).sessions.slice(off.length);
+    expect(back).toEqual([...USUAL, ...USUAL]);
+  });
+
+  it("keeps one strength session in a week full of matches", () => {
+    const matches = week({ [MON]: { football: true }, [WED]: { football: true }, [FRI]: { football: true }, [SUN]: { football: true } });
+    expect(plan(matches).sessions.filter((s) => s.startsWith("strength"))).toHaveLength(1);
+  });
+
+  it("never plans four hard days in a row itself", () => {
+    const hard = (session: Session) => session !== "rest" && session !== "zone2";
+    for (const football of [[], [TUE], [WED], [TUE, THU], [MON, WED], [WED, FRI], [TUE, SAT]]) {
+      const days = week(Object.fromEntries(football.map((day) => [day, { football: true }])));
+      const sessions = weeks(interrupted, days);
+      for (let i = 3; i < sessions.length; i++) expect(sessions.slice(i - 3, i + 1).every(hard)).toBe(false);
+    }
+  });
+});
+
 describe("trainingFor", () => {
-  const suggest = (days: PlanDayInput[], day: number) => trainingFor({ days, coachDayMode: "normal", before: null }, day);
+  const suggest = (days: PlanDayInput[], day: number) => trainingFor({ days, coachDayMode: "normal", before: [] }, day);
   const started = { [MON]: { locked: "strength_a" }, [TUE]: { football: true, locked: "football" }, [THU]: { football: true } } as const;
 
   it("keeps a day between two matches easy", () => {

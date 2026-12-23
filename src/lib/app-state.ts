@@ -32,6 +32,15 @@ export async function isSetupWindowOpen(): Promise<boolean> {
   return row?.open ?? false;
 }
 
+export async function readState(key: string, executor: Pick<ReturnType<typeof db>, "select"> = db()): Promise<string | null> {
+  const [row] = await executor.select({ value: appState.value }).from(appState).where(eq(appState.key, key));
+  return row?.value ?? null;
+}
+
+export async function writeState(key: string, value: string, executor: Pick<ReturnType<typeof db>, "insert"> = db()): Promise<void> {
+  await executor.insert(appState).values({ key, value }).onConflictDoUpdate({ target: appState.key, set: { value } });
+}
+
 export async function clearState(key: string): Promise<void> {
   await db().delete(appState).where(eq(appState.key, key));
 }

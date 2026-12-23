@@ -16,11 +16,11 @@ export type PlanDayInput = {
 };
 
 export type PlanInput = {
-  /** Seven days, Monday first. */
+  /** Whole weeks, Monday first. The later ones keep the first from ending in a way that spoils them. */
   days: readonly PlanDayInput[];
   coachDayMode: CoachDayMode;
-  /** What happened on the Sunday before this week, when known. */
-  before: Session | null;
+  /** What was done on the days before, the last one a Sunday. Empty when nothing is known. */
+  before: readonly Session[];
 };
 
 export type PlanNote =
@@ -28,34 +28,48 @@ export type PlanNote =
   | { code: "few_high_intensity"; count: number }
   | { code: "strength_before_match" | "back_to_back_high_intensity"; day: number };
 
-export type PlanResult = { sessions: Session[]; notes: PlanNote[] };
-
 /** Week targets: both strength sessions, two high-intensity sessions, one Zone 2. */
 const HIGH_INTENSITY_TARGET = 2;
 
 /**
  * The owner's usual week, Monday first. The planner stays as close to it as
- * the week allows, so a week with nothing special comes out exactly like this.
+ * the days allow, so a week with nothing special comes out exactly like this.
+ * The two strength sessions take turns, so either can fall on a Monday.
  */
-const TEMPLATE = ["strength_a", "hi", "rest", "hi", "strength_b", "zone2", "rest"] as const;
+const TEMPLATE = ["strength", "hi", "rest", "hi", "strength", "zone2", "rest"] as const;
 
 const COST = {
   missingStrength: 100,
+  /** On top of the two missing sessions: one a week still holds the strength built so far. */
+  noStrengthAtAll: 60,
+  /** Instead of `missingStrength` when one was done on the Sunday before, too late for this Monday. */
+  strengthOnSundayBefore: 60,
   missingHighIntensity: 60,
   missingZone2: 25,
   noRestDay: 70,
+  tooManyHardDays: 110,
   backToBackHighIntensity: 40,
-  strengthAfterStrengthAcrossWeeks: 50,
-  longHardStreak: 20,
-  strengthABeforeHighIntensity: 15,
-  strengthBBeforeHighIntensity: 10,
+  repeatedStrength: 80,
+  shortStrengthGap: 8,
+  /** Each day past LONG_STRENGTH_GAP costs this times 1, 3, 5 and so on, up to MAX_DAYS_TOO_MANY days. */
+  longStrengthGap: 2,
+  longHardStreak: 90,
+  strengthBeforeMatch: 12,
+  strengthBetweenMatches: 45,
+  strengthBeforeRun: 6,
   strengthAfterHighIntensity: 6,
-  strengthBBeforeA: 3,
-  offTemplate: 12,
+  strengthBFirst: 20,
+  offTemplate: 8,
 } as const;
 
-/** More than this many hard days in a row costs extra. */
+/** Days from one strength session to the next: two is enough, three or four is best. */
+const SHORT_STRENGTH_GAP = 2;
+const LONG_STRENGTH_GAP = 4;
+const MAX_DAYS_TOO_MANY = 5;
+
+/** More hard days in a row than this cost extra, and so do more of them in one week. */
 const MAX_HARD_STREAK = 3;
+const MAX_HARD_DAYS = 5;
 
 /** What a day may hold, and whether the planner is the one choosing it. */
 function choicesFor(day: PlanDayInput, mode: CoachDayMode): { options: readonly Session[]; forced: boolean } {
@@ -68,71 +82,165 @@ function choicesFor(day: PlanDayInput, mode: CoachDayMode): { options: readonly 
   return { options: FREE_SESSIONS, forced: false };
 }
 
-function templateSlot(session: Session): (typeof TEMPLATE)[number] {
-  return isHighIntensity(session) ? "hi" : session;
+function templateSlot(session: Session): string {
+  if (isHighIntensity(session)) return "hi";
+  return isStrength(session) ? "strength" : session;
 }
 
 function isHard(session: Session): boolean {
   return isStrength(session) || isHighIntensity(session);
 }
 
-/**
- * Cost of a full week, or null when it breaks a rule the planner never bends:
- * a repeated session, the two strength sessions on neighbouring days, or an
- * extra match-simulation run on top of enough matches. `forced[i]` marks days
- * the planner did not choose; rules only reject what the planner itself placed.
- */
-function costOf(sessions: readonly Session[], forced: readonly boolean[], before: Session | null): number | null {
-  let cost = 0;
-  const dayOf = (target: Session) => sessions.indexOf(target);
-  const count = (target: Session) => sessions.filter((s) => s === target).length;
-  const placedByPlanner = (target: Session) => sessions.some((s, i) => s === target && !forced[i]);
+/** How a session came into the week. The rules only reject what the planner itself placed. */
+type Placed = "no" | "forced" | "planned";
 
-  for (const target of ["strength_a", "strength_b", "zone2"] as const) {
-    if (count(target) > 1 && placedByPlanner(target)) return null;
-  }
+type WeekSoFar = {
+  strength_a: Placed;
+  strength_b: Placed;
+  zone2: Placed;
+  run: Placed;
+  highIntensity: number;
+  hard: number;
+  rested: boolean;
+  /** The Sunday before was a strength day. */
+  afterStrength: boolean;
+};
 
-  const a = dayOf("strength_a");
-  const b = dayOf("strength_b");
-  if (a >= 0 && b >= 0 && Math.abs(a - b) < 2 && !(forced[a] && forced[b])) return null;
-
-  const highIntensity = sessions.filter(isHighIntensity).length;
-  if (highIntensity > HIGH_INTENSITY_TARGET && placedByPlanner("match_sim")) return null;
-
-  if (a < 0) cost += COST.missingStrength;
-  if (b < 0) cost += COST.missingStrength;
-  if (a >= 0 && b >= 0 && b < a) cost += COST.strengthBBeforeA;
-  cost += Math.max(0, HIGH_INTENSITY_TARGET - highIntensity) * COST.missingHighIntensity;
-  if (count("zone2") === 0) cost += COST.missingZone2;
-  if (count("rest") === 0) cost += COST.noRestDay;
-
-  let hardStreak = before && isHard(before) ? 1 : 0;
-  for (let i = 0; i < sessions.length; i++) {
-    const session = sessions[i];
-    const previous = i === 0 ? before : sessions[i - 1];
-
-    if (!forced[i] && templateSlot(session) !== TEMPLATE[i]) cost += COST.offTemplate;
-
-    hardStreak = isHard(session) ? hardStreak + 1 : 0;
-    if (hardStreak > MAX_HARD_STREAK) cost += COST.longHardStreak;
-
-    if (!previous) continue;
-    if (isHighIntensity(previous) && isHighIntensity(session)) cost += COST.backToBackHighIntensity;
-    if (isHighIntensity(session) && previous === "strength_a") cost += COST.strengthABeforeHighIntensity;
-    if (isHighIntensity(session) && previous === "strength_b") cost += COST.strengthBBeforeHighIntensity;
-    if (isStrength(session) && isHighIntensity(previous)) cost += COST.strengthAfterHighIntensity;
-    // Only reachable across the week boundary: inside a week it is rejected above.
-    if (i === 0 && isStrength(session) && isStrength(previous)) cost += COST.strengthAfterStrengthAcrossWeeks;
-  }
-
-  return cost;
+function newWeek(sunday: Session | null): WeekSoFar {
+  const afterStrength = sunday !== null && isStrength(sunday);
+  return { strength_a: "no", strength_b: "no", zone2: "no", run: "no", highIntensity: 0, hard: 0, rested: false, afterStrength };
 }
 
-/** What a finished week is missing or should watch out for. */
+/** The cheapest way found to reach a day, with all that still matters for the days after it. */
+type State = {
+  cost: number;
+  /** The latest strength session; `day` counts from the first planned day, so it can be negative. */
+  strength: { session: Session; day: number } | null;
+  previous: Session | null;
+  previousForced: boolean;
+  beforePrevious: Session | null;
+  /** Hard days in a row up to now. */
+  hardStreak: number;
+  week: WeekSoFar;
+  path: { session: Session; earlier: State["path"] } | null;
+};
+
+function startFrom(before: readonly Session[]): State {
+  const strength = before.findLastIndex(isStrength);
+  const easy = before.findLastIndex((session) => !isHard(session));
+  return {
+    cost: 0,
+    strength: strength < 0 ? null : { session: before[strength], day: strength - before.length },
+    previous: before.at(-1) ?? null,
+    previousForced: true,
+    beforePrevious: before.at(-2) ?? null,
+    hardStreak: before.length - 1 - easy,
+    week: newWeek(before.at(-1) ?? null),
+    path: null,
+  };
+}
+
+/** States with the same key have the same future, so only the cheapest of them is worth keeping. */
+function keyOf({ strength, previous, previousForced, beforePrevious, hardStreak, week }: State): string {
+  const afterStrength = previous !== null && isStrength(previous);
+  return [
+    strength?.session,
+    strength?.day,
+    previous,
+    afterStrength && previousForced,
+    afterStrength && beforePrevious === "football",
+    Math.min(hardStreak, MAX_HARD_STREAK),
+    week.strength_a,
+    week.strength_b,
+    week.zone2,
+    week.run,
+    Math.min(week.highIntensity, HIGH_INTENSITY_TARGET + 1),
+    Math.min(week.hard, MAX_HARD_DAYS),
+    week.rested,
+    week.afterStrength,
+  ].join();
+}
+
+/**
+ * Adds one day, or returns null when it breaks a rule the planner never bends:
+ * a session twice in a week, strength on neighbouring days, or a run on top of
+ * enough matches.
+ */
+function addDay(state: State, day: number, session: Session, forced: boolean): State | null {
+  const { previous } = state;
+  const how: Placed = forced ? "forced" : "planned";
+  const week = { ...state.week };
+  let cost = state.cost;
+  let strength = state.strength;
+
+  if (session === "strength_a" || session === "strength_b" || session === "zone2") {
+    if (week[session] === "planned" || (week[session] === "forced" && !forced)) return null;
+    week[session] = how;
+  }
+  if (session === "match_sim" && week.run !== "planned") week.run = how;
+  if (isHighIntensity(session)) week.highIntensity++;
+  if (week.highIntensity > HIGH_INTENSITY_TARGET && week.run === "planned") return null;
+  if (session === "rest") week.rested = true;
+  if (!forced && templateSlot(session) !== TEMPLATE[day % DAYS_IN_WEEK]) cost += COST.offTemplate;
+
+  if (strength) {
+    // Charged as the days pass, not on the session that ends the gap: otherwise
+    // never lifting again would be the cheapest way out of a long holiday.
+    const tooMany = Math.min(day - strength.day - LONG_STRENGTH_GAP, MAX_DAYS_TOO_MANY);
+    if (tooMany > 0) cost += (2 * tooMany - 1) * COST.longStrengthGap;
+  }
+  if (isStrength(session)) {
+    if (previous && isStrength(previous) && !(forced && state.previousForced)) return null;
+    if (previous && isHighIntensity(previous)) cost += COST.strengthAfterHighIntensity;
+    if (strength) {
+      if (session === strength.session) cost += COST.repeatedStrength;
+      if (day - strength.day <= SHORT_STRENGTH_GAP) cost += COST.shortStrengthGap;
+    } else if (session === "strength_b") {
+      cost += COST.strengthBFirst;
+    }
+    strength = { session, day };
+  }
+  if (isHighIntensity(session) && previous && isStrength(previous)) {
+    // Fresh legs matter more in a match than in the run that stands in for one.
+    cost += session === "football" ? COST.strengthBeforeMatch : COST.strengthBeforeRun;
+    if (session === "football" && state.beforePrevious === "football") cost += COST.strengthBetweenMatches;
+  }
+  if (isHighIntensity(session) && previous && isHighIntensity(previous)) cost += COST.backToBackHighIntensity;
+
+  const hardStreak = isHard(session) ? state.hardStreak + 1 : 0;
+  if (hardStreak > MAX_HARD_STREAK) cost += COST.longHardStreak;
+  if (isHard(session) && ++week.hard > MAX_HARD_DAYS) cost += COST.tooManyHardDays;
+
+  const endsWeek = day % DAYS_IN_WEEK === DAYS_IN_WEEK - 1;
+  return {
+    cost: endsWeek ? cost + shortfall(week) : cost,
+    strength,
+    previous: session,
+    previousForced: forced,
+    beforePrevious: previous,
+    hardStreak,
+    week: endsWeek ? newWeek(session) : week,
+    path: { session, earlier: state.path },
+  };
+}
+
+/** What a finished week costs for the training it lacks. */
+function shortfall(week: WeekSoFar): number {
+  const strength = Number(week.strength_a !== "no") + Number(week.strength_b !== "no");
+  const missingOne = week.afterStrength ? COST.strengthOnSundayBefore : COST.missingStrength;
+  return (
+    (strength === 2 ? 0 : strength === 1 ? missingOne : missingOne + COST.missingStrength + COST.noStrengthAtAll) +
+    Math.max(0, HIGH_INTENSITY_TARGET - week.highIntensity) * COST.missingHighIntensity +
+    (week.zone2 === "no" ? COST.missingZone2 : 0) +
+    (week.rested ? 0 : COST.noRestDay)
+  );
+}
+
+/** What a finished week is missing or should watch out for. Strength on the Sunday before counts for this week too. */
 export function weekNotes(sessions: readonly Session[], before: Session | null): PlanNote[] {
   const notes: PlanNote[] = [];
-  if (!sessions.includes("strength_a")) notes.push({ code: "missing_strength_a" });
-  if (!sessions.includes("strength_b")) notes.push({ code: "missing_strength_b" });
+  if (!sessions.includes("strength_a") && before !== "strength_a") notes.push({ code: "missing_strength_a" });
+  if (!sessions.includes("strength_b") && before !== "strength_b") notes.push({ code: "missing_strength_b" });
   const highIntensity = sessions.filter(isHighIntensity).length;
   if (highIntensity < HIGH_INTENSITY_TARGET) notes.push({ code: "few_high_intensity", count: highIntensity });
   if (!sessions.includes("zone2")) notes.push({ code: "missing_zone2" });
@@ -148,48 +256,49 @@ export function weekNotes(sessions: readonly Session[], before: Session | null):
 }
 
 /**
- * Lays out one week. Tries every combination for the days still open (at most
- * 5^7) and keeps the cheapest; ties go to the first one found, so the result
- * is the same every time for the same input.
+ * Lays out whole weeks. Goes through them day by day and keeps only the
+ * cheapest way to reach each situation, which gives the cheapest plan overall.
+ * Ties go to the first one found, so the same input always gives the same plan.
  */
-export function planWeek(input: PlanInput): PlanResult {
-  const sessions = cheapestWeek(input);
-  // Resting on every open day breaks no rule, so there is always a result.
-  if (sessions === null) throw new Error("planWeek found no valid week");
-  return { sessions, notes: weekNotes(sessions, input.before) };
+export function planDays(input: PlanInput): Session[] {
+  const sessions = cheapestPlan(input);
+  // Resting on every open day breaks no rule, so there is always a plan.
+  if (sessions === null) throw new Error("planDays found no valid plan");
+  return sessions;
 }
 
-/** The session that fits the week best on a day the owner decides to train after all. */
+/** The session that fits best on a day the owner decides to train after all. */
 export function trainingFor(input: PlanInput, index: number): Session {
   const days = input.days.map((day, i) => (i === index ? { ...day, football: false, busy: false, locked: null, train: true } : day));
   // Easy running is what is left when every other session is already in the week.
-  return cheapestWeek({ ...input, days })?.[index] ?? "zone2";
+  return cheapestPlan({ ...input, days })?.[index] ?? "zone2";
 }
 
-function cheapestWeek(input: PlanInput): Session[] | null {
-  if (input.days.length !== DAYS_IN_WEEK) {
-    throw new Error(`planWeek needs ${DAYS_IN_WEEK} days, got ${input.days.length}`);
+function cheapestPlan({ days, coachDayMode, before }: PlanInput): Session[] | null {
+  if (days.length === 0 || days.length % DAYS_IN_WEEK !== 0) {
+    throw new Error(`planDays needs whole weeks, got ${days.length} days`);
   }
 
-  const choices = input.days.map((day) => choicesFor(day, input.coachDayMode));
-  const forced = choices.map((choice) => choice.forced);
-  const current: Session[] = new Array<Session>(DAYS_IN_WEEK).fill("rest");
-  const best: { sessions: Session[] | null; cost: number } = { sessions: null, cost: Infinity };
-
-  const search = (day: number) => {
-    if (day === DAYS_IN_WEEK) {
-      const cost = costOf(current, forced, input.before);
-      if (cost !== null && cost < best.cost) {
-        best.sessions = [...current];
-        best.cost = cost;
+  let states = [startFrom(before)];
+  days.forEach((day, index) => {
+    const { options, forced } = choicesFor(day, coachDayMode);
+    const reached = new Map<string, State>();
+    for (const state of states) {
+      for (const option of options) {
+        const next = addDay(state, index, option, forced);
+        if (!next) continue;
+        const key = keyOf(next);
+        const known = reached.get(key);
+        if (!known || next.cost < known.cost) reached.set(key, next);
       }
-      return;
     }
-    for (const option of choices[day].options) {
-      current[day] = option;
-      search(day + 1);
-    }
-  };
-  search(0);
-  return best.sessions;
+    states = [...reached.values()];
+  });
+
+  let best: State | null = null;
+  for (const state of states) if (!best || state.cost < best.cost) best = state;
+  if (!best) return null;
+  const sessions: Session[] = [];
+  for (let step = best.path; step; step = step.earlier) sessions.unshift(step.session);
+  return sessions;
 }
