@@ -1,4 +1,4 @@
-// Applies pending SQL migrations from ./drizzle. Runs in the Render build step
+// Applies pending SQL migrations from ./drizzle. Runs in the Vercel build step
 // and locally via `npm run db:migrate`. Plain ESM so it needs no TS runner.
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";

@@ -66,7 +66,7 @@ src/
   app/
     (app)/          Các trang sau đăng nhập: Hôm nay, Nhập liệu, Cài đặt
     login/, setup/  Đăng nhập và thiết lập mật khẩu lần đầu
-    api/health/     Health check cho Render (không chạm database)
+    api/health/     Health check (không chạm database)
     manifest.ts     Web app manifest (PWA)
   components/       UI dùng chung
   db/               Drizzle schema và kết nối
@@ -81,14 +81,17 @@ scripts/migrate.mjs Chạy migration
 - Mật khẩu băm bằng scrypt (`node:crypto`), không lưu dạng thô.
 - Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày.
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
-- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ. Bộ đếm nằm trong bộ nhớ, nên reset khi server khởi động lại.
+- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ. Bộ đếm nằm trong bộ nhớ của từng instance, nên reset khi instance khởi động lại.
 
-## Deploy (Render + Neon)
+## Deploy (Vercel + Neon)
 
-- Build command: `npm ci && npm run db:migrate && npm run build`
-- Start command: `npm start`
-- Health check path: `/api/health`
-- Đặt các biến môi trường ở bảng trên trong Render.
+Cấu hình nằm trong `vercel.json`:
+
+- Build command: `npm run db:migrate && npm run build`, nên migration chạy trước mỗi lần build production.
+- Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
+- Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật.
+
+Đặt các biến môi trường ở bảng trên trong Vercel, môi trường Production. Mỗi lần push lên `main` Vercel tự deploy.
 
 ## Lưu ý khi sửa code
 
