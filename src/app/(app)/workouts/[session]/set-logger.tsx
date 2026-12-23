@@ -3,12 +3,13 @@
 import { createContext, use, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { ExerciseId } from "@/lib/training/exercises";
 import type { LoggerOption, LoggerSetup } from "@/lib/training/logger-options";
-import { restsTaken } from "@/lib/training/progression";
+import { platesPerSide } from "@/lib/training/loads";
+import { formatKg, MAX_SETS, restsTaken, warmupSets } from "@/lib/training/progression";
 import { startRest, stopRest, unlockSound } from "@/lib/rest-timer";
 import { saveSets, type SetsInput } from "./actions";
 
 /** A row of the set table. `done` rows are saved; the others are only proposals. */
-type Row = { kg: string; amount: string; done: boolean; at: string | null };
+type Row = { kg: string; amount: string; done: boolean; at: string | null; warmup: boolean };
 type Entry = { rows: Row[]; rir: number | null };
 
 type Entries = Partial<Record<ExerciseId, Entry>>;
@@ -30,12 +31,29 @@ function toValue(text: string): number | null {
   return text.trim() === "" || !Number.isFinite(value) ? null : value;
 }
 
-function firstEntry(option: LoggerOption): Entry {
-  const done = (option.saved?.sets ?? []).map((set) => ({ kg: toText(set.kg), amount: toText(set.amount), done: true, at: set.at }));
-  const kg = done.at(-1)?.kg ?? toText(option.kg);
-  const open = Array.from({ length: Math.max(0, option.sets - done.length) }, () => ({ kg, amount: toText(option.amount), done: false, at: null }));
-  return { rows: [...done, ...open], rir: option.saved?.rir ?? null };
+function warmupRows(kg: number | null, option: LoggerOption): Row[] {
+  return warmupSets(kg, option.load).map((set) => ({ kg: toText(set.kg), amount: toText(set.amount), done: false, at: null, warmup: true }));
 }
+
+function firstEntry(option: LoggerOption): Entry {
+  const saved = (option.saved?.sets ?? []).map((set): Row => ({ kg: toText(set.kg), amount: toText(set.amount), done: true, at: set.at, warmup: set.warmup ?? false }));
+  const main = saved.filter((row) => !row.warmup);
+  const warmedUp = saved.length - main.length;
+  const warmups = main.length === 0 && (option.warmsUp || warmedUp > 0) ? warmupRows(option.kg, option).slice(warmedUp) : [];
+  const kg = main.at(-1)?.kg ?? toText(option.kg);
+  const open = Array.from({ length: Math.max(0, option.sets - main.length) }, (): Row => ({ kg, amount: toText(option.amount), done: false, at: null, warmup: false }));
+  return { rows: [...saved, ...warmups, ...open], rir: option.saved?.rir ?? null };
+}
+
+/** "Hiệp 2" or "Khởi động 1": warm-up and main sets are counted apart. */
+function rowName(rows: readonly Row[], index: number): string {
+  const { warmup } = rows[index];
+  const number = rows.slice(0, index + 1).filter((row) => row.warmup === warmup).length;
+  return `${warmup ? "Khởi động" : "Hiệp"} ${number}`;
+}
+
+/** Warm-up sets need no more than a minute or so. */
+const WARMUP_REST = [45, 60] as const;
 
 const RESERVE = ["0", "1", "2", "3", "4+"];
 
@@ -72,7 +90,8 @@ export function SetLogger({
   const { rows, rir } = entry;
   const weighted = option.load.kind === "weight";
   const unit = option.load.kind === "hold" ? "giây" : "lần";
-  const allDone = rows.length > 0 && rows.every((row) => row.done);
+  const mainRows = rows.filter((row) => !row.warmup);
+  const allDone = mainRows.length > 0 && mainRows.every((row) => row.done);
 
   async function save(next: Entry) {
     clearTimeout(delayed.current);
@@ -82,7 +101,8 @@ export function SetLogger({
     try {
       const sets = next.rows.flatMap((row) => {
         const amount = toValue(row.amount);
-        return row.done && amount !== null ? [{ kg: weighted ? toValue(row.kg) : null, amount, at: row.at }] : [];
+        if (!row.done || amount === null) return [];
+        return [{ kg: weighted ? toValue(row.kg) : null, amount, at: row.at, ...(row.warmup ? { warmup: true as const } : {}) }];
       });
       ({ ok } = await saveSets({ day, session, exercise: option.id, sets, rir: sets.length > 0 ? next.rir : null }));
     } catch (error) {
@@ -122,7 +142,11 @@ export function SetLogger({
     if (done) {
       unlockSound();
       const left = next.rows.findIndex((other) => !other.done);
-      startRest(left === -1 ? "Rồi sang bài tiếp theo" : `Tiếp: hiệp ${left + 1}/${next.rows.length}, ${option.name}`, rest);
+      const total = next.rows.filter((other) => other.warmup === next.rows[left]?.warmup).length;
+      startRest(
+        left === -1 ? "Rồi sang bài tiếp theo" : `Tiếp: ${rowName(next.rows, left).toLowerCase()}/${total}, ${option.name}`,
+        row.warmup ? WARMUP_REST : rest,
+      );
     } else {
       stopRest();
     }
@@ -142,7 +166,7 @@ export function SetLogger({
       rows: rows.map((row, i) => {
         if (i === index) return { ...row, [field]: value };
         // The weight usually stays the same for the sets still to come.
-        return field === "kg" && i > index && !row.done ? { ...row, kg: value } : row;
+        return field === "kg" && !rows[index].warmup && i > index && !row.done && !row.warmup ? { ...row, kg: value } : row;
       }),
     });
     if (!next.rows[index].done || check(next.rows[index])) return;
@@ -154,9 +178,18 @@ export function SetLogger({
     const last = rows.at(-1);
     const next = update({
       ...entry,
-      rows: delta === 1 ? [...rows, { kg: last?.kg ?? toText(option.kg), amount: last?.amount ?? toText(option.amount), done: false, at: null }] : rows.slice(0, -1),
+      rows: delta === 1 ? [...rows, { kg: last?.kg ?? toText(option.kg), amount: last?.amount ?? toText(option.amount), done: false, at: null, warmup: false }] : rows.slice(0, -1),
     });
     if (last?.done && delta === -1) void save(next);
+  }
+
+  function addWarmup() {
+    update({ ...entry, rows: [...warmupRows(toValue(mainRows[0]?.kg ?? "") ?? option.kg, option), ...rows].slice(0, MAX_SETS) });
+  }
+
+  function switchKind(index: number) {
+    const next = update({ ...entry, rows: rows.map((row, i) => (i === index ? { ...row, warmup: !row.warmup } : row)) });
+    if (rows[index].done) void save(next);
   }
 
   const rests = restsTaken(rows.map((row) => ({ kg: null, amount: 0, at: row.done ? row.at : null })));
@@ -195,7 +228,7 @@ export function SetLogger({
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="grid grid-cols-[1.25rem_1fr_1fr_3rem] gap-2 text-xs text-muted">
+        <div className="grid grid-cols-[2rem_1fr_1fr_3rem] gap-2 text-xs text-muted">
           <span />
           <span className="text-center">{weighted && option.load.kind === "weight" ? `kg (${option.load.hint})` : ""}</span>
           <span className="text-center">{unit}</span>
@@ -203,22 +236,33 @@ export function SetLogger({
         </div>
         {rows.map((row, index) => (
           <div key={index}>
-            <div className="grid grid-cols-[1.25rem_1fr_1fr_3rem] items-center gap-2">
-              <span className="text-sm font-semibold text-muted">{index + 1}</span>
+            <div className="grid grid-cols-[2rem_1fr_1fr_3rem] items-center gap-2">
+              {weighted ? (
+                <button
+                  type="button"
+                  aria-label={`${rowName(rows, index)}, đổi thành ${row.warmup ? "hiệp chính" : "khởi động"}`}
+                  onClick={() => switchKind(index)}
+                  className={`h-12 rounded-lg text-sm font-semibold ${row.warmup ? "bg-intense/10 text-intense" : "bg-muted/10 text-muted"}`}
+                >
+                  {row.warmup ? "KĐ" : rowName(rows, index).split(" ").at(-1)}
+                </button>
+              ) : (
+                <span className="text-center text-sm font-semibold text-muted">{index + 1}</span>
+              )}
               {weighted && option.load.kind === "weight" ? (
-                <Stepper label={`Hiệp ${index + 1}, số kí`} value={row.kg} step={option.load.grain} onChange={(value) => edit(index, "kg", value)} />
+                <Stepper label={`${rowName(rows, index)}, số kí`} value={row.kg} step={option.load.grain} onChange={(value) => edit(index, "kg", value)} />
               ) : (
                 <span className="text-center text-sm text-muted">Không tạ</span>
               )}
               <Stepper
-                label={`Hiệp ${index + 1}, số ${unit}`}
+                label={`${rowName(rows, index)}, số ${unit}`}
                 value={row.amount}
                 step={option.load.kind === "hold" ? 5 : 1}
                 onChange={(value) => edit(index, "amount", value)}
               />
               <button
                 type="button"
-                aria-label={`Hiệp ${index + 1} xong`}
+                aria-label={`${rowName(rows, index)} xong`}
                 aria-pressed={row.done}
                 onClick={() => toggle(index)}
                 className={`flex h-12 items-center justify-center rounded-xl border-2 ${
@@ -230,7 +274,7 @@ export function SetLogger({
                 </svg>
               </button>
             </div>
-            {rests[index] !== null ? <p className="pl-7 text-xs text-muted">Đã nghỉ {formatRestTaken(rests[index])} trước hiệp này</p> : null}
+            <RowNote side={row.kg === rows[index - 1]?.kg ? null : platesPerSide(toValue(row.kg), option.load)} rest={rests[index]} />
           </div>
         ))}
       </div>
@@ -241,8 +285,11 @@ export function SetLogger({
         </p>
       ) : null}
 
-      <div className="flex gap-2">
-        <SmallButton onClick={() => changeRowCount(1)}>Thêm hiệp</SmallButton>
+      {weighted ? <p className="text-xs text-muted">Chạm số thứ tự để đổi hiệp đó thành khởi động (KĐ). Khởi động không tính vào kết quả.</p> : null}
+
+      <div className="flex flex-wrap gap-2">
+        {weighted && rows.every((row) => !row.warmup && !row.done) ? <SmallButton onClick={addWarmup}>Thêm khởi động</SmallButton> : null}
+        {rows.length < MAX_SETS ? <SmallButton onClick={() => changeRowCount(1)}>Thêm hiệp</SmallButton> : null}
         {rows.length > 1 ? <SmallButton onClick={() => changeRowCount(-1)}>Bớt hiệp</SmallButton> : null}
         {allDone || live ? null : <SmallButton onClick={finishAll}>Xong cả bài</SmallButton>}
       </div>
@@ -277,6 +324,17 @@ export function SetLogger({
       ) : null}
     </div>
   );
+}
+
+/** What to load on the bar, and how long the pause before this set was. */
+function RowNote({ side, rest }: { side: number | null; rest: number | null }) {
+  const parts = [
+    side === null ? null : side === 0 ? "Chỉ thanh đòn" : `Mỗi bên ${formatKg(side)}`,
+    rest === null ? null : `đã nghỉ ${formatRestTaken(rest)} trước hiệp này`,
+  ].filter((part) => part !== null);
+  if (parts.length === 0) return null;
+  const text = parts.join(", ");
+  return <p className="pt-0.5 pl-10 text-xs text-muted">{text[0].toUpperCase() + text.slice(1)}</p>;
 }
 
 function formatRestTaken(seconds: number | null): string {

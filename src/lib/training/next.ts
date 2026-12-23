@@ -1,7 +1,7 @@
 import type { Session } from "@/lib/plan/sessions";
 import type { ExerciseId } from "./exercises";
 import { mainPrescriptions, type Prescription } from "./guides";
-import { LOADS } from "./loads";
+import { LOADS, platesPerSide } from "./loads";
 import { formatKg, suggestNext, type SetLog, type Suggestion } from "./progression";
 import type { AdviceLevel } from "./readiness";
 
@@ -43,8 +43,10 @@ export function liftTargets(session: Session, history: History, day: string, lev
   });
 }
 
-/** "62,5 kg, 3 hiệp × 6 lần" */
+/** "60 kg (mỗi bên 20 kg), 3 hiệp × 6 lần" */
 export function formatSuggestion({ kg, sets, amount }: Suggestion, exercise: ExerciseId): string {
-  const unit = LOADS[exercise].kind === "hold" ? "giây" : "lần";
-  return [kg === null ? null : formatKg(kg), `${sets} hiệp × ${amount} ${unit}`].filter((part) => part !== null).join(", ");
+  const load = LOADS[exercise];
+  const side = platesPerSide(kg, load);
+  const weight = kg === null ? "" : `${formatKg(kg)}${side ? ` (mỗi bên ${formatKg(side)})` : ""}, `;
+  return `${weight}${sets} hiệp × ${amount} ${load.kind === "hold" ? "giây" : "lần"}`;
 }

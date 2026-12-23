@@ -5,7 +5,7 @@ import { formatRest, formatTarget, mainPrescriptions, type Target } from "./guid
 import { LOADS } from "./loads";
 import { loggableExercises, loggerSetup } from "./logger-options";
 import { liftTargets, usualChoice } from "./next";
-import { estimatedMax, formatSets, restsTaken, suggestNext, tonnage, type LoggedSet, type SetLog } from "./progression";
+import { estimatedMax, formatSets, mainSetsOnly, restsTaken, suggestNext, tonnage, warmupSets, type LoggedSet, type SetLog } from "./progression";
 import type { AdviceLevel } from "./readiness";
 
 const DAY = "2026-11-20";
@@ -35,7 +35,7 @@ describe("suggestNext", () => {
   it("wants every set at the heaviest weight before adding more", () => {
     const next = squat([log("2026-11-16", [...sets(42.5, 11), ...sets(52.5, 11), ...sets(62.5, 11)])]);
     expect(next).toMatchObject({ kind: "more", kg: 62.5, sets: 3, amount: 8 });
-    expect(next.reason).toContain("mới có 1 hiệp ở mức nặng nhất");
+    expect(next.reason).toContain("mới có 1 hiệp ở 62,5 kg");
   });
 
   it("holds the weight when the last set was all out", () => {
@@ -72,6 +72,31 @@ describe("suggestNext", () => {
     expect(suggestNext({ ...plank, history: [log("2026-11-16", sets(null, 50, 50, 45), null)] })).toMatchObject({ kg: null, amount: 50 });
     const pushUp = { target: SQUAT, load: LOADS["push-up"], day: DAY, level: null };
     expect(suggestNext({ ...pushUp, history: [log("2026-11-16", sets(null, 8, 8, 8))] })).toMatchObject({ kind: "increase", amount: 9 });
+  });
+});
+
+describe("warm-up sets", () => {
+  const warmup = (kg: number, amount: number): LoggedSet => ({ kg, amount, at: null, warmup: true });
+
+  it("are left out of the logs that progress is judged by", () => {
+    const logs = [{ sets: [warmup(20, 12), ...sets(65, 8, 8)] }, { sets: [warmup(20, 12)] }];
+    expect(mainSetsOnly(logs)).toEqual([{ sets: sets(65, 8, 8) }]);
+  });
+
+  it("climb from the empty bar in steps that are easy to load", () => {
+    expect(warmupSets(95, LOADS["back-squat"])).toEqual([{ kg: 20, amount: 8 }, { kg: 45, amount: 5 }, { kg: 70, amount: 3 }]);
+    expect(warmupSets(30, LOADS["bench-press"])).toEqual([{ kg: 20, amount: 8 }, { kg: 22.5, amount: 3 }]);
+    expect(warmupSets(20, LOADS["back-squat"])).toEqual([]);
+    expect(warmupSets(24, LOADS["dumbbell-bench-press"])).toEqual([{ kg: 12, amount: 5 }, { kg: 18, amount: 3 }]);
+    expect(warmupSets(null, LOADS.plank)).toEqual([]);
+  });
+
+  it("are proposed again and do not change the suggestion", () => {
+    const item = mainPrescriptions("strength_a")[0];
+    const last = { ...log("2026-11-16", [warmup(20, 12), ...sets(65, 8, 8, 8)]), exercise: item.exercise, session: "strength_a" as const };
+    const [option] = loggerSetup(item, { day: DAY, history: [last], logged: [], level: null }).options;
+    expect(option).toMatchObject({ warmsUp: true, kg: 70, sets: 3, suggested: "70 kg (mỗi bên 25 kg), 3 hiệp × 6 lần" });
+    expect(option.last).toBe(formatSets(sets(65, 8, 8, 8)));
   });
 });
 

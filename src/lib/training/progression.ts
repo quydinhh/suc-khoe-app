@@ -3,7 +3,9 @@ import type { Load } from "./loads";
 import type { AdviceLevel } from "./readiness";
 
 /** One finished set. `amount` is reps, or seconds for a hold; `at` is when it was ticked off. */
-export type LoggedSet = { kg: number | null; amount: number; at: string | null };
+export type LoggedSet = { kg: number | null; amount: number; at: string | null; warmup?: true };
+
+export const MAX_SETS = 20;
 
 /** What was done of one exercise on one day. `rir` is how many more reps the last set had in it. */
 export type SetLog = { day: string; sets: readonly LoggedSet[]; rir: number | null };
@@ -28,6 +30,24 @@ const DAY_MS = 86_400_000;
 
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+/** Logs without their warm-up sets, which say nothing about progress. */
+export function mainSetsOnly<T extends { sets: readonly LoggedSet[] }>(logs: readonly T[]): T[] {
+  return logs.map((log) => ({ ...log, sets: log.sets.filter((set) => !set.warmup) })).filter((log) => log.sets.length > 0);
+}
+
+/** The warm-up from the guide: the empty bar, then half and three quarters of the day's weight. */
+export function warmupSets(kg: number | null, load: Load): { kg: number | null; amount: number }[] {
+  if (load.kind !== "weight") return [];
+  if (kg === null) return [{ kg: load.bar ?? null, amount: 8 }];
+  const lightest = load.bar ?? 0;
+  const steps = [
+    { kg: lightest, amount: 8 },
+    { kg: roundDown(kg * 0.5, load.step), amount: 5 },
+    { kg: roundDown(kg * 0.75, load.step), amount: 3 },
+  ];
+  return steps.filter((set, index) => set.kg > 0 && set.kg < kg && (index === 0 || set.kg > lightest));
 }
 
 /** Heaviest weight of the day; lighter sets before it are build-up. */
@@ -143,7 +163,7 @@ export function suggestNext({
     }
 
     if (working.length < minSets && least >= high) {
-      return { ...base, sets: maxSets, kind: "more", kg, amount: high, reason: `Lần trước mới có ${working.length} hiệp ở mức nặng nhất. Làm đủ ${minSets} hiệp ở mức này rồi mới tăng.` };
+      return { ...base, sets: maxSets, kind: "more", kg, amount: high, reason: `Lần trước mới có ${working.length} hiệp${kg === null ? "" : ` ở ${formatKg(kg)}`}. Làm đủ ${minSets} hiệp ở mức này rồi mới tăng.` };
     }
 
     const amount = Math.min(high, least + (load.kind === "hold" ? 5 : 1));

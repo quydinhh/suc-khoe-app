@@ -4,7 +4,7 @@ import { EXERCISES, type ExerciseId } from "./exercises";
 import { GUIDES, toRange, type Prescription } from "./guides";
 import { LOADS, type Load } from "./loads";
 import { exerciseChoices, formatSuggestion, suggestFor, usualChoice } from "./next";
-import { formatSets, type LoggedSet } from "./progression";
+import { formatSets, mainSetsOnly, type LoggedSet } from "./progression";
 import type { AdviceLevel } from "./readiness";
 
 /** One exercise that can be logged for a prescription: its own or an alternative. */
@@ -12,13 +12,15 @@ export type LoggerOption = {
   id: ExerciseId;
   name: string;
   load: Load;
-  /** "62,5 kg, 3 hiệp × 6 lần" */
+  /** "60 kg (mỗi bên 20 kg), 3 hiệp × 6 lần" */
   suggested: string;
   reason: string;
   sets: number;
   kg: number | null;
   amount: number;
   last: string | null;
+  /** Warm-up sets were logged last time, so they are proposed again. */
+  warmsUp: boolean;
   saved: { sets: readonly LoggedSet[]; rir: number | null } | null;
 };
 
@@ -33,7 +35,7 @@ const DEFAULT_REST = 60;
 
 export type LoggerContext = {
   day: string;
-  /** Earlier days, newest first. */
+  /** Earlier days, newest first, warm-up sets included. */
   history: readonly ExerciseSetLog[];
   /** What is already saved for the day. */
   logged: readonly ExerciseSetLog[];
@@ -42,9 +44,10 @@ export type LoggerContext = {
 
 /** Everything the set table of one prescription needs. Pure. */
 export function loggerSetup(item: Prescription, { day, history, logged, level }: LoggerContext): LoggerSetup {
+  const main = mainSetsOnly(history);
   const options = exerciseChoices(item).map((id): LoggerOption => {
-    const suggestion = suggestFor(item, id, history, day, level);
-    const last = history.find((log) => log.exercise === id);
+    const suggestion = suggestFor(item, id, main, day, level);
+    const last = main.find((log) => log.exercise === id);
     const saved = logged.find((log) => log.exercise === id);
     const load = LOADS[id];
     return {
@@ -57,12 +60,13 @@ export function loggerSetup(item: Prescription, { day, history, logged, level }:
       kg: suggestion.kg,
       amount: suggestion.amount,
       last: last ? formatSets(last.sets, load.kind === "hold" ? "seconds" : undefined) : null,
+      warmsUp: history.find((log) => log.exercise === id)?.sets.some((set) => set.warmup) ?? false,
       saved: saved ? { sets: saved.sets, rir: saved.rir } : null,
     };
   });
   const started = options.find((option) => option.saved)?.id;
   const [shortest, longest] = toRange(item.rest ?? DEFAULT_REST);
-  return { options, initial: started ?? usualChoice(item, history), rest: [shortest, longest] };
+  return { options, initial: started ?? usualChoice(item, main), rest: [shortest, longest] };
 }
 
 /** Every exercise a session's guide can log, extras and alternatives included. */

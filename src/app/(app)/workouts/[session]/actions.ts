@@ -7,6 +7,7 @@ import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
 import { markTrained, saveLog } from "@/lib/training-log";
 import { EXERCISE_IDS, type ExerciseId } from "@/lib/training/exercises";
+import { MAX_SETS } from "@/lib/training/progression";
 
 const setsSchema = z.object({
   day: z.string().refine(isIsoDay),
@@ -18,9 +19,10 @@ const setsSchema = z.object({
         kg: z.number().min(0).max(500).multipleOf(0.25).nullable(),
         amount: z.number().int().min(1).max(600),
         at: z.iso.datetime().nullable(),
+        warmup: z.literal(true).optional(),
       }),
     )
-    .max(12),
+    .max(MAX_SETS),
   rir: z.number().int().min(0).max(4).nullable(),
 });
 
@@ -35,7 +37,7 @@ export async function saveSets(input: SetsInput): Promise<{ ok: boolean }> {
 
   const { day, session, sets } = parsed.data;
   await saveLog(parsed.data);
-  if (sets.length > 0) await markTrained(day, session, now);
+  if (sets.some((set) => !set.warmup)) await markTrained(day, session, now);
   revalidatePath("/", "layout");
   return { ok: true };
 }

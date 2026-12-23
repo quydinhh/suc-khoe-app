@@ -7,17 +7,17 @@ import { addDays } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { getPlanDay, isEditableDay, updateDay } from "@/lib/plan/week";
 import type { ExerciseId } from "@/lib/training/exercises";
-import type { LoggedSet } from "@/lib/training/progression";
+import { mainSetsOnly, type LoggedSet } from "@/lib/training/progression";
 
 /** How far back the coach looks: long enough for a trend, short enough to still describe the owner today. */
 const HISTORY_DAYS = 120;
 
-/** Set logs from `fromDay` (inclusive) onwards, newest day first. */
+/** Set logs from `fromDay` (inclusive) onwards without warm-up sets, newest day first. */
 export async function listLogsSince(fromDay: string): Promise<ExerciseLog[]> {
-  return db().select().from(exerciseLogs).where(gte(exerciseLogs.day, fromDay)).orderBy(desc(exerciseLogs.day));
+  return mainSetsOnly(await db().select().from(exerciseLogs).where(gte(exerciseLogs.day, fromDay)).orderBy(desc(exerciseLogs.day)));
 }
 
-/** Earlier logs of the given exercises, newest day first. */
+/** Earlier logs of the given exercises, warm-up sets included, newest day first. */
 export async function listLogsBefore(day: string, exercises: readonly ExerciseId[]): Promise<ExerciseLog[]> {
   if (exercises.length === 0) return [];
   return db()
