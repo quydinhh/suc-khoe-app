@@ -2,20 +2,23 @@
 
 App theo dõi sức khỏe cá nhân, chỉ một người dùng, chạy như PWA trên iPhone.
 
-Hiện có (bước 1):
+Hiện có:
 
 - Đăng nhập một người dùng bằng mật khẩu, phiên lưu trong cookie `HttpOnly`.
-- Form nhập số liệu buổi sáng: giấc ngủ, điểm giấc ngủ, nhịp tim nghỉ, HRV, năng lượng, độ mỏi cơ.
-- Trang "Hôm nay" hiển thị số liệu hôm nay và 6 ngày trước.
+- Số liệu buổi sáng: chọn ảnh chụp màn hình Huawei Health, app tự điền giấc ngủ, nhịp tim, HRV, SpO₂, điểm sẵn sàng; xem lại rồi mới lưu. Vẫn nhập tay được.
+- Trang "Hôm nay": buổi tập trong ngày, gợi ý mức tập theo số liệu sáng nay, số liệu 6 ngày trước.
+- Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
+- Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
-Chưa có: nhật ký tập luyện, ăn uống tính calo, điểm phục hồi, AI đọc ảnh chụp màn hình và phân tích.
+Chưa có: nhật ký tập luyện (số tạ, số lần), ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
 
 ## Stack
 
 - Next.js 16 (App Router, Cache Components), React 19, TypeScript
 - Tailwind CSS 4
 - Postgres (Neon) qua `pg` + Drizzle ORM
+- Tesseract.js đọc chữ trên ảnh, chạy ngay trong trình duyệt
 - Vitest cho unit test
 
 ## Chạy trên máy (PowerShell)
@@ -56,6 +59,13 @@ Chỉ cần `DATABASE_URL`. Trang `/setup` đặt mật khẩu cho chủ app và
 
 Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
+## Đọc ảnh Huawei Health
+
+- Ảnh được đọc trên thiết bị bằng Tesseract.js trong web worker. Ảnh không được gửi lên server và không cần API key.
+- `scripts/copy-ocr-assets.mjs` chép engine và model tiếng Việt từ `node_modules` vào `public/ocr` trước mỗi lần `dev` và `build`. Thư mục này không commit.
+- `src/lib/watch/parse.ts` tìm số theo vị trí so với nhãn tiếng Việt của Huawei Health (Chế độ Ngủ, Nhịp tim, thẻ Trạng thái sẵn sàng). Số nào đọc chưa chắc thì form viền cam để so lại với ảnh.
+- Test chỉ dùng số bịa. Repo này public: không commit ảnh chụp màn hình thật.
+
 ## Lệnh
 
 | Lệnh | Việc |
@@ -73,15 +83,19 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 ```
 src/
   app/
-    (app)/          Các trang sau đăng nhập: Hôm nay, Nhập liệu, Cài đặt
+    (app)/          Các trang sau đăng nhập: Hôm nay, Lịch tuần, Giáo án, Bài tập, Nhập liệu, Cài đặt
     login/, setup/  Đăng nhập và thiết lập mật khẩu lần đầu
     api/health/     Health check (không chạm database)
     manifest.ts     Web app manifest (PWA)
   components/       UI dùng chung
   db/               Drizzle schema và kết nối
   lib/              Phiên đăng nhập, mật khẩu, rate limit, validate form, truy vấn
+    plan/           Xếp lịch tuần
+    training/       Bài tập, giáo án, gợi ý mức tập theo điểm sẵn sàng
+    watch/          Đọc ảnh Huawei Health
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
+public/exercises/   Hình bài tập (CC BY-SA 4.0)
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 ```
 
@@ -106,3 +120,7 @@ Trong Vercel chỉ cần đặt `DATABASE_URL` cho môi trường Production. M�
 
 - Next.js 16 bật Cache Components: mọi thành phần đọc cookie, `searchParams` hay database phải nằm trong `<Suspense>`. Xem `AGENTS.md` và tài liệu trong `node_modules/next/dist/docs/`.
 - Next giữ các trang đã ghé ở trạng thái ẩn (Activity). Form dùng input uncontrolled cần `key` đổi theo dữ liệu, xem `src/app/(app)/checkin/page.tsx`.
+
+## Ghi công
+
+Hình bài tập trong `public/exercises` phỏng theo [Everkinetic](https://github.com/everkinetic/data) của Greg Priday và Frank Paczynski, giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Các thay đổi ghi trong `public/exercises/LICENSE.md`.

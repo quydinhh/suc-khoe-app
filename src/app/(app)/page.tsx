@@ -7,6 +7,7 @@ import { listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
 import { getPlanDay } from "@/lib/plan/week";
+import { readinessBand, trainingAdvice } from "@/lib/training/readiness";
 import { today } from "@/lib/today";
 import { TodayPlanCard } from "./plan/today-plan-card";
 
@@ -52,6 +53,7 @@ async function TodayContent() {
             done: plan.done,
             tomorrow: tomorrow?.session ?? null,
           }}
+          advice={todayCheckin && !plan.busy && !plan.done ? trainingAdvice(plan.session, todayCheckin) : null}
         />
       ) : null}
 
@@ -69,13 +71,13 @@ async function TodayContent() {
         ) : (
           <>
             <p className="text-sm text-muted">
-              Chưa có số liệu hôm nay. Mở Huawei Health, xem giấc ngủ và nhịp tim đêm qua rồi nhập vào đây.
+              Chưa có số liệu hôm nay. Chụp màn hình Huawei Health rồi chọn ảnh, app tự điền số và gợi ý mức tập.
             </p>
             <Link
               href="/checkin"
               className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
             >
-              Nhập số liệu sáng nay
+              Gửi ảnh Huawei Health
             </Link>
           </>
         )}
@@ -104,10 +106,16 @@ async function TodayContent() {
 
 function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
   const metrics: { label: string; value: string }[] = [
+    {
+      label: "Điểm sẵn sàng",
+      value: checkin.readiness === null ? "–" : `${checkin.readiness} · ${readinessBand(checkin.readiness).label}`,
+    },
     { label: "Giấc ngủ", value: checkin.sleepMinutes === null ? "–" : formatDurationVi(checkin.sleepMinutes) },
     { label: "Điểm giấc ngủ", value: checkin.sleepScore === null ? "–" : String(checkin.sleepScore) },
     { label: "Nhịp tim nghỉ", value: checkin.restingHr === null ? "–" : `${checkin.restingHr} bpm` },
     { label: "HRV", value: checkin.hrvMs === null ? "–" : `${checkin.hrvMs} ms` },
+    ...(checkin.deepMinutes === null ? [] : [{ label: "Ngủ sâu", value: formatDurationVi(checkin.deepMinutes) }]),
+    ...(checkin.remMinutes === null ? [] : [{ label: "Ngủ REM", value: formatDurationVi(checkin.remMinutes) }]),
     { label: "Năng lượng", value: checkin.energy === null ? "–" : `${checkin.energy}/5` },
     { label: "Độ mỏi cơ", value: checkin.soreness === null ? "–" : `${checkin.soreness}/5` },
   ];
@@ -128,6 +136,7 @@ function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
 
 function summarize(checkin: DailyCheckin): string {
   const parts = [
+    checkin.readiness === null ? null : `Sẵn sàng ${checkin.readiness}`,
     checkin.sleepMinutes === null ? null : `Ngủ ${formatDurationVi(checkin.sleepMinutes)}`,
     checkin.restingHr === null ? null : `${checkin.restingHr} bpm`,
     checkin.hrvMs === null ? null : `HRV ${checkin.hrvMs}`,

@@ -34,15 +34,6 @@ export const SESSION_LABEL: Record<Session, string> = {
   rest: "Nghỉ",
 };
 
-export const SESSION_DETAIL: Record<Session, string> = {
-  strength_a: "Squat, bench press, RDL, lat pulldown. RPE 7–8.",
-  strength_b: "Split squat, hip thrust, shoulder press, row, Copenhagen plank.",
-  football: "Trận sân 5. Tính là một buổi cường độ cao.",
-  match_sim: "Chạy biến tốc trên máy thay cho trận đấu.",
-  zone2: "Chạy nhẹ hoặc đạp xe 30–45 phút, vẫn nói chuyện được.",
-  rest: "Nghỉ hẳn hoặc đi bộ nhẹ.",
-};
-
 export const COACH_DAY_MODE_LABEL: Record<CoachDayMode, string> = {
   normal: "Vẫn xếp buổi tập bình thường",
   light: "Chỉ xếp Zone 2 hoặc nghỉ",

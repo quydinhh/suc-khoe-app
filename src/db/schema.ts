@@ -7,9 +7,12 @@ import {
   pgTable,
   smallint,
   text,
+  time,
   timestamp,
 } from "drizzle-orm/pg-core";
 import type { CoachDayMode, Session } from "@/lib/plan/sessions";
+
+export type CheckinSource = "manual" | "screenshot";
 
 /**
  * The app has exactly one user (the owner). This table holds that single
@@ -42,8 +45,21 @@ export const dailyCheckins = pgTable(
     energy: smallint("energy"),
     soreness: smallint("soreness"),
     note: text("note"),
-    /** Where the numbers came from: "manual" now, "screenshot" once AI import exists. */
-    source: text("source").notNull().default("manual"),
+    /** Huawei Health's physical readiness score. */
+    readiness: smallint("readiness"),
+    deepMinutes: integer("deep_minutes"),
+    lightMinutes: integer("light_minutes"),
+    remMinutes: integer("rem_minutes"),
+    napMinutes: integer("nap_minutes"),
+    bedTime: time("bed_time", { precision: 0 }),
+    wakeTime: time("wake_time", { precision: 0 }),
+    awakenings: smallint("awakenings"),
+    /** Average heart rate while asleep, not the resting heart rate. */
+    sleepHr: smallint("sleep_hr"),
+    spo2: smallint("spo2"),
+    respRate: smallint("resp_rate"),
+    /** Whether the numbers were typed in or read off Huawei Health screenshots first. */
+    source: text("source").$type<CheckinSource>().notNull().default("manual"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -54,6 +70,15 @@ export const dailyCheckins = pgTable(
     check("daily_checkins_hrv_ms", sql`${t.hrvMs} between 1 and 300`),
     check("daily_checkins_energy", sql`${t.energy} between 1 and 5`),
     check("daily_checkins_soreness", sql`${t.soreness} between 1 and 5`),
+    check("daily_checkins_readiness", sql`${t.readiness} between 0 and 100`),
+    check("daily_checkins_deep_minutes", sql`${t.deepMinutes} between 0 and 1440`),
+    check("daily_checkins_light_minutes", sql`${t.lightMinutes} between 0 and 1440`),
+    check("daily_checkins_rem_minutes", sql`${t.remMinutes} between 0 and 1440`),
+    check("daily_checkins_nap_minutes", sql`${t.napMinutes} between 0 and 1440`),
+    check("daily_checkins_awakenings", sql`${t.awakenings} between 0 and 99`),
+    check("daily_checkins_sleep_hr", sql`${t.sleepHr} between 25 and 150`),
+    check("daily_checkins_spo2", sql`${t.spo2} between 50 and 100`),
+    check("daily_checkins_resp_rate", sql`${t.respRate} between 4 and 60`),
   ],
 );
 

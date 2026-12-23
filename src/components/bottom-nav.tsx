@@ -2,20 +2,39 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 const TABS = [
   { href: "/", label: "Hôm nay", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  { href: "/plan", label: "Lịch tuần", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" },
+  {
+    href: "/plan",
+    label: "Lịch tuần",
+    icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+    // Session guides and the exercise library are reached from the plan.
+    also: ["/workouts", "/exercises"],
+  },
   { href: "/checkin", label: "Nhập liệu", icon: "M12 5v14M5 12h14" },
   {
     href: "/settings",
     label: "Cài đặt",
     icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4",
   },
-] as const;
+] satisfies { href: string; label: string; icon: string; also?: string[] }[];
 
 export function BottomNav() {
-  const pathname = usePathname();
+  return (
+    // The path of a page with a dynamic segment is unknown while prerendering.
+    <Suspense fallback={<Tabs pathname="" />}>
+      <CurrentTabs />
+    </Suspense>
+  );
+}
+
+function CurrentTabs() {
+  return <Tabs pathname={usePathname()} />;
+}
+
+function Tabs({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Điều hướng chính"
@@ -23,7 +42,8 @@ export function BottomNav() {
     >
       <ul className="mx-auto flex max-w-md">
         {TABS.map((tab) => {
-          const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
+          const active =
+            tab.href === "/" ? pathname === "/" : [tab.href, ...(tab.also ?? [])].some((path) => pathname.startsWith(path));
           return (
             <li key={tab.href} className="flex-1">
               <Link

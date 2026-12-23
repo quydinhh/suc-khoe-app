@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCheckinForm } from "./checkin-form";
+import { checkinFormValues, metricsToForm, parseCheckinForm } from "./checkin-form";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -19,11 +19,35 @@ const complete = {
   note: "  Đá banh tối qua  ",
 };
 
+/** Everything the form leaves empty, as stored. */
+const blank = {
+  readiness: null,
+  sleepMinutes: null,
+  sleepScore: null,
+  restingHr: null,
+  hrvMs: null,
+  deepMinutes: null,
+  lightMinutes: null,
+  remMinutes: null,
+  napMinutes: null,
+  bedTime: null,
+  wakeTime: null,
+  awakenings: null,
+  sleepHr: null,
+  spo2: null,
+  respRate: null,
+  energy: null,
+  soreness: null,
+  note: null,
+  source: "manual",
+};
+
 describe("parseCheckinForm", () => {
   it("converts a complete form into typed values", () => {
     expect(parseCheckinForm(form(complete))).toEqual({
       ok: true,
       value: {
+        ...blank,
         day: "2026-12-23",
         sleepMinutes: 450,
         sleepScore: 82,
@@ -41,16 +65,54 @@ describe("parseCheckinForm", () => {
     expect(result).toEqual({
       ok: true,
       value: {
+        ...blank,
         day: "2026-12-23",
         sleepMinutes: 480,
-        sleepScore: null,
-        restingHr: null,
-        hrvMs: null,
-        energy: null,
-        soreness: null,
-        note: null,
       },
     });
+  });
+
+  it("reads the details a screenshot fills in", () => {
+    const result = parseCheckinForm(
+      form({
+        day: "2026-12-23",
+        readiness: "77",
+        deepHours: "1",
+        deepMins: "35",
+        napMins: "20",
+        bedTime: "23:41",
+        wakeTime: "06:30",
+        awakenings: "0",
+        spo2: "97",
+        respRate: "14",
+        source: "screenshot",
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        ...blank,
+        day: "2026-12-23",
+        readiness: 77,
+        deepMinutes: 95,
+        napMinutes: 20,
+        bedTime: "23:41",
+        wakeTime: "06:30",
+        awakenings: 0,
+        spo2: 97,
+        respRate: 14,
+        source: "screenshot",
+      },
+    });
+  });
+
+  it("rejects an impossible clock time and an unknown source falls back to manual", () => {
+    expect(parseCheckinForm(form({ ...complete, bedTime: "25:10" }))).toEqual({
+      ok: false,
+      errors: ["Giờ đi ngủ phải là giờ hợp lệ."],
+    });
+    const result = parseCheckinForm(form({ ...complete, source: "elsewhere" }));
+    expect(result.ok && result.value.source).toBe("manual");
   });
 
   it("keeps sleep empty when neither hours nor minutes are given", () => {
@@ -84,5 +146,22 @@ describe("parseCheckinForm", () => {
       ok: false,
       errors: ["Thời gian ngủ không thể quá 24 giờ."],
     });
+  });
+});
+
+describe("metricsToForm", () => {
+  it("splits durations and trims seconds, leaving missing metrics out", () => {
+    expect(metricsToForm({ sleepMinutes: 425, wakeTime: "06:30:00", hrvMs: 61, spo2: null })).toEqual({
+      sleepHours: "7",
+      sleepMins: "5",
+      wakeTime: "06:30",
+      hrvMs: "61",
+    });
+  });
+
+  it("starts a day without data from blanks", () => {
+    const values = checkinFormValues("2026-12-23", undefined);
+    expect(values.day).toBe("2026-12-23");
+    expect(Object.entries(values).filter(([name, value]) => name !== "day" && value !== "")).toEqual([]);
   });
 });

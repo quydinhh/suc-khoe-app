@@ -20,12 +20,11 @@ export async function listCheckinsSince(fromDay: string): Promise<DailyCheckin[]
 
 /** Creates the day's check-in, or replaces its values when one already exists. */
 export async function upsertCheckin(input: CheckinInput): Promise<void> {
-  const values = { ...input, source: "manual" };
   await db()
     .insert(dailyCheckins)
-    .values(values)
+    .values(input)
     .onConflictDoUpdate({
       target: dailyCheckins.day,
-      set: { ...values, updatedAt: sql`now()` },
+      set: { ...input, updatedAt: sql`now()` },
     });
 }

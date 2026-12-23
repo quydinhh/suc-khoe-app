@@ -1,5 +1,44 @@
 import { z } from "zod";
+import type { DailyCheckin } from "@/db/schema";
 import { isIsoDay } from "@/lib/dates";
+
+/** Allowed range per whole-number metric. The same limits guard the form, its parser and the screenshot reader. */
+export const NUMBER_LIMITS = {
+  readiness: { label: "Điểm sẵn sàng", min: 0, max: 100 },
+  sleepScore: { label: "Điểm giấc ngủ", min: 0, max: 100 },
+  restingHr: { label: "Nhịp tim nghỉ", min: 25, max: 150 },
+  hrvMs: { label: "HRV", min: 1, max: 300 },
+  awakenings: { label: "Số lần tỉnh giấc", min: 0, max: 99 },
+  sleepHr: { label: "Nhịp tim khi ngủ", min: 25, max: 150 },
+  spo2: { label: "SpO₂", min: 50, max: 100 },
+  respRate: { label: "Nhịp thở", min: 4, max: 60 },
+  energy: { label: "Năng lượng", min: 1, max: 5 },
+  soreness: { label: "Độ mỏi cơ", min: 1, max: 5 },
+} as const;
+
+/** Durations are typed as hours and minutes and stored as minutes. */
+export const DURATIONS = {
+  sleepMinutes: { label: "Thời gian ngủ", hours: "sleepHours", mins: "sleepMins" },
+  deepMinutes: { label: "Ngủ sâu", hours: "deepHours", mins: "deepMins" },
+  lightMinutes: { label: "Ngủ nhẹ", hours: "lightHours", mins: "lightMins" },
+  remMinutes: { label: "Ngủ REM", hours: "remHours", mins: "remMins" },
+  napMinutes: { label: "Ngủ ngắn", hours: "napHours", mins: "napMins" },
+} as const;
+
+export type NumberKey = keyof typeof NUMBER_LIMITS;
+export type DurationKey = keyof typeof DURATIONS;
+export type ClockKey = "bedTime" | "wakeTime";
+type DurationField = (typeof DURATIONS)[DurationKey]["hours" | "mins"];
+
+export type CheckinField = "day" | "note" | NumberKey | ClockKey | DurationField;
+export type CheckinFormValues = Record<CheckinField, string>;
+
+const MAX_DAY_MINUTES = 1440;
+const NUMBER_KEYS = Object.keys(NUMBER_LIMITS) as NumberKey[];
+const DURATION_KEYS = Object.keys(DURATIONS) as DurationKey[];
+const CLOCK_KEYS: readonly ClockKey[] = ["bedTime", "wakeTime"];
+const DURATION_FIELDS = DURATION_KEYS.flatMap((key) => [DURATIONS[key].hours, DURATIONS[key].mins]);
+const FIELDS: readonly CheckinField[] = ["day", "note", ...NUMBER_KEYS, ...CLOCK_KEYS, ...DURATION_FIELDS];
 
 /** Empty input means "not measured"; anything else must be a whole number in range. */
 function optionalInt(label: string, min: number, max: number) {
@@ -17,39 +56,81 @@ function optionalInt(label: string, min: number, max: number) {
     });
 }
 
+const metric = (key: NumberKey) => optionalInt(NUMBER_LIMITS[key].label, NUMBER_LIMITS[key].min, NUMBER_LIMITS[key].max);
+const hours = (key: DurationKey) => optionalInt(`${DURATIONS[key].label} (giờ)`, 0, 24);
+const mins = (key: DurationKey) => optionalInt(`${DURATIONS[key].label} (phút)`, 0, 59);
+
+const clock = (label: string) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), `${label} phải là giờ hợp lệ.`)
+    .transform((value) => value || null);
+
 const checkinFormSchema = z
   .object({
     day: z.string().refine(isIsoDay, "Ngày không hợp lệ."),
-    sleepHours: optionalInt("Giờ ngủ", 0, 24),
-    sleepMins: optionalInt("Phút ngủ", 0, 59),
-    sleepScore: optionalInt("Điểm giấc ngủ", 0, 100),
-    restingHr: optionalInt("Nhịp tim nghỉ", 25, 150),
-    hrvMs: optionalInt("HRV", 1, 300),
-    energy: optionalInt("Năng lượng", 1, 5),
-    soreness: optionalInt("Độ mỏi cơ", 1, 5),
+    readiness: metric("readiness"),
+    sleepHours: hours("sleepMinutes"),
+    sleepMins: mins("sleepMinutes"),
+    sleepScore: metric("sleepScore"),
+    restingHr: metric("restingHr"),
+    hrvMs: metric("hrvMs"),
+    deepHours: hours("deepMinutes"),
+    deepMins: mins("deepMinutes"),
+    lightHours: hours("lightMinutes"),
+    lightMins: mins("lightMinutes"),
+    remHours: hours("remMinutes"),
+    remMins: mins("remMinutes"),
+    napHours: hours("napMinutes"),
+    napMins: mins("napMinutes"),
+    bedTime: clock("Giờ đi ngủ"),
+    wakeTime: clock("Giờ thức dậy"),
+    awakenings: metric("awakenings"),
+    sleepHr: metric("sleepHr"),
+    spo2: metric("spo2"),
+    respRate: metric("respRate"),
+    energy: metric("energy"),
+    soreness: metric("soreness"),
     note: z.string().trim().max(1000, "Ghi chú tối đa 1000 ký tự."),
+    source: z.enum(["manual", "screenshot"]).catch("manual"),
   })
   .transform((form, ctx) => {
-    const hasSleep = form.sleepHours !== null || form.sleepMins !== null;
-    const sleepMinutes = hasSleep ? (form.sleepHours ?? 0) * 60 + (form.sleepMins ?? 0) : null;
-    if (sleepMinutes !== null && sleepMinutes > 1440) {
-      ctx.addIssue({ code: "custom", path: ["sleepHours"], message: "Thời gian ngủ không thể quá 24 giờ." });
-      return z.NEVER;
-    }
+    const minutes = (key: DurationKey): number | null => {
+      const h = form[DURATIONS[key].hours];
+      const m = form[DURATIONS[key].mins];
+      if (h === null && m === null) return null;
+      const total = (h ?? 0) * 60 + (m ?? 0);
+      if (total > MAX_DAY_MINUTES) {
+        ctx.addIssue({ code: "custom", message: `${DURATIONS[key].label} không thể quá 24 giờ.` });
+      }
+      return total;
+    };
     return {
       day: form.day,
-      sleepMinutes,
+      readiness: form.readiness,
+      sleepMinutes: minutes("sleepMinutes"),
       sleepScore: form.sleepScore,
       restingHr: form.restingHr,
       hrvMs: form.hrvMs,
+      deepMinutes: minutes("deepMinutes"),
+      lightMinutes: minutes("lightMinutes"),
+      remMinutes: minutes("remMinutes"),
+      napMinutes: minutes("napMinutes"),
+      bedTime: form.bedTime,
+      wakeTime: form.wakeTime,
+      awakenings: form.awakenings,
+      sleepHr: form.sleepHr,
+      spo2: form.spo2,
+      respRate: form.respRate,
       energy: form.energy,
       soreness: form.soreness,
       note: form.note === "" ? null : form.note,
+      source: form.source,
     };
   })
   .refine(
-    (v) =>
-      [v.sleepMinutes, v.sleepScore, v.restingHr, v.hrvMs, v.energy, v.soreness].some((x) => x !== null),
+    (v) => [...NUMBER_KEYS, ...DURATION_KEYS, ...CLOCK_KEYS].some((key) => v[key] !== null),
     "Hãy nhập ít nhất một chỉ số.",
   );
 
@@ -59,22 +140,10 @@ export type CheckinParseResult =
   | { ok: true; value: CheckinInput }
   | { ok: false; errors: string[] };
 
-const FIELDS = [
-  "day",
-  "sleepHours",
-  "sleepMins",
-  "sleepScore",
-  "restingHr",
-  "hrvMs",
-  "energy",
-  "soreness",
-  "note",
-] as const;
-
 /** Validates the raw check-in form. Pure, so it is unit tested without a server. */
 export function parseCheckinForm(formData: FormData): CheckinParseResult {
   const raw = Object.fromEntries(
-    FIELDS.map((name) => {
+    [...FIELDS, "source"].map((name) => {
       const value = formData.get(name);
       return [name, typeof value === "string" ? value : ""];
     }),
@@ -82,4 +151,38 @@ export function parseCheckinForm(formData: FormData): CheckinParseResult {
   const result = checkinFormSchema.safeParse(raw);
   if (result.success) return { ok: true, value: result.data };
   return { ok: false, errors: [...new Set(result.error.issues.map((i) => i.message))] };
+}
+
+/** The metrics a watch reports, in the units they are stored in. */
+export type WatchMetrics = { [K in Exclude<NumberKey, "energy" | "soreness"> | DurationKey]: number } & {
+  [K in ClockKey]: string;
+};
+
+/** Spreads metrics over the form's text fields. Missing metrics are left out, so the result can be merged. */
+export function metricsToForm(
+  metrics: { [K in keyof WatchMetrics]?: WatchMetrics[K] | null } & { energy?: number | null; soreness?: number | null },
+): Partial<CheckinFormValues> {
+  const form: Partial<CheckinFormValues> = {};
+  for (const key of NUMBER_KEYS) {
+    const value = metrics[key];
+    if (value != null) form[key] = String(value);
+  }
+  for (const key of DURATION_KEYS) {
+    const value = metrics[key];
+    if (value == null) continue;
+    form[DURATIONS[key].hours] = String(Math.floor(value / 60));
+    form[DURATIONS[key].mins] = String(value % 60);
+  }
+  for (const key of CLOCK_KEYS) {
+    // Postgres returns HH:MM:SS, time inputs want HH:MM.
+    const value = metrics[key];
+    if (value != null) form[key] = value.slice(0, 5);
+  }
+  return form;
+}
+
+/** Form values for a day: what is saved for it, or blanks. */
+export function checkinFormValues(day: string, saved: DailyCheckin | undefined): CheckinFormValues {
+  const blank = Object.fromEntries(FIELDS.map((name) => [name, ""])) as CheckinFormValues;
+  return { ...blank, ...(saved ? metricsToForm(saved) : {}), day, note: saved?.note ?? "" };
 }

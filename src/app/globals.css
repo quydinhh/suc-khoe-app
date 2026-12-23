@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  /* Native date, time and number controls follow the theme too. */
+  color-scheme: light dark;
   --background: #f6f7f5;
   --surface: #ffffff;
   --foreground: #16201b;
@@ -9,6 +11,10 @@
   --accent: #0f7a55;
   --accent-foreground: #ffffff;
   --danger: #b42318;
+  /* One color per kind of session: strength work, matches and intervals, easy cardio. */
+  --strength: #2f56c8;
+  --intense: #b8480c;
+  --easy: #0f7a55;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,6 +27,9 @@
     --accent: #34c38f;
     --accent-foreground: #06140e;
     --danger: #ff8a7a;
+    --strength: #93b0ff;
+    --intense: #ffa468;
+    --easy: #34c38f;
   }
 }
 
@@ -33,6 +42,9 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-danger: var(--danger);
+  --color-strength: var(--strength);
+  --color-intense: var(--intense);
+  --color-easy: var(--easy);
   /* System fonts: native look on iPhone and full Vietnamese diacritics. */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
