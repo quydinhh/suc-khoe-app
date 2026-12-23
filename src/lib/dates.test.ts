@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayInTimeZone, formatDayVi, formatDurationVi, isIsoDay } from "./dates";
+import {
+  addDays,
+  dayInTimeZone,
+  formatDayShortVi,
+  formatDayVi,
+  formatDurationVi,
+  isIsoDay,
+  weekStart,
+  weekdayIndex,
+} from "./dates";
 
 describe("dayInTimeZone", () => {
   it("uses the local calendar day, not the UTC one", () => {
@@ -43,5 +52,25 @@ describe("formatting", () => {
     expect(formatDurationVi(480)).toBe("8 giờ");
     expect(formatDurationVi(45)).toBe("45 phút");
     expect(formatDurationVi(0)).toBe("0 phút");
+  });
+});
+
+describe("weekdayIndex and weekStart", () => {
+  it("counts from Monday", () => {
+    expect(weekdayIndex("2026-12-21")).toBe(0); // Monday
+    expect(weekdayIndex("2026-12-23")).toBe(2); // Wednesday
+    expect(weekdayIndex("2026-12-27")).toBe(6); // Sunday
+  });
+
+  it("finds the Monday of any day's week, across month and year ends", () => {
+    expect(weekStart("2026-12-21")).toBe("2026-12-21");
+    expect(weekStart("2026-12-27")).toBe("2026-12-21");
+    expect(weekStart("2027-01-01")).toBe("2026-12-28");
+  });
+});
+
+describe("formatDayShortVi", () => {
+  it("drops the comma so the label fits inside a sentence", () => {
+    expect(formatDayShortVi("2026-12-23")).toBe("Thứ Tư 23/12");
   });
 });

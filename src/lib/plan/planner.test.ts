@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { planWeek, type PlanDayInput, type PlanInput } from "./planner";
+import type { Session } from "./sessions";
+
+const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5, SUN = 6;
+
+function week(overrides: Partial<Record<number, Partial<PlanDayInput>>> = {}): PlanDayInput[] {
+  return Array.from({ length: 7 }, (_, i) => ({
+    football: false,
+    coach: false,
+    busy: false,
+    locked: null,
+    ...overrides[i],
+  }));
+}
+
+function plan(days: PlanDayInput[], extra: Partial<Omit<PlanInput, "days">> = {}) {
+  return planWeek({ days, coachDayMode: "normal", before: null, ...extra });
+}
+
+const USUAL_FOOTBALL = { [TUE]: { football: true }, [THU]: { football: true } };
+
+describe("planWeek", () => {
+  it("returns the usual week when nothing special is going on", () => {
+    const result = plan(week(USUAL_FOOTBALL));
+    expect(result.sessions).toEqual(["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"]);
+  });
+
+  it("replaces missing matches with match-simulation runs", () => {
+    const result = plan(week());
+    expect(result.sessions).toEqual(["strength_a", "match_sim", "rest", "match_sim", "strength_b", "zone2", "rest"]);
+  });
+
+  it("moves a session off a busy day instead of dropping it", () => {
+    const result = plan(week({ ...USUAL_FOOTBALL, [MON]: { busy: true } }));
+    expect(result.sessions[MON]).toBe("rest");
+    expect(result.sessions).toContain("strength_a");
+    expect(result.sessions).toContain("strength_b");
+    expect(result.sessions[TUE]).toBe("football");
+    expect(result.sessions[THU]).toBe("football");
+  });
+
+  it("re-plans only the rest of the week when a day is called off mid-week", () => {
+    const result = plan(
+      week({
+        [MON]: { locked: "strength_a" },
+        [TUE]: { football: true, locked: "football" },
+        [WED]: { locked: "rest" },
+        [THU]: { football: true, locked: "football" },
+        [FRI]: { busy: true },
+      }),
+    );
+    expect(result.sessions.slice(0, 5)).toEqual(["strength_a", "football", "rest", "football", "rest"]);
+    expect(result.sessions.slice(5).sort()).toEqual(["strength_b", "zone2"]);
+  });
+
+  it("follows matches wherever they land and adds no extra run", () => {
+    const result = plan(week({ [MON]: { football: true }, [WED]: { football: true } }));
+    expect(result.sessions[MON]).toBe("football");
+    expect(result.sessions[WED]).toBe("football");
+    expect(result.sessions).not.toContain("match_sim");
+    const a = result.sessions.indexOf("strength_a");
+    const b = result.sessions.indexOf("strength_b");
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeGreaterThanOrEqual(0);
+    expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("keeps three matches and still fits both strength sessions", () => {
+    const result = plan(week({ [MON]: { football: true }, [WED]: { football: true }, [SAT]: { football: true } }));
+    expect(result.sessions.filter((s) => s === "football")).toHaveLength(3);
+    expect(result.sessions).not.toContain("match_sim");
+    expect(result.sessions).toContain("strength_a");
+    expect(result.sessions).toContain("strength_b");
+  });
+
+  it("leaves coaching days alone in normal mode", () => {
+    const coach = { [MON]: { coach: true }, [WED]: { coach: true }, [FRI]: { coach: true } };
+    const result = plan(week({ ...USUAL_FOOTBALL, ...coach }));
+    expect(result.sessions).toEqual(["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"]);
+  });
+
+  it("puts nothing on coaching days in 'none' mode", () => {
+    const coach = { [MON]: { coach: true }, [WED]: { coach: true }, [FRI]: { coach: true } };
+    const result = plan(week({ ...USUAL_FOOTBALL, ...coach }), { coachDayMode: "none" });
+    expect([result.sessions[MON], result.sessions[WED], result.sessions[FRI]]).toEqual(["rest", "rest", "rest"]);
+    expect(result.sessions[TUE]).toBe("football");
+  });
+
+  it("allows only light work on coaching days in 'light' mode", () => {
+    const coach = { [TUE]: { coach: true }, [THU]: { coach: true }, [SAT]: { coach: true } };
+    const result = plan(week(coach), { coachDayMode: "light" });
+    for (const day of [TUE, THU, SAT]) {
+      expect(["zone2", "rest"]).toContain(result.sessions[day]);
+    }
+    expect(result.sessions).toContain("strength_a");
+    expect(result.sessions).toContain("strength_b");
+  });
+
+  it("keeps a match on a coaching day even when coaching days are otherwise empty", () => {
+    const result = plan(week({ [TUE]: { coach: true, football: true } }), { coachDayMode: "none" });
+    expect(result.sessions[TUE]).toBe("football");
+  });
+
+  it("lets a busy day win over a booked match", () => {
+    const result = plan(week({ [TUE]: { football: true, busy: true }, [THU]: { football: true } }));
+    expect(result.sessions[TUE]).toBe("rest");
+  });
+
+  it("respects a manual pick and does not repeat it", () => {
+    const result = plan(week({ ...USUAL_FOOTBALL, [WED]: { locked: "zone2" } }));
+    expect(result.sessions[WED]).toBe("zone2");
+    expect(result.sessions.filter((s) => s === "zone2")).toHaveLength(1);
+  });
+
+  it("does not start the week with strength right after a strength Sunday", () => {
+    const result = plan(week(USUAL_FOOTBALL), { before: "strength_a" });
+    expect(["strength_a", "strength_b"]).not.toContain(result.sessions[MON]);
+    expect(result.sessions).toContain("strength_a");
+  });
+
+  it("rests all week and says what is missing when every day is busy", () => {
+    const result = plan(week(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, { busy: true }]))));
+    expect(result.sessions).toEqual(new Array(7).fill("rest"));
+    expect(result.notes.map((n) => n.code)).toEqual([
+      "missing_strength_a",
+      "missing_strength_b",
+      "few_high_intensity",
+      "missing_zone2",
+    ]);
+  });
+
+  it("flags heavy legs the day before a match", () => {
+    const result = plan(week(USUAL_FOOTBALL));
+    expect(result.notes).toContainEqual({ code: "strength_before_match", day: MON });
+  });
+
+  it("is deterministic", () => {
+    const days = week({ [WED]: { busy: true }, [SAT]: { football: true }, [MON]: { coach: true } });
+    expect(plan(days)).toEqual(plan(days));
+  });
+
+  it("rejects anything but seven days", () => {
+    expect(() => plan(week().slice(0, 6))).toThrow();
+  });
+
+  it("holds its rules for every combination of busy, match and coaching days", () => {
+    // 3 flags x 7 days is too many to enumerate fully; walk a fixed pseudo-random sample.
+    let seed = 20261223;
+    const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const modes = ["normal", "light", "none"] as const;
+
+    for (let run = 0; run < 400; run++) {
+      const days = week(
+        Object.fromEntries(
+          [0, 1, 2, 3, 4, 5, 6].map((i) => [
+            i,
+            { busy: next() < 0.2, football: next() < 0.25, coach: next() < 0.4 },
+          ]),
+        ),
+      );
+      const mode = modes[run % modes.length];
+      const { sessions } = plan(days, { coachDayMode: mode });
+      const where = (target: Session) => sessions.flatMap((s, i) => (s === target ? [i] : []));
+
+      days.forEach((day, i) => {
+        if (day.busy) expect(sessions[i]).toBe("rest");
+        else if (day.football) expect(sessions[i]).toBe("football");
+        else if (day.coach && mode === "none") expect(sessions[i]).toBe("rest");
+        else if (day.coach && mode === "light") expect(["zone2", "rest"]).toContain(sessions[i]);
+        else expect(sessions[i]).not.toBe("football");
+      });
+      expect(where("strength_a").length).toBeLessThanOrEqual(1);
+      expect(where("strength_b").length).toBeLessThanOrEqual(1);
+      expect(where("zone2").length).toBeLessThanOrEqual(1);
+      const [a] = where("strength_a");
+      const [b] = where("strength_b");
+      if (a !== undefined && b !== undefined) expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+      if (where("football").length >= 2) expect(sessions).not.toContain("match_sim");
+    }
+  });
+});

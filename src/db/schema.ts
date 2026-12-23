@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   integer,
@@ -8,6 +9,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import type { CoachDayMode, Session } from "@/lib/plan/sessions";
 
 /**
  * The app has exactly one user (the owner). This table holds that single
@@ -57,3 +59,51 @@ export const dailyCheckins = pgTable(
 
 export type DailyCheckin = typeof dailyCheckins.$inferSelect;
 export type NewDailyCheckin = typeof dailyCheckins.$inferInsert;
+
+/**
+ * How a new week starts out. Singleton, like the credentials row. Weekdays are
+ * 0 for Monday through 6 for Sunday, matching `weekdayIndex`.
+ */
+export const planSettings = pgTable(
+  "plan_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    defaultFootballDays: smallint("default_football_days").array().notNull().default(sql`'{1,3}'::smallint[]`),
+    defaultCoachDays: smallint("default_coach_days").array().notNull().default(sql`'{}'::smallint[]`),
+    coachDayMode: text("coach_day_mode").$type<CoachDayMode>().notNull().default("normal"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("plan_settings_single_row", sql`${t.id} = 1`),
+    check("plan_settings_coach_day_mode", sql`${t.coachDayMode} in ('normal', 'light', 'none')`),
+  ],
+);
+
+/**
+ * One row per calendar day of a planned week: what the owner told the app
+ * about the day (match, coaching, busy) and the session the planner put there.
+ */
+export const planDays = pgTable(
+  "plan_days",
+  {
+    day: date("day", { mode: "string" }).primaryKey(),
+    football: boolean("football").notNull().default(false),
+    coach: boolean("coach").notNull().default(false),
+    busy: boolean("busy").notNull().default(false),
+    session: text("session").$type<Session>().notNull(),
+    /** The owner picked this session by hand; the planner leaves it where it is. */
+    manual: boolean("manual").notNull().default(false),
+    done: boolean("done").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "plan_days_session",
+      sql`${t.session} in ('strength_a', 'strength_b', 'football', 'match_sim', 'zone2', 'rest')`,
+    ),
+  ],
+);
+
+export type PlanSettings = typeof planSettings.$inferSelect;
+export type PlanDay = typeof planDays.$inferSelect;

@@ -43,3 +43,18 @@ export function formatDurationVi(totalMinutes: number): string {
   if (hours === 0) return `${minutes} phút`;
   return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`;
 }
+
+/** 0 for Monday … 6 for Sunday. */
+export function weekdayIndex(day: string): number {
+  return (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+/** The Monday of the week that `day` falls in. */
+export function weekStart(day: string): string {
+  return addDays(day, -weekdayIndex(day));
+}
+
+/** "Thứ Tư 23/12" style label without the comma, for use inside sentences. */
+export function formatDayShortVi(day: string): string {
+  return formatDayVi(day).replace(",", "");
+}
