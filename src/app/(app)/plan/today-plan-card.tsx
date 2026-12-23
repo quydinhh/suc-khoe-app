@@ -4,13 +4,20 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { ExerciseThumb } from "@/components/exercise";
+import { ResultList } from "@/components/result-list";
+import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
-import { SESSION_LABEL, type Session } from "@/lib/plan/sessions";
-import { formatMinutes, GUIDES, mainExercises } from "@/lib/training/guides";
+import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
+import type { RunPlan } from "@/lib/training/conditioning";
+import { EXERCISES, type ExerciseId } from "@/lib/training/exercises";
+import { formatMinutes, formatTarget, GUIDES, mainPrescriptions } from "@/lib/training/guides";
+import { exerciseChoices } from "@/lib/training/next";
+import { formatKg } from "@/lib/training/progression";
 import type { Advice } from "@/lib/training/readiness";
+import type { ResultLine } from "@/lib/training/results";
 import { planAction } from "./actions";
 
 export type TodayPlan = {
@@ -23,11 +30,29 @@ export type TodayPlan = {
   tomorrow: Session | null;
 };
 
+/** A lift with the weight to use today. */
+export type TodayLift = { exercise: ExerciseId; kg: number | null; sets: number; amount: number };
+
 /** Today's session with its guide and the two things done most often: calling the day off and marking it finished. */
-export function TodayPlanCard({ plan, advice }: { plan: TodayPlan; advice: Advice | null }) {
+export function TodayPlanCard({
+  plan,
+  advice,
+  lifts,
+  run,
+  results,
+}: {
+  plan: TodayPlan;
+  advice: Advice | null;
+  lifts: readonly TodayLift[];
+  run: RunPlan | null;
+  /** What has been recorded of the session so far. */
+  results: readonly ResultLine[];
+}) {
   const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
   const guide = GUIDES[plan.session];
-  const exercises = plan.busy ? [] : mainExercises(plan.session);
+  const items = plan.busy ? [] : mainPrescriptions(plan.session);
+  const strength = isStrength(plan.session);
+  const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : "Xem giáo án";
 
   return (
     <Card className="flex flex-col gap-4">
@@ -52,14 +77,26 @@ export function TodayPlanCard({ plan, advice }: { plan: TodayPlan; advice: Advic
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
-      {exercises.length > 0 ? (
-        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Bài tập trong buổi">
-          {exercises.map((id) => (
-            <li key={id}>
-              <ExerciseThumb id={id} className="h-20 w-20" />
-            </li>
-          ))}
+      {results.length > 0 ? (
+        <ResultList lines={results} />
+      ) : items.length > 0 ? (
+        <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1" aria-label="Bài tập trong buổi">
+          {items.map((item) => {
+            // The lift may have been swapped for one of its alternatives last time.
+            const lift = lifts.find(({ exercise }) => exerciseChoices(item).includes(exercise));
+            const exercise = lift?.exercise ?? item.exercise;
+            return (
+              <li key={item.exercise} className="relative flex w-20 shrink-0 flex-col gap-1 text-center text-xs">
+                <ExerciseThumb id={exercise} className="h-20 w-20" />
+                <span className="sr-only">{EXERCISES[exercise].name}</span>
+                {lift?.kg ? <span className="text-sm font-semibold">{formatKg(lift.kg)}</span> : null}
+                <span className="text-muted">{lift ? `${lift.sets} × ${lift.amount}` : formatTarget(item.target)}</span>
+              </li>
+            );
+          })}
         </ul>
+      ) : run && !plan.busy ? (
+        <RunTargets plan={run} />
       ) : null}
 
       {plan.busy ? null : (
@@ -67,7 +104,7 @@ export function TodayPlanCard({ plan, advice }: { plan: TodayPlan; advice: Advic
           href={`/workouts/${plan.session}?day=${plan.day}`}
           className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
         >
-          {plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : "Xem giáo án"}
+          {action}
         </Link>
       )}
 

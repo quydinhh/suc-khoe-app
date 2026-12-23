@@ -4,13 +4,20 @@ import {
   check,
   date,
   integer,
+  jsonb,
+  numeric,
   pgTable,
+  primaryKey,
   smallint,
   text,
   time,
   timestamp,
 } from "drizzle-orm/pg-core";
+import type { CardioSession } from "@/lib/activity-form";
 import type { CoachDayMode, Session } from "@/lib/plan/sessions";
+import type { ReminderKind } from "@/lib/push/reminders";
+import type { ExerciseId } from "@/lib/training/exercises";
+import type { LoggedSet } from "@/lib/training/progression";
 
 export type CheckinSource = "manual" | "screenshot";
 
@@ -152,3 +159,103 @@ export const planDays = pgTable(
 
 export type PlanSettings = typeof planSettings.$inferSelect;
 export type PlanDay = typeof planDays.$inferSelect;
+
+/**
+ * The finished sets of one exercise on one day, saved set by set during the
+ * session. Sets are always read and written together, hence one JSON column.
+ */
+export const exerciseLogs = pgTable(
+  "exercise_logs",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    exercise: text("exercise").$type<ExerciseId>().notNull(),
+    session: text("session").$type<Session>().notNull(),
+    sets: jsonb("sets").$type<LoggedSet[]>().notNull(),
+    /** Reps left in reserve after the last set, 4 meaning four or more. */
+    rir: smallint("rir"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.exercise] }),
+    check("exercise_logs_rir", sql`${t.rir} between 0 and 4`),
+  ],
+);
+
+/** What the watch recorded of a match or a run: one row per kind of session and day. */
+export const activities = pgTable(
+  "activities",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    session: text("session").$type<CardioSession>().notNull(),
+    startTime: time("start_time", { precision: 0 }),
+    durationMinutes: smallint("duration_minutes"),
+    distanceKm: numeric("distance_km", { precision: 5, scale: 2, mode: "number" }),
+    calories: smallint("calories"),
+    activeCalories: smallint("active_calories"),
+    avgHr: smallint("avg_hr"),
+    maxHr: smallint("max_hr"),
+    /** Huawei's aerobic and anaerobic training stress, 0 to 5. */
+    aerobicEffect: numeric("aerobic_effect", { precision: 2, scale: 1, mode: "number" }),
+    anaerobicEffect: numeric("anaerobic_effect", { precision: 2, scale: 1, mode: "number" }),
+    recoveryHours: smallint("recovery_hours"),
+    /** Minutes per heart rate zone, from easy aerobic (1) to hard anaerobic (5). */
+    zone1Minutes: smallint("zone1_minutes"),
+    zone2Minutes: smallint("zone2_minutes"),
+    zone3Minutes: smallint("zone3_minutes"),
+    zone4Minutes: smallint("zone4_minutes"),
+    zone5Minutes: smallint("zone5_minutes"),
+    /** Heart rate when stopping and two minutes later. */
+    hrEnd: smallint("hr_end"),
+    hrAfter: smallint("hr_after"),
+    /** Kilometers per hour. */
+    topSpeed: numeric("top_speed", { precision: 3, scale: 1, mode: "number" }),
+    effort: smallint("effort"),
+    source: text("source").$type<CheckinSource>().notNull().default("manual"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.session] }),
+    check("activities_session", sql`${t.session} in ('football', 'match_sim', 'zone2')`),
+    check("activities_effort", sql`${t.effort} between 1 and 10`),
+  ],
+);
+
+/** Hours of the day to remind at, in the app's time zone. Null turns a reminder off. */
+export const reminderSettings = pgTable(
+  "reminder_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    morningHour: smallint("morning_hour"),
+    trainingHour: smallint("training_hour"),
+    eveningHour: smallint("evening_hour"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("reminder_settings_single_row", sql`${t.id} = 1`),
+    check("reminder_settings_morning_hour", sql`${t.morningHour} between 0 and 23`),
+    check("reminder_settings_training_hour", sql`${t.trainingHour} between 0 and 23`),
+    check("reminder_settings_evening_hour", sql`${t.eveningHour} between 0 and 23`),
+  ],
+);
+
+/** Devices that agreed to notifications. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  endpoint: text("endpoint").primaryKey(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Reminders already sent, so a repeated run of the schedule stays silent. */
+export const sentReminders = pgTable(
+  "sent_reminders",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    kind: text("kind").$type<ReminderKind>().notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.kind] })],
+);
+
+export type ExerciseLog = typeof exerciseLogs.$inferSelect;
+export type Activity = typeof activities.$inferSelect;

@@ -8,11 +8,25 @@ export type Step = { name: string; dose: string; detail?: string };
 
 export type Alternative = { exercise: ExerciseId; when: string };
 
+type Range = readonly [number, number];
+
+/** How much of an exercise to do: 3 sets of 6–8 reps, 2 sets of 30 seconds a side. */
+export type Target = {
+  sets: number | Range;
+  /** Reps, or seconds for a hold. */
+  amount: number | Range;
+  unit?: "seconds";
+  /** The amount is per leg ("chân") or per side ("bên"). */
+  side?: "chân" | "bên";
+};
+
 export type Prescription = {
   exercise: ExerciseId;
-  /** "3 × 6–8" */
-  volume: string;
-  rest?: string;
+  target: Target;
+  /** Pause between sets in seconds. */
+  rest?: number | Range;
+  /** Short addition to the target, such as "không tạ". */
+  note?: string;
   /** Why the exercise is in this session. */
   why?: string;
   alternatives?: readonly Alternative[];
@@ -40,6 +54,9 @@ export type SessionGuide = {
   blocks: readonly Block[];
   sources?: readonly Source[];
 };
+
+/** Title of the block that makes up the session itself, as opposed to extras. */
+const MAIN_BLOCK = "Bài chính";
 
 const GYM_WARM_UP: Block = {
   kind: "steps",
@@ -81,12 +98,12 @@ export const GUIDES: Record<Session, SessionGuide> = {
       GYM_WARM_UP,
       {
         kind: "exercises",
-        title: "Bài chính",
+        title: MAIN_BLOCK,
         items: [
           {
             exercise: "back-squat",
-            volume: "3 × 6–8",
-            rest: "2–3 phút",
+            target: { sets: 3, amount: [6, 8] },
+            rest: [120, 180],
             alternatives: [
               { exercise: "front-squat", when: "Muốn thân đứng thẳng hơn, dùng tạ nhẹ hơn." },
               { exercise: "leg-press", when: "Hết giá squat hoặc lưng đang mỏi." },
@@ -94,8 +111,8 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "bench-press",
-            volume: "3 × 6–8",
-            rest: "2 phút",
+            target: { sets: 3, amount: [6, 8] },
+            rest: 120,
             alternatives: [
               { exercise: "dumbbell-bench-press", when: "Không có người đỡ tạ." },
               { exercise: "push-up", when: "Tập ở nhà." },
@@ -103,8 +120,8 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "romanian-deadlift",
-            volume: "3 × 8",
-            rest: "2 phút",
+            target: { sets: 3, amount: 8 },
+            rest: 120,
             alternatives: [
               { exercise: "dumbbell-romanian-deadlift", when: "Muốn nhẹ hơn cho lưng dưới." },
               { exercise: "back-extension", when: "Không còn thanh đòn trống." },
@@ -112,8 +129,8 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "lat-pulldown",
-            volume: "3 × 8–10",
-            rest: "60–90 giây",
+            target: { sets: 3, amount: [8, 10] },
+            rest: [60, 90],
             alternatives: [
               { exercise: "pull-up", when: "Kéo được từ 6 cái trở lên." },
               { exercise: "close-grip-pulldown", when: "Vai khó chịu khi cầm rộng." },
@@ -121,20 +138,20 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "dumbbell-curl",
-            volume: "2 × 10–12",
-            rest: "60 giây",
+            target: { sets: 2, amount: [10, 12] },
+            rest: 60,
             alternatives: [{ exercise: "barbell-curl", when: "Hết tạ tay vừa sức." }],
           },
           {
             exercise: "triceps-pushdown",
-            volume: "2 × 10–12",
-            rest: "60 giây",
+            target: { sets: 2, amount: [10, 12] },
+            rest: 60,
             alternatives: [{ exercise: "rope-pushdown", when: "Cổ tay khó chịu với thanh thẳng." }],
           },
           {
             exercise: "plank",
-            volume: "3 × 45–60 giây",
-            rest: "45 giây",
+            target: { sets: 3, amount: [45, 60], unit: "seconds" },
+            rest: 45,
             alternatives: [{ exercise: "ab-rollout", when: "Giữ 60 giây đã thấy dễ." }],
           },
         ],
@@ -146,20 +163,20 @@ export const GUIDES: Record<Session, SessionGuide> = {
         items: [
           {
             exercise: "lying-leg-curl",
-            volume: "2 × 10–12",
-            rest: "60 giây",
+            target: { sets: 2, amount: [10, 12] },
+            rest: 60,
             why: "Đùi sau chịu tải lớn khi bứt tốc. Có người giữ chân thì thay bằng Nordic curl 2 × 5, hạ người thật chậm.",
           },
           {
             exercise: "side-plank",
-            volume: "2 × 30 giây mỗi bên",
-            rest: "45 giây",
+            target: { sets: 2, amount: 30, unit: "seconds", side: "bên" },
+            rest: 45,
             why: "Giữ thân vững khi tì đè và đổi hướng.",
           },
           {
             exercise: "lateral-squat",
-            volume: "2 × 8 mỗi bên",
-            rest: "60 giây",
+            target: { sets: 2, amount: 8, side: "bên" },
+            rest: 60,
             why: "Tập đẩy ngang, hướng mà squat và chạy thẳng không có.",
           },
         ],
@@ -170,6 +187,10 @@ export const GUIDES: Record<Session, SessionGuide> = {
       {
         text: "Phân tích gộp 15 nghiên cứu (8.459 người): chương trình có Nordic curl giảm khoảng một nửa số chấn thương đùi sau.",
         url: "https://search.pedro.org.au/search-results/record-detail/56553",
+      },
+      {
+        text: "Hướng dẫn tập kháng lực của ACSM: khi làm dư được 1–2 lần so với mục tiêu thì tăng tạ 2–10%. App tính mức tạ đề xuất theo mốc này.",
+        url: "https://pubmed.ncbi.nlm.nih.gov/19204579/",
       },
     ],
   },
@@ -185,12 +206,12 @@ export const GUIDES: Record<Session, SessionGuide> = {
       GYM_WARM_UP,
       {
         kind: "exercises",
-        title: "Bài chính",
+        title: MAIN_BLOCK,
         items: [
           {
             exercise: "bulgarian-split-squat",
-            volume: "3 × 8 mỗi chân",
-            rest: "90–120 giây",
+            target: { sets: 3, amount: 8, side: "chân" },
+            rest: [90, 120],
             alternatives: [
               { exercise: "reverse-lunge", when: "Khó giữ thăng bằng." },
               { exercise: "step-up", when: "Gối khó chịu khi xuống sâu." },
@@ -198,38 +219,38 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "hip-thrust",
-            volume: "3 × 8–10",
-            rest: "90 giây",
+            target: { sets: 3, amount: [8, 10] },
+            rest: 90,
             alternatives: [{ exercise: "back-extension", when: "Không có ghế hoặc đệm lót thanh." }],
           },
           {
             exercise: "dumbbell-shoulder-press",
-            volume: "3 × 8–10",
-            rest: "60–90 giây",
+            target: { sets: 3, amount: [8, 10] },
+            rest: [60, 90],
             alternatives: [{ exercise: "one-arm-shoulder-press", when: "Hết ghế tựa." }],
           },
           {
             exercise: "seated-cable-row",
-            volume: "3 × 10",
-            rest: "60–90 giây",
+            target: { sets: 3, amount: 10 },
+            rest: [60, 90],
             alternatives: [{ exercise: "t-bar-row", when: "Máy cáp đang có người dùng." }],
           },
           {
             exercise: "hammer-curl",
-            volume: "2 × 10–12",
-            rest: "60 giây",
+            target: { sets: 2, amount: [10, 12] },
+            rest: 60,
             alternatives: [{ exercise: "rope-hammer-curl", when: "Muốn lực căng đều cả hiệp." }],
           },
           {
             exercise: "overhead-cable-triceps",
-            volume: "2 × 10–12",
-            rest: "60 giây",
+            target: { sets: 2, amount: [10, 12] },
+            rest: 60,
             alternatives: [{ exercise: "rope-pushdown", when: "Vai khó chịu khi đưa tay qua đầu." }],
           },
           {
             exercise: "copenhagen-plank",
-            volume: "2–3 × 20–30 giây mỗi bên",
-            rest: "45 giây",
+            target: { sets: [2, 3], amount: [20, 30], unit: "seconds", side: "bên" },
+            rest: 45,
             why: "Bài đáng giữ nhất cho người đá banh vì tập thẳng vào cơ khép háng.",
             alternatives: [
               { exercise: "adductor-machine", when: "Mới tập hoặc háng đang mỏi." },
@@ -238,8 +259,8 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "standing-calf-raise",
-            volume: "3 × 15–20",
-            rest: "60 giây",
+            target: { sets: 3, amount: [15, 20] },
+            rest: 60,
             alternatives: [{ exercise: "seated-calf-raise", when: "Muốn tập phần bắp chân sâu." }],
           },
         ],
@@ -251,20 +272,20 @@ export const GUIDES: Record<Session, SessionGuide> = {
         items: [
           {
             exercise: "step-up",
-            volume: "2 × 8 mỗi chân",
-            rest: "60 giây",
+            target: { sets: 2, amount: 8, side: "chân" },
+            rest: 60,
             why: "Lực đạp một chân khi bứt tốc từ đứng yên.",
           },
           {
             exercise: "ab-rollout",
-            volume: "2 × 8",
-            rest: "60 giây",
+            target: { sets: 2, amount: 8 },
+            rest: 60,
             why: "Giữ thân không gập khi sút và tranh chấp.",
           },
           {
             exercise: "back-extension",
-            volume: "2 × 12",
-            rest: "60 giây",
+            target: { sets: 2, amount: 12 },
+            rest: 60,
             why: "Lưng dưới và đùi sau bền hơn ở cuối trận.",
           },
         ],
@@ -275,6 +296,10 @@ export const GUIDES: Record<Session, SessionGuide> = {
       {
         text: "Thử nghiệm trên 35 đội bóng Na Uy: nhóm tập bài khép háng Copenhagen có nguy cơ gặp vấn đề ở háng thấp hơn 41%.",
         url: "https://research.regionh.dk/en/publications/the-adductor-strengthening-programme-prevents-groin-problems-amon/",
+      },
+      {
+        text: "Hướng dẫn tập kháng lực của ACSM: khi làm dư được 1–2 lần so với mục tiêu thì tăng tạ 2–10%. App tính mức tạ đề xuất theo mốc này.",
+        url: "https://pubmed.ncbi.nlm.nih.gov/19204579/",
       },
     ],
   },
@@ -303,10 +328,10 @@ export const GUIDES: Record<Session, SessionGuide> = {
         meta: "6–8 phút",
         note: "Tập ngay trên sân, không dùng tạ dù hình vẽ có tạ.",
         items: [
-          { exercise: "plank", volume: "2 × 30 giây" },
-          { exercise: "side-plank", volume: "2 × 20 giây mỗi bên" },
-          { exercise: "reverse-lunge", volume: "8 lần mỗi chân" },
-          { exercise: "lateral-squat", volume: "6 lần mỗi bên" },
+          { exercise: "plank", target: { sets: 2, amount: 30, unit: "seconds" } },
+          { exercise: "side-plank", target: { sets: 2, amount: 20, unit: "seconds", side: "bên" } },
+          { exercise: "reverse-lunge", target: { sets: 1, amount: 8, side: "chân" } },
+          { exercise: "lateral-squat", target: { sets: 1, amount: 6, side: "bên" } },
         ],
       },
       {
@@ -368,6 +393,17 @@ export const GUIDES: Record<Session, SessionGuide> = {
         ],
       },
       {
+        kind: "intervals",
+        title: "Bài đổi: 4 × 4 phút",
+        meta: "25 phút",
+        note: "Dùng xen kẽ với hai hiệp đấu ở trên, mỗi buổi chỉ chọn một bài. Từ phút thứ hai của mỗi quãng, nhịp tim nên ở 90–95% mức cao nhất.",
+        rounds: 4,
+        intervals: [
+          { name: "Nhanh", seconds: 240, effort: 9 },
+          { name: "Chạy chậm", seconds: 180, effort: 4 },
+        ],
+      },
+      {
         kind: "steps",
         title: "Tăng dần",
         steps: [
@@ -380,8 +416,8 @@ export const GUIDES: Record<Session, SessionGuide> = {
         title: "Bổ trợ sau khi chạy",
         note: "Chỉ làm khi chân còn khỏe.",
         items: [
-          { exercise: "standing-calf-raise", volume: "2 × 15", rest: "45 giây", why: "Bắp chân chịu tải lớn khi chạy biến tốc." },
-          { exercise: "side-plank", volume: "2 × 30 giây mỗi bên", rest: "45 giây", why: "Giữ thân vững khi chân đã mỏi." },
+          { exercise: "standing-calf-raise", target: { sets: 2, amount: 15 }, rest: 45, why: "Bắp chân chịu tải lớn khi chạy biến tốc." },
+          { exercise: "side-plank", target: { sets: 2, amount: 30, unit: "seconds", side: "bên" }, rest: 45, why: "Giữ thân vững khi chân đã mỏi." },
         ],
       },
       {
@@ -392,6 +428,12 @@ export const GUIDES: Record<Session, SessionGuide> = {
           { name: "Đi bộ", dose: "3 phút" },
           { name: "Giãn bắp chân, đùi sau", dose: "45 giây mỗi bên" },
         ],
+      },
+    ],
+    sources: [
+      {
+        text: "Thử nghiệm trên 19 cầu thủ trẻ: tập thêm bài 4 × 4 phút hai lần mỗi tuần trong 8 tuần, quãng đường chạy trong trận tăng 20% và số lần chạy nước rút tăng gấp đôi.",
+        url: "https://pubmed.ncbi.nlm.nih.gov/11689745/",
       },
     ],
   },
@@ -420,9 +462,9 @@ export const GUIDES: Record<Session, SessionGuide> = {
         meta: "8 phút",
         note: "Hai vòng, nghỉ 30 giây giữa các bài.",
         items: [
-          { exercise: "side-plank", volume: "20–30 giây mỗi bên" },
-          { exercise: "bicycle-crunch", volume: "10 lần mỗi bên" },
-          { exercise: "back-extension", volume: "10 lần, không tạ" },
+          { exercise: "side-plank", target: { sets: 1, amount: [20, 30], unit: "seconds", side: "bên" } },
+          { exercise: "bicycle-crunch", target: { sets: 1, amount: 10, side: "bên" } },
+          { exercise: "back-extension", target: { sets: 1, amount: 10 }, note: "không tạ" },
         ],
       },
       {
@@ -469,15 +511,48 @@ export const GUIDES: Record<Session, SessionGuide> = {
   },
 };
 
+export function toRange(value: number | Range): Range {
+  return typeof value === "number" ? [value, value] : value;
+}
+
+function formatRange(value: number | Range): string {
+  const [low, high] = toRange(value);
+  return low === high ? String(low) : `${low}–${high}`;
+}
+
+/** "3 × 6–8", "2–3 × 20–30 giây mỗi bên" or, for a single set, "8 lần mỗi chân". */
+export function formatTarget({ sets, amount, unit, side }: Target): string {
+  const single = sets === 1;
+  return [
+    single ? null : `${formatRange(sets)} ×`,
+    formatRange(amount),
+    unit === "seconds" ? "giây" : single ? "lần" : null,
+    side ? `mỗi ${side}` : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" ");
+}
+
+/** "60–90 giây" or "2–3 phút" */
+export function formatRest(rest: number | Range): string {
+  const [low, high] = toRange(rest);
+  const inMinutes = low >= 120 && low % 60 === 0 && high % 60 === 0;
+  return inMinutes ? `${formatRange([low / 60, high / 60])} phút` : `${formatRange([low, high])} giây`;
+}
+
 /** "55–65 phút" */
-export function formatMinutes(range: readonly [number, number]): string {
+export function formatMinutes(range: Range): string {
   return `${range[0]}–${range[1]} phút`;
 }
 
-/** The exercises of the main part, used as the picture strip on a day card. */
+/** The exercises of the main part with their targets. Empty for sessions without one. */
+export function mainPrescriptions(session: Session): readonly Prescription[] {
+  const main = GUIDES[session].blocks.find((block) => block.kind === "exercises" && block.title === MAIN_BLOCK);
+  return main?.kind === "exercises" ? main.items : [];
+}
+
 export function mainExercises(session: Session): ExerciseId[] {
-  const main = GUIDES[session].blocks.find((block) => block.kind === "exercises" && block.title === "Bài chính");
-  return main?.kind === "exercises" ? main.items.map((item) => item.exercise) : [];
+  return mainPrescriptions(session).map((item) => item.exercise);
 }
 
 export type WeekSummary = { sessions: number; done: number; minutes: number; byTone: Record<Exclude<Tone, "rest">, number> };

@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { SESSIONS } from "@/lib/plan/sessions";
+import { EXERCISE_IDS } from "./exercises";
+import { formatRest, formatTarget, mainPrescriptions, type Target } from "./guides";
+import { LOADS } from "./loads";
+import { loggableExercises, loggerSetup } from "./logger-options";
+import { liftTargets, usualChoice } from "./next";
+import { estimatedMax, formatSets, restsTaken, suggestNext, tonnage, type LoggedSet, type SetLog } from "./progression";
+import type { AdviceLevel } from "./readiness";
+
+const DAY = "2026-11-20";
+const SQUAT: Target = { sets: 3, amount: [6, 8] };
+
+const sets = (kg: number | null, ...amounts: number[]): LoggedSet[] => amounts.map((amount) => ({ kg, amount, at: null }));
+const log = (day: string, logged: LoggedSet[], rir: number | null = 2): SetLog => ({ day, sets: logged, rir });
+
+function squat(history: SetLog[], level: AdviceLevel | null = "full", day = DAY) {
+  return suggestNext({ target: SQUAT, load: LOADS["back-squat"], history, day, level });
+}
+
+describe("suggestNext", () => {
+  it("asks the owner to find a weight the first time", () => {
+    expect(squat([])).toMatchObject({ kind: "first", kg: null, sets: 3, amount: 6 });
+  });
+
+  it("fills the rep range before adding weight", () => {
+    expect(squat([log("2026-11-16", sets(60, 7, 7, 6))])).toMatchObject({ kind: "more", kg: 60, amount: 7 });
+    expect(squat([log("2026-11-16", sets(60, 8, 8, 8))])).toMatchObject({ kind: "increase", kg: 65, amount: 6 });
+  });
+
+  it("ignores lighter build-up sets", () => {
+    expect(squat([log("2026-11-16", [...sets(40, 5), ...sets(60, 8, 8, 8)])])).toMatchObject({ kind: "increase", kg: 65 });
+  });
+
+  it("holds the weight when the last set was all out", () => {
+    expect(squat([log("2026-11-16", sets(60, 8, 8, 8), 0)])).toMatchObject({ kind: "repeat", kg: 60 });
+  });
+
+  it("never jumps more than a tenth", () => {
+    // 5 kg would be 12.5% of 40 kg, so it takes the smallest plates instead.
+    expect(squat([log("2026-11-16", sets(40, 8, 8, 8))])).toMatchObject({ kind: "increase", kg: 42.5 });
+    // Even those are too much at 20 kg: more reps come first.
+    expect(squat([log("2026-11-16", sets(20, 8, 8, 8))])).toMatchObject({ kind: "more", kg: 20, amount: 10 });
+    expect(squat([log("2026-11-16", sets(20, 10, 10, 10))])).toMatchObject({ kind: "increase", kg: 22.5 });
+  });
+
+  it("repeats after one short day and backs off after two", () => {
+    const short = log("2026-11-16", sets(60, 6, 5, 4));
+    expect(squat([short])).toMatchObject({ kind: "repeat", kg: 60 });
+    expect(squat([short, log("2026-11-13", sets(60, 5, 5, 5))])).toMatchObject({ kind: "back_off", kg: 52.5 });
+  });
+
+  it("starts lighter after three weeks away", () => {
+    expect(squat([log("2026-10-20", sets(60, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 52.5 });
+  });
+
+  it("follows how fresh the owner is today", () => {
+    const ready = [log("2026-11-16", sets(60, 8, 8, 8))];
+    expect(squat(ready, "steady")).toMatchObject({ kind: "repeat", kg: 60 });
+    expect(squat(ready, "reduced")).toMatchObject({ kind: "lighter", kg: 52.5, sets: 2 });
+    expect(squat(ready, null)).toMatchObject({ kind: "increase", kg: 65 });
+  });
+
+  it("adds seconds to a hold and reps to a bodyweight exercise", () => {
+    const plank = { target: { sets: 3, amount: [45, 60], unit: "seconds" } as Target, load: LOADS.plank, day: DAY, level: null };
+    expect(suggestNext({ ...plank, history: [log("2026-11-16", sets(null, 50, 50, 45), null)] })).toMatchObject({ kg: null, amount: 50 });
+    const pushUp = { target: SQUAT, load: LOADS["push-up"], day: DAY, level: null };
+    expect(suggestNext({ ...pushUp, history: [log("2026-11-16", sets(null, 8, 8, 8))] })).toMatchObject({ kind: "increase", amount: 9 });
+  });
+});
+
+describe("set numbers", () => {
+  it("writes sets compactly", () => {
+    expect(formatSets(sets(62.5, 8, 8, 7))).toBe("62,5 kg × 8, 8, 7");
+    expect(formatSets([...sets(50, 8), ...sets(60, 6, 6)])).toBe("50 kg × 8 · 60 kg × 6, 6");
+    expect(formatSets(sets(null, 30, 30), "seconds")).toBe("30, 30 giây");
+  });
+
+  it("measures the pause before each set and ignores long gaps", () => {
+    const at = (time: string): LoggedSet => ({ kg: 60, amount: 8, at: `2026-11-20T${time}Z` });
+    expect(restsTaken([at("10:00:00"), at("10:02:30"), at("11:00:00"), { kg: 60, amount: 8, at: null }])).toEqual([null, 150, null, null]);
+  });
+
+  it("estimates strength from sets of up to ten reps", () => {
+    expect(estimatedMax(sets(60, 10, 8))).toBe(80);
+    expect(estimatedMax(sets(20, 15))).toBeNull();
+    expect(tonnage(sets(60, 8, 8))).toBe(960);
+  });
+});
+
+describe("targets", () => {
+  it("writes targets and rests", () => {
+    expect(formatTarget(SQUAT)).toBe("3 × 6–8");
+    expect(formatTarget({ sets: [2, 3], amount: [20, 30], unit: "seconds", side: "bên" })).toBe("2–3 × 20–30 giây mỗi bên");
+    expect(formatTarget({ sets: 1, amount: 8, side: "chân" })).toBe("8 lần mỗi chân");
+    expect(formatRest([120, 180])).toBe("2–3 phút");
+    expect(formatRest([60, 90])).toBe("60–90 giây");
+  });
+
+  it("knows how to load every exercise", () => {
+    expect(Object.keys(LOADS).sort()).toEqual([...EXERCISE_IDS].sort());
+  });
+
+  it("lists the lifts done before with the variant used last", () => {
+    const history = [{ ...log("2026-11-16", sets(100, 8, 8, 8)), exercise: "leg-press", session: "strength_a" }] as const;
+    const [first] = mainPrescriptions("strength_a");
+    expect(usualChoice(first, history)).toBe("leg-press");
+    expect(liftTargets("strength_a", history, DAY, "full")).toMatchObject([{ exercise: "leg-press", suggestion: { kg: 110 } }]);
+  });
+
+  it("opens on the variant already logged today", () => {
+    const [first] = mainPrescriptions("strength_a");
+    const logged = [{ ...log(DAY, sets(50, 6)), exercise: "front-squat", session: "strength_a" }] as const;
+    const setup = loggerSetup(first, { day: DAY, history: [], logged, level: null });
+    expect(setup).toMatchObject({ initial: "front-squat", rest: [120, 180] });
+    expect(setup.options.map((option) => option.id)).toEqual(["back-squat", "front-squat", "leg-press"]);
+  });
+
+  it("can log every exercise of the gym sessions once", () => {
+    for (const session of SESSIONS) {
+      const ids = loggableExercises(session);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    expect(loggableExercises("strength_b")).toEqual(expect.arrayContaining(["step-up", "ab-rollout", "standing-calf-raise"]));
+  });
+});

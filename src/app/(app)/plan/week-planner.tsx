@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
+import { ResultList } from "@/components/result-list";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
-import { FREE_SESSIONS, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
+import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, GUIDES, mainExercises } from "@/lib/training/guides";
+import type { ResultLine } from "@/lib/training/results";
 import { planAction } from "./actions";
 import { WeekOverview } from "./week-overview";
 
@@ -24,6 +26,8 @@ export type PlannerDay = {
   isToday: boolean;
   /** Today or earlier: a session on it can be marked finished. */
   reached: boolean;
+  /** What was lifted or run. */
+  results: ResultLine[];
 };
 
 const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -171,7 +175,9 @@ function DayCard({
           </span>
         ) : null}
 
-        {exercises.length > 0 ? (
+        {day.results.length > 0 ? (
+          <ResultList lines={day.results} />
+        ) : exercises.length > 0 ? (
           <span className="grid grid-cols-5 gap-2">
             {exercises.slice(0, PREVIEW).map((id) => (
               <ExerciseThumb key={id} id={id} className="aspect-square w-full" />
@@ -189,6 +195,12 @@ function DayCard({
             ))}
           </span>
         )}
+
+        {day.reached && !day.busy && day.session !== "rest" ? (
+          <span className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent">
+            {recordLabel(day)}
+          </span>
+        ) : null}
       </Link>
 
       {editable ? (
@@ -207,6 +219,12 @@ function DayCard({
       ) : null}
     </article>
   );
+}
+
+function recordLabel({ session, results }: PlannerDay): string {
+  if (results.length > 0) return "Xem và sửa";
+  if (isStrength(session)) return "Ghi số kí, số lần";
+  return session === "football" ? "Gửi ảnh trận đấu" : "Gửi ảnh buổi chạy";
 }
 
 /** Every session guide, whether or not this week has it, and the exercise library. */

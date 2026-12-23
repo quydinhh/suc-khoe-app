@@ -3,5 +3,15 @@
   "framework": "nextjs",
   "buildCommand": "npm run db:migrate && npm run build",
   "ignoreCommand": "node scripts/vercel-ignore.mjs",
-  "regions": ["sin1"]
+  "regions": [
+    "sin1"
+  ],
+  "schedules": {
+    "reminders": {
+      "schedule": "0 5-22 * * *",
+      "timezone": "Asia/Ho_Chi_Minh",
+      "path": "/api/reminders",
+      "requestMethod": "GET"
+    }
+  }
 }

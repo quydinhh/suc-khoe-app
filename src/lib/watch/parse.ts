@@ -1,55 +1,25 @@
 import { DURATIONS, NUMBER_LIMITS, type DurationKey, type NumberKey, type WatchMetrics } from "@/lib/checkin-form";
-import { isIsoDay } from "@/lib/dates";
+import {
+  DIGIT,
+  fold,
+  groupBy,
+  isAt,
+  mostCommon,
+  settle,
+  splitLine,
+  toIsoDay,
+  toNumber,
+  type PrintedDate,
+  type Reading,
+  type TextBox,
+} from "./text";
 
-/**
- * Turns text recognised on Vietnamese Huawei Health screenshots into metrics.
- *
- * Values are found by position relative to their label, because the app lays
- * them out as tiles and table rows. All coordinates are fractions of the image
- * width, so phones with other screen sizes read the same.
- */
-export type TextBox = { text: string; x0: number; y0: number; x1: number; y1: number };
-
+/** Turns text recognised on Huawei Health's morning screens (sleep, heart rate, readiness) into metrics. */
 export type WatchKey = keyof WatchMetrics;
 type Value = number | string;
-/** `exact` is false when a digit had to be guessed from a look-alike letter. */
-type Found = { value: Value; exact: boolean };
+type Found = Reading<Value>;
 type Candidate = Found & { key: WatchKey };
-/** Day and month as printed; the year is missing on some screens. */
-type PrintedDate = { day: number; month: number; year: number | null };
 export type ScreenReading = { date: PrintedDate | null; candidates: Candidate[] };
-
-/**
- * Lower-case text without diacritics. Works character by character, so an index
- * in the result is the same index in the original.
- */
-function fold(text: string): string {
-  return Array.from(text, (char) => {
-    if (char === "Đ" || char === "đ") return "d";
-    return char.normalize("NFD").charAt(0).toLowerCase();
-  }).join("");
-}
-
-/** Characters the recogniser returns for a digit, after folding. */
-const DIGIT = "[0-9odsatlib?|$]";
-
-/**
- * Bold digits often come back as Vietnamese letters: 5 as "Đ", 6 as "ó" or "ồ".
- * An o with a tone mark is a 6; a plain one is a 0.
- */
-function toDigit(char: string): string | null {
-  if (/\d/.test(char)) return char;
-  const base = fold(char);
-  if (base === "o") return char.toLowerCase() === "o" ? "0" : "6";
-  const lookAlikes: Record<string, string> = { d: "5", s: "5", $: "5", a: "4", t: "1", l: "1", i: "1", "|": "1", b: "8", "?": "9" };
-  return lookAlikes[base] ?? null;
-}
-
-function toNumber(raw: string): { value: number; exact: boolean } | null {
-  const digits = Array.from(raw, toDigit);
-  if (digits.length === 0 || digits.includes(null)) return null;
-  return { value: Number(digits.join("")), exact: /^\d+$/.test(raw) };
-}
 
 type Reader = (raw: string) => Found | null;
 
@@ -110,23 +80,6 @@ const RULES: readonly Rule[] = [
   { key: "respRate", label: /nhip tho trung binh/, places: ["below", "right"], read: amount("nhip tho") },
   { key: "restingHr", label: /nhip tim khi nghi/, places: ["after", "right", "below"], read: amount(BPM) },
 ];
-
-const centerX = (box: TextBox) => (box.x0 + box.x1) / 2;
-const centerY = (box: TextBox) => (box.y0 + box.y1) / 2;
-
-/** Same left edge (tiles) or same center (headline numbers). */
-function sameColumn(a: TextBox, b: TextBox): boolean {
-  return Math.abs(a.x0 - b.x0) < 0.03 || Math.abs(centerX(a) - centerX(b)) < 0.04;
-}
-
-const NEARBY = 0.09;
-
-function isAt(place: Exclude<Place, "after">, label: TextBox, box: TextBox): boolean {
-  if (box === label) return false;
-  if (place === "right") return box.x0 > label.x1 && Math.abs(centerY(box) - centerY(label)) < 0.035;
-  const gap = place === "below" ? box.y0 - label.y1 : label.y0 - box.y1;
-  return gap > -0.01 && gap < NEARBY && sameColumn(label, box);
-}
 
 /** Reference and personal ranges look like values but are not today's numbers. */
 const NOT_A_VALUE = /tham chieu|pham vi/;
@@ -200,37 +153,7 @@ const COLUMN_GAP = 0.055;
 
 /** Splits a recognised line into one box per column. */
 export function splitColumns(words: readonly TextBox[]): TextBox[] {
-  const columns: TextBox[] = [];
-  for (const word of [...words].sort((a, b) => a.x0 - b.x0)) {
-    const last = columns.at(-1);
-    if (last && word.x0 - last.x1 < COLUMN_GAP) {
-      last.text += ` ${word.text}`;
-      last.x1 = Math.max(last.x1, word.x1);
-      last.y0 = Math.min(last.y0, word.y0);
-      last.y1 = Math.max(last.y1, word.y1);
-    } else {
-      columns.push({ ...word });
-    }
-  }
-  return columns;
-}
-
-function toIsoDay({ day, month, year }: PrintedDate, maxDay: string): string | null {
-  const iso = (y: number) => `${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  if (year !== null) return isIsoDay(iso(year)) && iso(year) <= maxDay ? iso(year) : null;
-  // Without a year it is the latest such day that is not in the future.
-  const thisYear = Number(maxDay.slice(0, 4));
-  return [iso(thisYear), iso(thisYear - 1)].find((value) => isIsoDay(value) && value <= maxDay) ?? null;
-}
-
-function mostCommon<T>(values: readonly T[]): T | null {
-  let best: T | null = null;
-  let bestCount = 0;
-  for (const value of values) {
-    const count = values.filter((other) => other === value).length;
-    if (count > bestCount) [best, bestCount] = [value, count];
-  }
-  return best;
+  return splitLine(words, (left, right) => right.x0 - left.x1 >= COLUMN_GAP);
 }
 
 export type WatchReading = {
@@ -244,15 +167,6 @@ export type WatchReading = {
   /** Screenshots left out because they show another day than the rest. */
   otherDay: number;
 };
-
-/** Settles on one value per metric: more and cleaner readings win. */
-function settle(candidates: readonly Candidate[]): { value: Value; sure: boolean } {
-  const score = new Map<Value, number>();
-  for (const { value, exact } of candidates) score.set(value, (score.get(value) ?? 0) + (exact ? 2 : 1));
-  const [value] = [...score.entries()].reduce((best, entry) => (entry[1] > best[1] ? entry : best));
-  const exactValues = new Set(candidates.filter((c) => c.exact).map((c) => c.value));
-  return { value, sure: exactValues.size === 1 && exactValues.has(value) };
-}
 
 /**
  * Combines all passes over all screenshots. `screens` holds one list of passes
@@ -269,11 +183,8 @@ export function combineReadings(screens: readonly (readonly ScreenReading[])[], 
   const day = mostCommon(useful.flatMap((screen) => screen.day ?? []).sort((a, b) => b.localeCompare(a)));
   const kept = useful.filter((screen) => screen.day === null || screen.day === day);
 
-  const byKey = new Map<WatchKey, Candidate[]>();
-  for (const candidate of kept.flatMap((screen) => screen.candidates)) {
-    byKey.set(candidate.key, [...(byKey.get(candidate.key) ?? []), candidate]);
-  }
-  const settled = new Map([...byKey].map(([key, candidates]) => [key, settle(candidates)]));
+  const byKey = groupBy(kept.flatMap((screen) => screen.candidates), (candidate) => candidate.key);
+  const settled = new Map([...byKey].map(([key, candidates]) => [key, settle<Value>(candidates)]));
   checkSleepStages(settled);
 
   return {

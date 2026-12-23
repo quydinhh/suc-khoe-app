@@ -51,9 +51,9 @@ const TITLE: Record<AdviceLevel, string> = {
 };
 
 const STRENGTH: Record<AdviceLevel, string> = {
-  full: "Làm đủ giáo án ở RPE 7–8. Lần trước đã đủ số lần ở mọi hiệp thì thêm 2,5 kg cho bài tạ đòn.",
+  full: "Làm đủ giáo án ở RPE 7–8, theo mức tạ đề xuất ở từng bài.",
   steady: "Làm đủ giáo án, giữ mức tạ của lần trước và dừng ở RPE 7.",
-  reduced: "Bớt một hiệp ở mỗi bài chính, dừng ở RPE 6–7 và bỏ phần bổ trợ.",
+  reduced: "Bớt một hiệp và khoảng 10% tạ ở mỗi bài chính, dừng ở RPE 6–7 và bỏ phần bổ trợ.",
   recover: "Đổi hôm nay sang Zone 2 nhẹ, app sẽ xếp lại buổi tạ nếu tuần còn chỗ.",
 };
 

@@ -1,0 +1,145 @@
+import { z } from "zod";
+import { isIsoDay } from "@/lib/dates";
+import type { Session } from "@/lib/plan/sessions";
+
+/** Sessions recorded by the watch rather than set by set. */
+export const CARDIO_SESSIONS = ["football", "match_sim", "zone2"] as const satisfies readonly Session[];
+export type CardioSession = (typeof CARDIO_SESSIONS)[number];
+
+export function isCardioSession(value: unknown): value is CardioSession {
+  return typeof value === "string" && (CARDIO_SESSIONS as readonly string[]).includes(value);
+}
+
+/** Allowed range, unit and decimals per number. The same table drives the form, its parser and the screenshot reader. */
+export const ACTIVITY_FIELDS = {
+  durationMinutes: { label: "Thời lượng", unit: "phút", min: 1, max: 600, decimals: 0 },
+  distanceKm: { label: "Quãng đường", unit: "km", min: 0, max: 99, decimals: 2 },
+  calories: { label: "Tổng calo", unit: "kcal", min: 0, max: 5000, decimals: 0 },
+  activeCalories: { label: "Calo hoạt động", unit: "kcal", min: 0, max: 5000, decimals: 0 },
+  avgHr: { label: "Nhịp tim trung bình", unit: "bpm", min: 40, max: 230, decimals: 0 },
+  maxHr: { label: "Nhịp tim cao nhất", unit: "bpm", min: 40, max: 230, decimals: 0 },
+  aerobicEffect: { label: "Căng thẳng ưa khí", unit: "0–5", min: 0, max: 5, decimals: 1 },
+  anaerobicEffect: { label: "Căng thẳng kỵ khí", unit: "0–5", min: 0, max: 5, decimals: 1 },
+  recoveryHours: { label: "Thời gian phục hồi", unit: "giờ", min: 0, max: 200, decimals: 0 },
+  zone5Minutes: { label: "Kỵ khí nâng cao", unit: "phút", min: 0, max: 600, decimals: 0 },
+  zone4Minutes: { label: "Kỵ khí cơ bản", unit: "phút", min: 0, max: 600, decimals: 0 },
+  zone3Minutes: { label: "Ngưỡng lactate", unit: "phút", min: 0, max: 600, decimals: 0 },
+  zone2Minutes: { label: "Ưa khí nâng cao", unit: "phút", min: 0, max: 600, decimals: 0 },
+  zone1Minutes: { label: "Ưa khí cơ bản", unit: "phút", min: 0, max: 600, decimals: 0 },
+  hrEnd: { label: "Nhịp tim lúc dừng", unit: "bpm", min: 40, max: 230, decimals: 0 },
+  hrAfter: { label: "Nhịp tim sau 2 phút", unit: "bpm", min: 40, max: 230, decimals: 0 },
+  topSpeed: { label: "Tốc độ nhanh nhất", unit: "km/h", min: 1, max: 45, decimals: 1 },
+} as const;
+
+export type ActivityKey = keyof typeof ACTIVITY_FIELDS;
+export const ACTIVITY_KEYS = Object.keys(ACTIVITY_FIELDS) as ActivityKey[];
+export type ActivityMetrics = Record<ActivityKey, number | null>;
+
+/** How hard the session felt, on the 1–10 RPE scale. */
+export const EFFORTS = [
+  { value: 3, label: "Nhẹ" },
+  { value: 5, label: "Vừa" },
+  { value: 7, label: "Nặng" },
+  { value: 9, label: "Rất nặng" },
+  { value: 10, label: "Kiệt sức" },
+] as const;
+
+export type ActivityFormValues = Record<ActivityKey | "day" | "session" | "startTime" | "effort", string>;
+
+export type ActivityInput = ActivityMetrics & {
+  day: string;
+  session: CardioSession;
+  startTime: string | null;
+  effort: number | null;
+  source: "manual" | "screenshot";
+};
+
+export function limitsAllow(key: ActivityKey, value: number): boolean {
+  const { min, max } = ACTIVITY_FIELDS[key];
+  return value >= min && value <= max;
+}
+
+const DISPLAY = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+
+/** "1.240" for reading; inputs use `formatNumberVi`, because a typed point is a decimal point. */
+export function displayNumber(value: number): string {
+  return DISPLAY.format(value);
+}
+
+/** "6,45" for 6.45. */
+export function formatNumberVi(value: number): string {
+  return String(value).replace(".", ",");
+}
+
+/** A typed number with a decimal comma or point. Empty means "not measured". */
+function optionalNumber(key: ActivityKey) {
+  const { label, min, max, decimals } = ACTIVITY_FIELDS[key];
+  return z
+    .string()
+    .trim()
+    .default("")
+    .transform((value, ctx) => {
+      if (value === "") return null;
+      const parsed = Number(value.replace(",", "."));
+      if (!Number.isFinite(parsed) || !limitsAllow(key, parsed)) {
+        ctx.addIssue({ code: "custom", message: `${label} phải là số từ ${min} đến ${max}.` });
+        return z.NEVER;
+      }
+      return Number(parsed.toFixed(decimals));
+    });
+}
+
+const activityFormSchema = z
+  .object({
+    day: z.string().refine(isIsoDay, "Ngày không hợp lệ."),
+    session: z.enum(CARDIO_SESSIONS, "Chọn loại buổi tập."),
+    startTime: z
+      .string()
+      .trim()
+      .default("")
+      .refine((value) => value === "" || /^([01]\d|2[0-3]):[0-5]\d$/.test(value), "Giờ bắt đầu không hợp lệ.")
+      .transform((value) => value || null),
+    effort: z
+      .string()
+      .default("")
+      .transform((value) => EFFORTS.find((effort) => String(effort.value) === value)?.value ?? null),
+    source: z.enum(["manual", "screenshot"]).catch("manual"),
+    ...(Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, optionalNumber(key)])) as Record<
+      ActivityKey,
+      ReturnType<typeof optionalNumber>
+    >),
+  })
+  .refine((form) => ACTIVITY_KEYS.some((key) => form[key] !== null), "Nhập ít nhất một số của buổi tập.")
+  .refine(
+    (form) => form.avgHr === null || form.maxHr === null || form.maxHr >= form.avgHr,
+    "Nhịp tim cao nhất không thể thấp hơn nhịp tim trung bình.",
+  );
+
+export function parseActivityForm(
+  formData: FormData,
+): { ok: true; value: ActivityInput } | { ok: false; errors: string[] } {
+  const entries = Object.fromEntries([...formData].filter(([, value]) => typeof value === "string"));
+  const parsed = activityFormSchema.safeParse(entries);
+  if (!parsed.success) return { ok: false, errors: [...new Set(parsed.error.issues.map((issue) => issue.message))] };
+  return { ok: true, value: parsed.data };
+}
+
+/** Input values for a form that starts out from a saved activity or a screenshot. */
+export function activityFormValues(
+  base: { day: string; session: CardioSession; startTime?: string | null; effort?: number | null },
+  metrics: Partial<ActivityMetrics>,
+): ActivityFormValues {
+  const numbers = Object.fromEntries(
+    ACTIVITY_KEYS.map((key) => {
+      const value = metrics[key];
+      return [key, value === null || value === undefined ? "" : formatNumberVi(value)];
+    }),
+  ) as Record<ActivityKey, string>;
+  return {
+    ...numbers,
+    day: base.day,
+    session: base.session,
+    startTime: base.startTime?.slice(0, 5) ?? "",
+    effort: base.effort ? String(base.effort) : "",
+  };
+}

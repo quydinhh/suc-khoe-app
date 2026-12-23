@@ -1,0 +1,43 @@
+import "server-only";
+import { listCheckinsSince } from "@/lib/checkins";
+import { addDays } from "@/lib/dates";
+import { listPlanDays } from "@/lib/plan/week";
+import { now } from "@/lib/today";
+import { listActivities, listLogsSince } from "@/lib/training-log";
+import { dailyNotes, type CoachNote } from "@/lib/training/coach";
+import { EXERCISES } from "@/lib/training/exercises";
+import { liftTargets, type LiftTarget } from "@/lib/training/next";
+import { trainingAdvice, type Advice } from "@/lib/training/readiness";
+import type { DailyCheckin, PlanDay } from "@/db/schema";
+
+/** How far back the coach looks for the last time an exercise was done. */
+const HISTORY_DAYS = 120;
+
+export type CoachToday = {
+  /** The last week's plan and tomorrow's, oldest first. */
+  days: PlanDay[];
+  notes: CoachNote[];
+  advice: Advice | null;
+  lifts: LiftTarget[];
+  activities: Awaited<ReturnType<typeof listActivities>>;
+  logs: Awaited<ReturnType<typeof listLogsSince>>;
+};
+
+/** Everything the coach has to say about today. `plan` and `checkin` are today's rows; the plan must exist already. */
+export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | undefined): Promise<CoachToday> {
+  const { day, time } = now();
+  const [days, nights, activities, logs] = await Promise.all([
+    listPlanDays(addDays(day, -7), addDays(day, 1)),
+    listCheckinsSince(addDays(day, -3)),
+    listActivities(day),
+    listLogsSince(addDays(day, -HISTORY_DAYS)),
+  ]);
+
+  const trains = plan !== null && !plan.busy && !plan.done;
+  const advice = trains && checkin ? trainingAdvice(plan.session, checkin) : null;
+  const earlier = logs.filter((log) => log.day < day);
+  const lifts = plan && !plan.busy ? liftTargets(plan.session, earlier, day, advice?.level ?? null) : [];
+  const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);
+
+  return { days, notes: dailyNotes({ day, time, days, nights, workouts: activities, logs, increases }), advice, lifts, activities, logs };
+}

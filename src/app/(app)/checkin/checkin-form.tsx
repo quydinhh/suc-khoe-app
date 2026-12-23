@@ -14,11 +14,16 @@ import {
   type DurationKey,
   type NumberKey,
 } from "@/lib/checkin-form";
+import { hasMetrics } from "@/components/photo-inbox-button";
 import { formatDayVi } from "@/lib/dates";
+import { fillInbox, takeCheckin, useInbox, type Inbox } from "@/lib/watch/inbox";
 import type { WatchKey, WatchReading } from "@/lib/watch/parse";
+import type { ScreenshotReadings } from "@/lib/watch/read-screenshots";
+import { InboxActivities, type SessionsByDay } from "../activity/inbox-activities";
 import { saveCheckin } from "./actions";
 import { ScreenshotReader } from "./screenshot-reader";
 
+const FORM_ID = "checkin-form";
 const RATINGS = ["1", "2", "3", "4", "5"];
 const DETAIL_DURATIONS = ["deepMinutes", "lightMinutes", "remMinutes", "napMinutes"] as const satisfies DurationKey[];
 const DETAIL_NUMBERS = [
@@ -52,66 +57,66 @@ function describe(reading: WatchReading): string[] {
   ].filter((line) => line !== null);
 }
 
-/**
- * Holds a reading that belongs to another day while the page switches to that
- * day, then the form for it starts out with the reading filled in.
- */
-export function CheckinEditor({ saved, version, maxDay }: { saved: CheckinFormValues; version: string; maxDay: string }) {
-  const [carried, setCarried] = useState<WatchReading | null>(null);
-  const router = useRouter();
+/** The morning form, plus a form for every match or run found among the picked pictures. */
+export function CheckinEditor({
+  saved,
+  version,
+  maxDay,
+  sessions,
+}: {
+  saved: CheckinFormValues;
+  version: string;
+  maxDay: string;
+  sessions: SessionsByDay;
+}) {
+  const inbox = useInbox();
+  const reading = inbox?.checkin;
+  const fits = reading ? reading.day === null || reading.day === saved.day : false;
 
   return (
-    // The form keeps its values in state, and Next keeps visited routes mounted
-    // (Activity). Remounting when the day or its saved data changes stops a
-    // revisit from showing stale values.
-    <CheckinForm
-      key={`${saved.day}:${version}`}
-      saved={saved}
-      maxDay={maxDay}
-      carried={carried?.day === saved.day ? carried : null}
-      onOtherDay={(reading, day) => {
-        setCarried(reading);
-        router.replace(`/checkin?day=${day}`);
-      }}
-      onSubmit={() => setCarried(null)}
-    />
+    <>
+      <InboxActivities sessions={sessions} today={maxDay} />
+      {/*
+        The form keeps its values in state, and Next keeps visited routes mounted
+        (Activity). Remounting when the day or its saved data changes stops a
+        revisit from showing stale values.
+      */}
+      <CheckinForm key={`${saved.day}:${version}`} saved={saved} maxDay={maxDay} inbox={fits ? inbox : null} />
+    </>
   );
 }
 
-function CheckinForm({
-  saved,
-  maxDay,
-  carried,
-  onOtherDay,
-  onSubmit,
-}: {
-  saved: CheckinFormValues;
-  maxDay: string;
-  carried: WatchReading | null;
-  onOtherDay: (reading: WatchReading, day: string) => void;
-  onSubmit: () => void;
-}) {
+function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDay: string; inbox: Inbox | null }) {
   const [state, formAction, pending] = useActionState(saveCheckin, { errors: [] });
-  const [values, setValues] = useState<CheckinFormValues>(() =>
-    carried ? { ...saved, ...metricsToForm(carried.metrics) } : saved,
-  );
-  const [marks, setMarks] = useState<Marks>(() => (carried ? marksFrom(carried) : {}));
-  const [summary, setSummary] = useState<string[]>(() =>
-    carried ? [`Ảnh là của ${formatDayVi(saved.day)} nên app đã chuyển sang ngày đó.`, ...describe(carried)] : [],
-  );
+  const [values, setValues] = useState<CheckinFormValues>(saved);
+  const [marks, setMarks] = useState<Marks>({});
+  const [summary, setSummary] = useState<string[]>([]);
   const [showDetails, setShowDetails] = useState(() => DETAIL_FIELDS.some((name) => values[name] !== ""));
+  const [appliedInbox, setAppliedInbox] = useState<number | null>(null);
   const router = useRouter();
 
-  function applyReading(reading: WatchReading) {
-    if (reading.day !== null && reading.day !== saved.day) {
-      onOtherDay(reading, reading.day);
-      return;
-    }
+  // New pictures fill in their numbers once, on top of what is already typed.
+  if (inbox?.checkin && inbox.id !== appliedInbox) {
+    const reading = inbox.checkin;
     const read = metricsToForm(reading.metrics);
+    setAppliedInbox(inbox.id);
     setValues((current) => ({ ...current, ...read }));
     setMarks((current) => ({ ...current, ...marksFrom(reading) }));
-    setSummary(describe(reading));
+    setSummary([
+      ...(inbox.moved ? [`Ảnh là của ${formatDayVi(saved.day)} nên app đã chuyển sang ngày đó.`] : []),
+      ...describe(reading),
+    ]);
     if (DETAIL_FIELDS.some((name) => read[name] !== undefined)) setShowDetails(true);
+  }
+
+  function open(readings: ScreenshotReadings) {
+    const day = hasMetrics(readings) ? readings.checkin?.day : null;
+    const moves = Boolean(day) && day !== saved.day;
+    fillInbox(readings, moves);
+    if (moves) router.replace(`/checkin?day=${day}`);
+    // The form for a match or run opens above this one.
+    if (readings.activities.length > 0) window.scrollTo({ top: 0 });
+    if (!readings.checkin) setSummary([]);
   }
 
   // Picking another day loads that day's saved values instead of silently
@@ -127,7 +132,7 @@ function CheckinForm({
     // rejects them; React clears the form after an action it runs itself.
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    onSubmit();
+    takeCheckin();
     startTransition(() => formAction(data));
   }
 
@@ -179,9 +184,16 @@ function CheckinForm({
 
   return (
     <>
-      <ScreenshotReader maxDay={maxDay} summary={summary} onRead={applyReading} />
+      <ScreenshotReader maxDay={maxDay} summary={summary} onRead={open}>
+        {/* With everything filled in there is no need to scroll to the end of the form. */}
+        {Object.keys(marks).length > 0 ? (
+          <PrimaryButton type="submit" form={FORM_ID} disabled={pending}>
+            {pending ? "Đang lưu…" : "Lưu luôn"}
+          </PrimaryButton>
+        ) : null}
+      </ScreenshotReader>
 
-      <form action={formAction} onSubmit={submit} className="flex flex-col gap-5">
+      <form id={FORM_ID} action={formAction} onSubmit={submit} className="flex flex-col gap-5">
         <input type="hidden" name="source" value={Object.keys(marks).length > 0 ? "screenshot" : "manual"} />
 
         <Field label="Ngày">

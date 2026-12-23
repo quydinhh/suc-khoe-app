@@ -4,7 +4,9 @@ import { Card } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
 import { requireOwner } from "@/lib/dal";
 import { getPlanSettings } from "@/lib/plan/week";
+import { getReminderHours } from "@/lib/push/store";
 import { PlanDefaultsForm } from "./plan-defaults-form";
+import { ReminderSettings } from "./reminder-settings";
 
 export const metadata: Metadata = { title: "Cài đặt" };
 
@@ -12,6 +14,13 @@ export default function SettingsPage() {
   return (
     <>
       <h1 className="text-2xl font-bold">Cài đặt</h1>
+
+      <Card className="flex flex-col gap-4">
+        <h2 className="font-semibold">Nhắc nhở</h2>
+        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-xl bg-background" />}>
+          <Reminders />
+        </Suspense>
+      </Card>
 
       <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">Lịch tuần mặc định</h2>
@@ -39,6 +48,11 @@ export default function SettingsPage() {
       </Card>
     </>
   );
+}
+
+async function Reminders() {
+  await requireOwner();
+  return <ReminderSettings hours={await getReminderHours()} />;
 }
 
 async function PlanDefaults() {

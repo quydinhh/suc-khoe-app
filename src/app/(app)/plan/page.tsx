@@ -8,6 +8,8 @@ import { noteText } from "@/lib/plan/changes";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, lastEditableMonday } from "@/lib/plan/week";
 import { today } from "@/lib/today";
+import { listActivities, listLogsSince } from "@/lib/training-log";
+import { resultLines } from "@/lib/training/results";
 import { WeekPlanner, type PlannerDay } from "./week-planner";
 
 export const metadata: Metadata = { title: "Lịch tuần" };
@@ -32,7 +34,8 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
   const requested = (await searchParams).week;
   const requestedMonday = typeof requested === "string" && isIsoDay(requested) ? weekStart(requested) : thisMonday;
   const monday = requestedMonday > lastMonday ? lastMonday : requestedMonday;
-  const week = await getWeek(monday, now);
+  const sunday = addDays(monday, DAYS_IN_WEEK - 1);
+  const [week, logs, activities] = await Promise.all([getWeek(monday, now), listLogsSince(monday), listActivities(sunday, DAYS_IN_WEEK - 1)]);
 
   const previous = addDays(monday, -DAYS_IN_WEEK);
   const next = addDays(monday, DAYS_IN_WEEK);
@@ -52,6 +55,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
     done: row.done,
     isToday: row.day === now,
     reached: row.day <= now,
+    results: resultLines(row, logs, activities),
   }));
 
   return (
@@ -60,7 +64,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
         <WeekLink href={href(previous)} label="Tuần trước" direction="previous" />
         <p className="text-center text-sm">
           <span className="font-semibold">
-            {formatDayMonth(monday)} – {formatDayMonth(addDays(monday, DAYS_IN_WEEK - 1))}
+            {formatDayMonth(monday)} – {formatDayMonth(sunday)}
           </span>
           {name ? <span className="block text-xs text-muted">{name}</span> : null}
         </p>

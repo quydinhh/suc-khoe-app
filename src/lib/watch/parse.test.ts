@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { combineReadings, readScreen, splitColumns, type TextBox } from "./parse";
+import { combineReadings, readScreen, splitColumns } from "./parse";
+import type { TextBox } from "./text";
 
 // Made-up numbers laid out like Huawei Health. Positions are pixels on a
 // 1290 px wide screenshot, as [text, left, top, right, bottom].

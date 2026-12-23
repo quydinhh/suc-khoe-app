@@ -28,3 +28,17 @@ export async function upsertCheckin(input: CheckinInput): Promise<void> {
       set: { ...input, updatedAt: sql`now()` },
     });
 }
+
+/** Sets only how the owner feels, leaving the watch's numbers of the day alone. */
+export async function saveRatings(day: string, ratings: Partial<Pick<DailyCheckin, "energy" | "soreness">>): Promise<void> {
+  await db()
+    .insert(dailyCheckins)
+    .values({ day, ...ratings })
+    .onConflictDoUpdate({ target: dailyCheckins.day, set: { ...ratings, updatedAt: sql`now()` } });
+}
+
+/** Whether the morning's watch numbers are in, as opposed to only a rating. */
+export function hasWatchNumbers(checkin: DailyCheckin | undefined): boolean {
+  if (!checkin) return false;
+  return [checkin.readiness, checkin.sleepMinutes, checkin.sleepScore, checkin.restingHr, checkin.hrvMs].some((value) => value !== null);
+}

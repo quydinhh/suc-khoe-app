@@ -22,8 +22,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Skip the health check, Next internals, the public text recognition files and static/metadata files.
+  // Skip the health check, the reminder schedule, the service worker, Next internals, the public text recognition files and static/metadata files.
   matcher: [
-    "/((?!api/health|_next/static|_next/image|ocr/|favicon.ico|manifest.webmanifest|icon|apple-icon|.*\\.(?:png|svg|ico|webmanifest)$).*)",
+    "/((?!api/health|api/reminders|sw.js|_next/static|_next/image|ocr/|favicon.ico|manifest.webmanifest|icon|apple-icon|.*\\.(?:png|svg|ico|webmanifest)$).*)",
   ],
 };

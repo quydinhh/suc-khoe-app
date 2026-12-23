@@ -11,6 +11,11 @@ export function dayInTimeZone(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/** Local time of `instant` as "HH:MM" in the given IANA time zone. */
+export function timeInTimeZone(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
+}
+
 /** True for a real calendar date written as YYYY-MM-DD. */
 export function isIsoDay(value: string): boolean {
   if (!ISO_DAY.test(value)) return false;

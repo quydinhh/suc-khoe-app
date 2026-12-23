@@ -6,6 +6,7 @@ import {
   formatDayVi,
   formatDurationVi,
   isIsoDay,
+  timeInTimeZone,
   weekStart,
   weekdayIndex,
 } from "./dates";
@@ -16,6 +17,13 @@ describe("dayInTimeZone", () => {
     const instant = new Date("2026-12-22T18:30:00Z");
     expect(dayInTimeZone(instant, "Asia/Ho_Chi_Minh")).toBe("2026-12-23");
     expect(dayInTimeZone(instant, "UTC")).toBe("2026-12-22");
+  });
+});
+
+describe("timeInTimeZone", () => {
+  it("uses local time with a 24-hour clock", () => {
+    expect(timeInTimeZone(new Date("2026-12-22T17:05:00Z"), "Asia/Ho_Chi_Minh")).toBe("00:05");
+    expect(timeInTimeZone(new Date("2026-12-22T10:30:00Z"), "Asia/Ho_Chi_Minh")).toBe("17:30");
   });
 });
 

@@ -170,6 +170,15 @@ export async function getWeek(monday: string, today: string): Promise<WeekPlan |
   return { monday, days, notes: weekNotes(days.map((day) => day.session), before) };
 }
 
+/** Stored plan rows from `from` to `to`, oldest first. Unlike `getWeek` it never creates a week. */
+export async function listPlanDays(from: string, to: string): Promise<PlanDay[]> {
+  return db()
+    .select()
+    .from(planDays)
+    .where(and(gte(planDays.day, from), lte(planDays.day, to)))
+    .orderBy(asc(planDays.day));
+}
+
 /** Today's row, creating this week's plan first if it does not exist yet. */
 export async function getPlanDay(day: string, today: string): Promise<PlanDay | null> {
   const week = await getWeek(weekStart(day), today);

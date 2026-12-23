@@ -34,6 +34,12 @@ export const SESSION_LABEL: Record<Session, string> = {
   rest: "Nghỉ",
 };
 
+/** The label within a sentence: "Strength A" and "Zone 2" are names, the rest is not. */
+export function sessionInText(session: Session): string {
+  const label = SESSION_LABEL[session];
+  return /^(?:Strength|Zone)/.test(label) ? label : label.toLowerCase();
+}
+
 export const COACH_DAY_MODE_LABEL: Record<CoachDayMode, string> = {
   normal: "Vẫn xếp buổi tập bình thường",
   light: "Chỉ xếp Zone 2 hoặc nghỉ",

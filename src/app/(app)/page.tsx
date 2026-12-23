@@ -1,19 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CoachNotes } from "@/components/coach-notes";
+import { ReminderPrompt } from "@/components/reminder-prompt";
 import { Card } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
-import { listCheckinsSince } from "@/lib/checkins";
+import { isCardioSession } from "@/lib/activity-form";
+import { hasWatchNumbers, listCheckinsSince } from "@/lib/checkins";
+import { coachToday } from "@/lib/coach-data";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
-import { getPlanDay } from "@/lib/plan/week";
-import { readinessBand, trainingAdvice } from "@/lib/training/readiness";
+import { getPlanDay, isEditableDay } from "@/lib/plan/week";
+import { planFor } from "@/lib/training/conditioning";
+import { readinessBand } from "@/lib/training/readiness";
+import { resultLines } from "@/lib/training/results";
 import { today } from "@/lib/today";
+import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
+import { QuickUpdate } from "./quick-update";
 
 export const metadata: Metadata = { title: "Hôm nay" };
 
 const HISTORY_DAYS = 7;
+/** More than this at once is a list to skim, not advice. */
+const MAX_NOTES = 3;
 
 export default function TodayPage() {
   return (
@@ -29,17 +39,43 @@ export default function TodayPage() {
 async function TodayContent() {
   await requireOwner();
   const day = today();
-  // The two plan reads run one after the other: the first may create this week's plan.
-  const [checkins, [plan, tomorrow]] = await Promise.all([
-    listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1))),
-    getPlanDay(day, day).then(async (current) => [current, await getPlanDay(addDays(day, 1), day)] as const),
-  ]);
-  const todayCheckin = checkins.find((c) => c.day === day);
+  // Comes first: it may create this week's plan, which the other reads rely on.
+  const plan = await getPlanDay(day, day);
+  const tomorrow = await getPlanDay(addDays(day, 1), day);
+
+  const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
+  const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
+  const { days, notes, advice, lifts, activities, logs } = await coachToday(plan, checkin);
+
+  const yesterday = days.find((row) => row.day === addDays(day, -1));
+  const unresolved =
+    yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && isEditableDay(yesterday.day, day) ? yesterday : null;
+  const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
+  const results = plan ? resultLines(plan, logs, activities) : [];
 
   return (
     <>
       <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
+
+      <QuickUpdate
+        // Keyed by date so a new day starts with nothing rated.
+        key={`update-${day}`}
+        today={day}
+        needsNumbers={!hasWatchNumbers(checkin)}
+        workout={cardio && results.length === 0 ? cardio : null}
+        energy={checkin?.energy ?? null}
+        soreness={checkin?.soreness ?? null}
+      />
+
+      {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
+
+      {notes.length > 0 ? (
+        <Card>
+          <h2 className="font-semibold">Huấn luyện viên nhắc</h2>
+          <CoachNotes notes={notes.slice(0, MAX_NOTES)} />
+        </Card>
+      ) : null}
 
       {plan ? (
         // Keyed by date so yesterday's status message is gone the next morning.
@@ -53,35 +89,26 @@ async function TodayContent() {
             done: plan.done,
             tomorrow: tomorrow?.session ?? null,
           }}
-          advice={todayCheckin && !plan.busy && !plan.done ? trainingAdvice(plan.session, todayCheckin) : null}
+          advice={advice}
+          lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
+          run={cardio && cardio !== "football" ? planFor(cardio, activities) : null}
+          results={results}
         />
       ) : null}
 
-      <Card className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Số liệu sáng nay</h2>
-          {todayCheckin ? (
+      <ReminderPrompt />
+
+      {checkin ? (
+        <Card className="flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Số liệu sáng nay</h2>
             <Link href={`/checkin?day=${day}`} className="text-sm font-medium text-accent">
               Sửa
             </Link>
-          ) : null}
-        </div>
-        {todayCheckin ? (
-          <CheckinMetrics checkin={todayCheckin} />
-        ) : (
-          <>
-            <p className="text-sm text-muted">
-              Chưa có số liệu hôm nay. Chụp màn hình Huawei Health rồi chọn ảnh, app tự điền số và gợi ý mức tập.
-            </p>
-            <Link
-              href="/checkin"
-              className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
-            >
-              Gửi ảnh Huawei Health
-            </Link>
-          </>
-        )}
-      </Card>
+          </div>
+          <CheckinMetrics checkin={checkin} />
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-3">
         <h2 className="font-semibold">{HISTORY_DAYS - 1} ngày trước</h2>
@@ -105,20 +132,18 @@ async function TodayContent() {
 }
 
 function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
-  const metrics: { label: string; value: string }[] = [
-    {
-      label: "Điểm sẵn sàng",
-      value: checkin.readiness === null ? "–" : `${checkin.readiness} · ${readinessBand(checkin.readiness).label}`,
-    },
-    { label: "Giấc ngủ", value: checkin.sleepMinutes === null ? "–" : formatDurationVi(checkin.sleepMinutes) },
-    { label: "Điểm giấc ngủ", value: checkin.sleepScore === null ? "–" : String(checkin.sleepScore) },
-    { label: "Nhịp tim nghỉ", value: checkin.restingHr === null ? "–" : `${checkin.restingHr} bpm` },
-    { label: "HRV", value: checkin.hrvMs === null ? "–" : `${checkin.hrvMs} ms` },
-    ...(checkin.deepMinutes === null ? [] : [{ label: "Ngủ sâu", value: formatDurationVi(checkin.deepMinutes) }]),
-    ...(checkin.remMinutes === null ? [] : [{ label: "Ngủ REM", value: formatDurationVi(checkin.remMinutes) }]),
-    { label: "Năng lượng", value: checkin.energy === null ? "–" : `${checkin.energy}/5` },
-    { label: "Độ mỏi cơ", value: checkin.soreness === null ? "–" : `${checkin.soreness}/5` },
-  ];
+  const { readiness, sleepMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes, energy, soreness } = checkin;
+  const metrics = [
+    { label: "Điểm sẵn sàng", value: readiness === null ? null : `${readiness} · ${readinessBand(readiness).label}` },
+    { label: "Giấc ngủ", value: sleepMinutes === null ? null : formatDurationVi(sleepMinutes) },
+    { label: "Điểm giấc ngủ", value: sleepScore },
+    { label: "Nhịp tim nghỉ", value: restingHr === null ? null : `${restingHr} bpm` },
+    { label: "HRV", value: hrvMs === null ? null : `${hrvMs} ms` },
+    { label: "Ngủ sâu", value: deepMinutes === null ? null : formatDurationVi(deepMinutes) },
+    { label: "Ngủ REM", value: remMinutes === null ? null : formatDurationVi(remMinutes) },
+    { label: "Năng lượng", value: energy === null ? null : `${energy}/5` },
+    { label: "Độ mỏi cơ", value: soreness === null ? null : `${soreness}/5` },
+  ].filter((metric) => metric.value !== null);
   return (
     <>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3">

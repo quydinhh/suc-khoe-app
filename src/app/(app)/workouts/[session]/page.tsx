@@ -5,14 +5,19 @@ import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { ArtCredit } from "@/components/exercise";
 import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
+import { isCardioSession } from "@/lib/activity-form";
 import { getCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { formatDayVi, isIsoDay } from "@/lib/dates";
-import { isSession, SESSION_LABEL } from "@/lib/plan/sessions";
+import { isSession, isStrength, SESSION_LABEL } from "@/lib/plan/sessions";
+import { listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
 import { GUIDES, formatMinutes } from "@/lib/training/guides";
+import { loggableExercises } from "@/lib/training/logger-options";
 import { trainingAdvice } from "@/lib/training/readiness";
 import { today } from "@/lib/today";
-import { GuideBlock } from "./guide-block";
+import { ActivitySection } from "./activity-result";
+import { GuideBlock, type Logging } from "./guide-block";
+import { SetEntries } from "./set-logger";
 
 export const metadata: Metadata = { title: "Buổi tập" };
 
@@ -26,15 +31,23 @@ export default function WorkoutPage({ params, searchParams }: Props) {
   );
 }
 
+async function loadLogging(session: Logging["session"], day: string, now: string, level: Logging["level"]): Promise<Logging> {
+  const [history, logged] = await Promise.all([listLogsBefore(day, loggableExercises(session)), listLogsOn(day)]);
+  return { session, day, history, logged, level, live: day === now };
+}
+
 async function Workout({ params, searchParams }: Props) {
   await requireOwner();
   const { session } = await params;
   if (!isSession(session)) notFound();
 
+  const now = today();
   const requested = (await searchParams).day;
   const day = typeof requested === "string" && isIsoDay(requested) ? requested : null;
-  const checkin = day === today() ? await getCheckin(day) : undefined;
+  const checkin = day === now ? await getCheckin(day) : undefined;
   const advice = checkin ? trainingAdvice(session, checkin) : null;
+  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null) : null;
+  const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
   const guide = GUIDES[session];
   const tone = TONE_CLASS[guide.tone];
 
@@ -77,9 +90,19 @@ async function Workout({ params, searchParams }: Props) {
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
-      {guide.blocks.map((block) => (
-        <GuideBlock key={block.title} block={block} tone={guide.tone} />
-      ))}
+      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} /> : null}
+
+      {day === null && session !== "rest" ? (
+        <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface font-semibold text-accent">
+          Ghi buổi này cho hôm nay
+        </Link>
+      ) : null}
+
+      <SetEntries key={`${session}:${day}`}>
+        {guide.blocks.map((block) => (
+          <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} />
+        ))}
+      </SetEntries>
 
       {guide.sources ? (
         <section className="flex flex-col gap-1 text-xs text-muted">

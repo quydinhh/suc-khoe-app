@@ -13,7 +13,8 @@ const TABS = [
     // Session guides and the exercise library are reached from the plan.
     also: ["/workouts", "/exercises"],
   },
-  { href: "/checkin", label: "Nhập liệu", icon: "M12 5v14M5 12h14" },
+  { href: "/checkin", label: "Nhập liệu", icon: "M12 5v14M5 12h14", also: ["/activity"] },
+  { href: "/progress", label: "Tiến bộ", icon: "M4 19h16M5 15l4.5-5 3.5 3 6-7M14.5 6H19v4.5" },
   {
     href: "/settings",
     label: "Cài đặt",

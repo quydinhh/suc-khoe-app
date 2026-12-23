@@ -5,6 +5,7 @@ import { getCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
+import { recentSessions } from "../activity/recent-sessions";
 import { CheckinEditor } from "./checkin-form";
 
 export const metadata: Metadata = { title: "Nhập số liệu" };
@@ -25,9 +26,14 @@ async function CheckinContent({ searchParams }: Pick<PageProps<"/checkin">, "sea
   const maxDay = today();
   const requested = (await searchParams).day;
   const day = typeof requested === "string" && isIsoDay(requested) && requested <= maxDay ? requested : maxDay;
-  const saved = await getCheckin(day);
+  const [saved, sessions] = await Promise.all([getCheckin(day), recentSessions(maxDay)]);
 
   return (
-    <CheckinEditor saved={checkinFormValues(day, saved)} version={saved ? String(saved.updatedAt.getTime()) : "new"} maxDay={maxDay} />
+    <CheckinEditor
+      saved={checkinFormValues(day, saved)}
+      version={saved ? String(saved.updatedAt.getTime()) : "new"}
+      maxDay={maxDay}
+      sessions={sessions}
+    />
   );
 }

@@ -6,18 +6,23 @@ Hiện có:
 
 - Đăng nhập một người dùng bằng mật khẩu, phiên lưu trong cookie `HttpOnly`.
 - Số liệu buổi sáng: chọn ảnh chụp màn hình Huawei Health, app tự điền giấc ngủ, nhịp tim, HRV, SpO₂, điểm sẵn sàng; xem lại rồi mới lưu. Vẫn nhập tay được.
-- Trang "Hôm nay": buổi tập trong ngày, gợi ý mức tập theo số liệu sáng nay, số liệu 6 ngày trước.
+- Trang "Hôm nay": cập nhật nhanh trong vài chạm, lời nhắc của huấn luyện viên, buổi tập trong ngày với mức tạ đề xuất.
+- Nhật ký tạ: xong hiệp nào chạm là lưu hiệp đó, đếm giờ nghỉ giữa hiệp, đề xuất số kí và số lần cho buổi sau.
+- Trận đấu và buổi chạy: chọn ảnh chia sẻ dài của Huawei Health, app đọc số, nhận xét và chỉnh buổi chạy sau theo nhịp tim.
+- Trang "Tiến bộ": tổng kết tuần, mức tạ từng bài, các trận và buổi chạy.
+- Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
-Chưa có: nhật ký tập luyện (số tạ, số lần), ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
+Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
 
 ## Stack
 
 - Next.js 16 (App Router, Cache Components), React 19, TypeScript
 - Tailwind CSS 4
 - Postgres (Neon) qua `pg` + Drizzle ORM
+- `web-push` gửi thông báo theo chuẩn Web Push
 - Tesseract.js đọc chữ trên ảnh, chạy ngay trong trình duyệt
 - Vitest cho unit test
 
@@ -48,6 +53,7 @@ Mở <http://localhost:3000/setup> và đặt mật khẩu. Trang này chỉ dù
 | `DATABASE_URL` | Có | Connection string Postgres. |
 | `SESSION_SECRET` | Không | Khóa ký phiên, ít nhất 32 ký tự. Bỏ trống thì app tự sinh một khóa và lưu trong database. |
 | `SETUP_TOKEN` | Không | Mã phải nhập ở `/setup`, ít nhất 16 ký tự. Bỏ trống thì `/setup` mở theo thời hạn sau deploy. |
+| `CRON_SECRET` | Không | Có đặt thì `/api/reminders` chỉ nhận lời gọi kèm `Authorization: Bearer <giá trị>`. Vercel tự gửi header này. |
 | `APP_TIMEZONE` | Không | Múi giờ xác định "hôm nay". Mặc định `Asia/Ho_Chi_Minh`. |
 
 ## Thiết lập lần đầu
@@ -63,8 +69,24 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
 - Ảnh được đọc trên thiết bị bằng Tesseract.js trong web worker. Ảnh không được gửi lên server và không cần API key.
 - `scripts/copy-ocr-assets.mjs` chép engine và model tiếng Việt từ `node_modules` vào `public/ocr` trước mỗi lần `dev` và `build`. Thư mục này không commit.
+- `src/lib/watch/activity.ts` đọc ảnh chia sẻ dài của trận đấu và buổi chạy. Ngày giờ trên ảnh này in rất nhạt nên phần đầu ảnh được đọc thêm một lần với độ tương phản cao hơn.
 - `src/lib/watch/parse.ts` tìm số theo vị trí so với nhãn tiếng Việt của Huawei Health (Chế độ Ngủ, Nhịp tim, thẻ Trạng thái sẵn sàng). Số nào đọc chưa chắc thì form viền cam để so lại với ảnh.
 - Test chỉ dùng số bịa. Repo này public: không commit ảnh chụp màn hình thật.
+
+## Đề xuất mức tập
+
+Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
+
+- `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM). Hụt hai buổi liền hoặc nghỉ hơn 3 tuần thì giảm khoảng 10%. Điểm sẵn sàng thấp thì bớt hiệp và bớt tạ.
+- `conditioning.ts`: lấy nhịp tim cao nhất từng ghi ở các buổi nặng để tính vùng cho Zone 2, chạy mô phỏng trận và 4 × 4 phút.
+- `coach.ts`: lời nhắc trong ngày và nhận xét tuần.
+
+## Thông báo
+
+- `vercel.json` khai báo một Vercel Schedule gọi `/api/reminders` mỗi giờ từ 5 đến 22 giờ, giờ Việt Nam. Trên gói Hobby, Vercel có thể gọi trễ tối đa 15 phút.
+- `src/lib/push/reminders.ts` quyết định nhắc gì: việc đã làm rồi thì không nhắc, mỗi loại tối đa một lần mỗi ngày.
+- Cặp khóa VAPID do app tự sinh ở lần dùng đầu và lưu trong bảng `app_state`.
+- iPhone chỉ nhận thông báo khi app được mở từ Màn hình chính (iOS 16.4 trở lên) và người dùng tự bấm "Bật thông báo".
 
 ## Lệnh
 
@@ -83,18 +105,21 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 ```
 src/
   app/
-    (app)/          Các trang sau đăng nhập: Hôm nay, Lịch tuần, Giáo án, Bài tập, Nhập liệu, Cài đặt
+    (app)/          Các trang sau đăng nhập: Hôm nay, Lịch tuần, Giáo án, Bài tập, Nhập liệu, Tiến bộ, Cài đặt
     login/, setup/  Đăng nhập và thiết lập mật khẩu lần đầu
     api/health/     Health check (không chạm database)
+    api/reminders/  Gửi các thông báo tới giờ
     manifest.ts     Web app manifest (PWA)
   components/       UI dùng chung
   db/               Drizzle schema và kết nối
   lib/              Phiên đăng nhập, mật khẩu, rate limit, validate form, truy vấn
     plan/           Xếp lịch tuần
-    training/       Bài tập, giáo án, gợi ý mức tập theo điểm sẵn sàng
+    push/           Thông báo đẩy
+    training/       Bài tập, giáo án, đề xuất mức tập, nhận xét
     watch/          Đọc ảnh Huawei Health
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
+public/sw.js        Service worker, chỉ để hiện thông báo
 public/exercises/   Hình bài tập (CC BY-SA 4.0)
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 ```
@@ -105,6 +130,8 @@ scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có 
 - Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày. Khóa ký lấy từ `SESSION_SECRET`, hoặc do app tự sinh và lưu trong bảng `app_state` (ai đọc được database thì vốn đã đọc được toàn bộ dữ liệu).
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
 - Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 30 lần mỗi 15 phút tính chung. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
+
+- `/api/reminders` không cần đăng nhập: nó không nhận dữ liệu, không trả thông tin gì và gửi mỗi lời nhắc một lần mỗi ngày. Địa chỉ thiết bị nhận thông báo chỉ được chấp nhận nếu thuộc dịch vụ push của Apple, Google, Mozilla hoặc Microsoft.
 
 ## Deploy (Vercel + Neon)
 

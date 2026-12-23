@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
+import { dailyNotes, recoveryLeft, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
+import { heartBand, peakHr, planFor, reviewWorkout, type Workout } from "./conditioning";
+import { liftHistories } from "./lifts";
+import { resultLines } from "./results";
+
+const EMPTY = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, null])) as ActivityMetrics;
+
+const workout = (day: string, session: Workout["session"], metrics: Partial<Workout> = {}): Workout => ({
+  ...EMPTY,
+  day,
+  session,
+  startTime: "20:00",
+  effort: null,
+  ...metrics,
+});
+
+const MATCH = workout("2026-11-17", "football", { avgHr: 160, maxHr: 180, durationMinutes: 60, recoveryHours: 60, zone3Minutes: 10, zone4Minutes: 20, zone5Minutes: 2 });
+const EASY_RUN = workout("2026-11-10", "match_sim", { avgHr: 125, maxHr: 140, topSpeed: 9, zone3Minutes: 0, zone4Minutes: 0, zone5Minutes: 0 });
+const HARD_RUN = { ...EASY_RUN, avgHr: 150, maxHr: 172, zone3Minutes: 8, zone4Minutes: 9 };
+
+const set = (kg: number, amount: number) => ({ kg, amount, at: null });
+const squat = (day: string, kg: number): ExerciseSetLog => ({ day, exercise: "back-squat", session: "strength_a", rir: 2, sets: [set(kg, 8), set(kg, 8)] });
+
+describe("workout review", () => {
+  it("takes the highest heart rate from hard sessions only", () => {
+    expect(peakHr([EASY_RUN])).toBeNull();
+    expect(peakHr([EASY_RUN, MATCH])).toBe(180);
+    expect(heartBand(180, [0.6, 0.75])).toEqual([108, 135]);
+  });
+
+  it("tells an easy run apart from one that replaces a match", () => {
+    expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("còn nhẹ") }]);
+    expect(reviewWorkout(HARD_RUN, [MATCH])).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
+  });
+
+  it("warns about a long recovery", () => {
+    expect(reviewWorkout(MATCH, []).at(-1)).toMatchObject({ tone: "watch", text: expect.stringContaining("60 giờ") });
+  });
+
+  it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
+    expect(planFor("match_sim", [MATCH, EASY_RUN])?.targets[0].value).toBe("khoảng 10 km/h");
+    expect(planFor("match_sim", [MATCH, HARD_RUN])?.title).toBe("4 × 4 phút");
+    expect(planFor("match_sim", [])?.targets).toEqual([]);
+  });
+
+  it("takes easy running and match targets from the peak", () => {
+    expect(planFor("zone2", [MATCH])?.targets[0].value).toBe("108–135");
+    expect(planFor("football", [MATCH])?.targets).toHaveLength(3);
+    expect(planFor("zone2", [])).toBeNull();
+  });
+});
+
+const DAYS: CoachDay[] = [
+  { day: "2026-11-16", session: "strength_a", busy: false, done: true },
+  { day: "2026-11-17", session: "football", busy: false, done: true },
+  { day: "2026-11-18", session: "rest", busy: false, done: false },
+  { day: "2026-11-19", session: "football", busy: false, done: false },
+  { day: "2026-11-20", session: "strength_b", busy: false, done: false },
+];
+
+const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], logs: [], increases: [], ...values });
+const titles = (values: Partial<CoachInput>) => dailyNotes(input(values)).map((note) => note.title);
+
+describe("dailyNotes", () => {
+  it("asks for the numbers of finished sessions, but not once they are in", () => {
+    expect(titles({})).toEqual(["Ghi lại Strength A Thứ Hai 16/11", "Gửi ảnh đá banh hôm qua"]);
+    expect(titles({ logs: [squat("2026-11-16", 60)], workouts: [MATCH] })).toEqual([expect.stringContaining("Nhận xét đá banh")]);
+  });
+
+  it("warns before a hard session while the last match is not recovered from", () => {
+    expect(recoveryLeft([MATCH], "2026-11-19", "09:00")).toMatchObject({ hours: 24 });
+    expect(recoveryLeft([MATCH], "2026-11-21", "09:00")).toBeNull();
+    expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Còn khoảng 24 giờ nữa mới hồi phục hết");
+  });
+
+  it("notices short nights", () => {
+    const nights = ["2026-11-16", "2026-11-17", "2026-11-18"].map((day) => ({ day, sleepMinutes: 360 }));
+    expect(titles({ nights, days: [] })).toEqual(["Bạn đang thiếu ngủ"]);
+    expect(titles({ nights: nights.map((night) => ({ ...night, sleepMinutes: 450 })), days: [] })).toEqual([]);
+  });
+
+  it("announces heavier lifts on the day they are due", () => {
+    expect(titles({ day: "2026-11-20", days: DAYS.slice(-1), increases: ["Hip Thrust"] })).toEqual(["Hôm nay tăng một bài"]);
+  });
+});
+
+describe("week numbers", () => {
+  it("sums what was done within the week only", () => {
+    const stats = weekStats(DAYS, [squat("2026-11-16", 60), squat("2026-11-09", 55)], [MATCH, EASY_RUN]);
+    expect(stats).toEqual({ planned: 4, done: 2, tonnage: 960, hardMinutes: 32, calories: 0 });
+  });
+
+  it("points out open days and the change in tonnage", () => {
+    const current = { planned: 4, done: 2, tonnage: 1320, hardMinutes: 32, calories: 0 };
+    const verdict = weekVerdict(DAYS, "2026-11-20", current, { ...current, tonnage: 960 });
+    expect(verdict.map((note) => note.title)).toEqual(["1 buổi chưa rõ có tập không", "Khối lượng tạ tăng 38%", "Còn 1 buổi trong tuần"]);
+  });
+
+  it("shows results in program order and lifts from old to new", () => {
+    const plank: ExerciseSetLog = { day: "2026-11-16", exercise: "plank", session: "strength_a", rir: null, sets: [{ kg: null, amount: 45, at: null }] };
+    expect(resultLines(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual([
+      { label: "Barbell Back Squat", value: "60 kg × 8, 8" },
+      { label: "Plank", value: "45 giây" },
+    ]);
+    expect(resultLines(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual([{ label: null, value: "6,5 km · 60 phút · nhịp tim 160" }]);
+    const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
+    expect(lift).toMatchObject({ unit: "kg", trend: [70, 76] });
+  });
+});
