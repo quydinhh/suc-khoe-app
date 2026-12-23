@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Chevron, Cues, ExerciseFrames, ExerciseRow, MuscleChips } from "@/components/exercise";
+import { Chevron, Cues, ExerciseMotion, ExerciseRow, MuscleChips } from "@/components/exercise";
 import { TONE_CLASS } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { EXERCISES } from "@/lib/training/exercises";
@@ -79,7 +79,7 @@ function ExerciseCard({ item, number, tone, logging }: { item: Prescription; num
         </div>
       </div>
 
-      <ExerciseFrames id={item.exercise} />
+      <ExerciseMotion id={item.exercise} />
 
       {logging ? <ItemLogger item={item} logging={logging} /> : null}
 

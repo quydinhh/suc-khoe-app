@@ -16,11 +16,7 @@ export type Exercise = {
   summary: string;
   group: ExerciseGroup;
   muscles: readonly string[];
-  /** Drawings in public/exercises: `<id>-1.svg` is the start, `<id>-2.svg` the end. */
-  frames: 1 | 2;
   cues: readonly string[];
-  /** Where the drawing differs from how the exercise is prescribed here. */
-  artNote?: string;
 };
 
 const LIBRARY = {
@@ -29,7 +25,6 @@ const LIBRARY = {
     summary: "Gánh tạ đòn sau vai, ngồi xuống rồi đứng lên",
     group: "legs",
     muscles: ["Đùi trước", "Mông", "Thân người"],
-    frames: 2,
     cues: [
       "Chân rộng bằng vai, hít sâu và siết bụng trước khi xuống.",
       "Hạ hông xuống và hơi ra sau, gối đi cùng hướng mũi chân.",
@@ -41,7 +36,6 @@ const LIBRARY = {
     summary: "Squat với tạ đòn đặt trước vai",
     group: "legs",
     muscles: ["Đùi trước", "Mông", "Bụng"],
-    frames: 2,
     cues: ["Khuỷu nâng cao để thanh nằm trên vai.", "Thân đứng thẳng hơn back squat.", "Dùng tạ nhẹ hơn back squat."],
   },
   "leg-press": {
@@ -49,7 +43,6 @@ const LIBRARY = {
     summary: "Đạp đùi trên máy",
     group: "legs",
     muscles: ["Đùi trước", "Mông"],
-    frames: 2,
     cues: ["Lưng dưới luôn áp vào đệm.", "Hạ tới khi đùi gần bụng mà hông chưa nhấc.", "Không khóa cứng gối ở trên."],
   },
   "romanian-deadlift": {
@@ -57,7 +50,6 @@ const LIBRARY = {
     summary: "Gập hông với tạ đòn, gối gần như giữ nguyên",
     group: "legs",
     muscles: ["Đùi sau", "Mông", "Lưng dưới"],
-    frames: 2,
     cues: [
       "Gối hơi chùng, đẩy hông ra sau.",
       "Thanh đi sát chân, dừng khi thấy căng đùi sau.",
@@ -69,7 +61,6 @@ const LIBRARY = {
     summary: "Gập hông với hai tạ tay",
     group: "legs",
     muscles: ["Đùi sau", "Mông"],
-    frames: 2,
     cues: ["Hai tạ đi sát đùi.", "Đẩy hông ra sau, lưng phẳng.", "Dễ kiểm soát hơn tạ đòn khi lưng dưới đang mỏi."],
   },
   "lying-leg-curl": {
@@ -77,7 +68,6 @@ const LIBRARY = {
     summary: "Nằm sấp móc đùi sau trên máy",
     group: "legs",
     muscles: ["Đùi sau"],
-    frames: 2,
     cues: ["Hông áp xuống đệm.", "Kéo gót về mông trong 1 giây.", "Hạ chậm 3 giây."],
   },
   "bulgarian-split-squat": {
@@ -85,20 +75,17 @@ const LIBRARY = {
     summary: "Squat một chân, chân sau gác lên ghế",
     group: "legs",
     muscles: ["Đùi trước", "Mông", "Giữ thăng bằng"],
-    frames: 2,
     cues: [
       "Chân sau đặt trên ghế, chân trước chịu lực chính.",
       "Hạ thẳng xuống, gối theo hướng mũi chân.",
       "Đẩy qua cả bàn chân trước. Không cần tạ quá nặng.",
     ],
-    artNote: "Hình vẽ dùng tạ đòn. Cầm hai tạ tay dọc thân dễ giữ thăng bằng hơn.",
   },
   "reverse-lunge": {
     name: "Reverse Lunge",
     summary: "Bước lùi, hạ gối sau",
     group: "legs",
     muscles: ["Mông", "Đùi trước"],
-    frames: 2,
     cues: ["Bước lùi vừa đủ để hai gối gần vuông góc.", "Dồn lực vào chân trước.", "Đẩy sàn để về tư thế đứng."],
   },
   "step-up": {
@@ -106,7 +93,6 @@ const LIBRARY = {
     summary: "Bước lên bục bằng một chân",
     group: "legs",
     muscles: ["Mông", "Đùi trước"],
-    frames: 2,
     cues: ["Đặt cả bàn chân lên bục.", "Đứng lên bằng chân trên bục, chân dưới không bật.", "Hạ xuống chậm."],
   },
   "lateral-squat": {
@@ -114,16 +100,13 @@ const LIBRARY = {
     summary: "Đứng rộng chân, hạ hông sang từng bên",
     group: "legs",
     muscles: ["Háng", "Mông", "Đùi trước"],
-    frames: 2,
     cues: ["Chân đứng rộng, hai bàn chân hướng trước.", "Hạ hông sang một bên, chân kia duỗi thẳng.", "Bắt đầu không tạ rồi mới thêm."],
-    artNote: "Hình vẽ dùng tạ đòn. Nên tập không tạ hoặc ôm một tạ tay trước ngực.",
   },
   "hip-thrust": {
     name: "Hip Thrust",
     summary: "Vai tựa ghế, đẩy hông lên với tạ đòn",
     group: "legs",
     muscles: ["Mông", "Đùi sau"],
-    frames: 1,
     cues: [
       "Vai tựa ghế, thanh đặt trên hông và có đệm lót.",
       "Đẩy hông lên tới khi thân và đùi thẳng hàng.",
@@ -135,7 +118,6 @@ const LIBRARY = {
     summary: "Gập và duỗi hông trên ghế lưng",
     group: "legs",
     muscles: ["Lưng dưới", "Mông", "Đùi sau"],
-    frames: 2,
     cues: ["Gập từ hông, lưng phẳng.", "Siết mông để đưa thân lên.", "Dừng khi thân thẳng hàng với chân."],
   },
   "bench-press": {
@@ -143,7 +125,6 @@ const LIBRARY = {
     summary: "Nằm ghế đẩy tạ đòn",
     group: "push",
     muscles: ["Ngực", "Vai trước", "Tay sau"],
-    frames: 2,
     cues: ["Vai và mông giữ trên ghế, chân đạp chắc xuống sàn.", "Hạ thanh về giữa ngực.", "Đẩy lên có kiểm soát."],
   },
   "dumbbell-bench-press": {
@@ -151,7 +132,6 @@ const LIBRARY = {
     summary: "Nằm ghế đẩy hai tạ tay",
     group: "push",
     muscles: ["Ngực", "Vai trước", "Tay sau"],
-    frames: 2,
     cues: ["Hạ tạ ngang giữa ngực.", "Khuỷu chếch khoảng 45 độ so với thân.", "Tập được khi không có người đỡ tạ."],
   },
   "push-up": {
@@ -159,7 +139,6 @@ const LIBRARY = {
     summary: "Hít đất",
     group: "push",
     muscles: ["Ngực", "Tay sau", "Bụng"],
-    frames: 2,
     cues: ["Thân thẳng từ đầu tới gót.", "Hạ ngực gần chạm sàn.", "Dễ quá thì gác chân lên ghế."],
   },
   "dumbbell-shoulder-press": {
@@ -167,7 +146,6 @@ const LIBRARY = {
     summary: "Ngồi tựa ghế, đẩy hai tạ tay qua đầu",
     group: "push",
     muscles: ["Vai", "Tay sau"],
-    frames: 2,
     cues: ["Lưng tựa ghế, siết bụng.", "Đẩy tạ lên qua đầu.", "Hạ có kiểm soát, không ưỡn lưng dưới."],
   },
   "one-arm-shoulder-press": {
@@ -175,7 +153,6 @@ const LIBRARY = {
     summary: "Đứng đẩy một tạ tay qua đầu",
     group: "push",
     muscles: ["Vai", "Tay sau", "Bụng"],
-    frames: 2,
     cues: ["Siết bụng và mông để thân không nghiêng.", "Đẩy thẳng lên.", "Bắt đầu bằng tay yếu hơn."],
   },
   "triceps-pushdown": {
@@ -183,7 +160,6 @@ const LIBRARY = {
     summary: "Đứng kéo cáp xuống để duỗi khuỷu",
     group: "push",
     muscles: ["Tay sau"],
-    frames: 2,
     cues: ["Khuỷu cố định sát thân.", "Chỉ duỗi cẳng tay.", "Siết ở cuối rồi thả lên chậm."],
   },
   "rope-pushdown": {
@@ -191,7 +167,6 @@ const LIBRARY = {
     summary: "Kéo cáp xuống bằng dây thừng",
     group: "push",
     muscles: ["Tay sau"],
-    frames: 2,
     cues: ["Tách hai đầu dây ở cuối động tác.", "Khuỷu không đưa ra trước."],
   },
   "overhead-cable-triceps": {
@@ -199,7 +174,6 @@ const LIBRARY = {
     summary: "Duỗi khuỷu qua đầu với dây cáp",
     group: "push",
     muscles: ["Tay sau"],
-    frames: 2,
     cues: ["Khuỷu hướng ra trước, cánh tay trên giữ yên.", "Duỗi hết khuỷu.", "Hạ chậm về sau đầu."],
   },
   "lat-pulldown": {
@@ -207,7 +181,6 @@ const LIBRARY = {
     summary: "Ngồi kéo xô xuống trước ngực",
     group: "pull",
     muscles: ["Xô", "Lưng giữa", "Tay trước"],
-    frames: 2,
     cues: ["Ngực mở, kéo khuỷu xuống.", "Đưa thanh về phần trên của ngực.", "Không giật, không ngả người lấy đà."],
   },
   "close-grip-pulldown": {
@@ -215,7 +188,6 @@ const LIBRARY = {
     summary: "Kéo xô với tay cầm hẹp",
     group: "pull",
     muscles: ["Xô", "Tay trước"],
-    frames: 2,
     cues: ["Kéo tay cầm về trên ngực.", "Khuỷu đi sát thân."],
   },
   "pull-up": {
@@ -223,7 +195,6 @@ const LIBRARY = {
     summary: "Kéo xà",
     group: "pull",
     muscles: ["Xô", "Tay trước", "Bụng"],
-    frames: 2,
     cues: ["Bắt đầu từ tư thế treo, vai hạ xuống.", "Kéo tới khi cằm qua xà.", "Chưa đủ sức thì dùng dây trợ lực."],
   },
   "seated-cable-row": {
@@ -231,7 +202,6 @@ const LIBRARY = {
     summary: "Ngồi kéo cáp về bụng",
     group: "pull",
     muscles: ["Lưng giữa", "Xô", "Tay trước"],
-    frames: 2,
     cues: ["Lưng trung lập, kéo khuỷu ra sau.", "Siết hai bả vai ở cuối.", "Không ngả người lấy đà."],
   },
   "t-bar-row": {
@@ -239,7 +209,6 @@ const LIBRARY = {
     summary: "Gập người kéo tạ chữ T",
     group: "pull",
     muscles: ["Lưng giữa", "Xô"],
-    frames: 2,
     cues: ["Giữ lưng phẳng suốt hiệp.", "Kéo tay cầm về bụng.", "Lưng dưới đang mỏi thì chọn máy có đệm ngực."],
   },
   "dumbbell-curl": {
@@ -247,7 +216,6 @@ const LIBRARY = {
     summary: "Cuốn tạ tay",
     group: "pull",
     muscles: ["Tay trước"],
-    frames: 2,
     cues: ["Khuỷu sát thân.", "Không đung đưa người.", "Hạ chậm 2–3 giây."],
   },
   "barbell-curl": {
@@ -255,7 +223,6 @@ const LIBRARY = {
     summary: "Cuốn tạ đòn",
     group: "pull",
     muscles: ["Tay trước"],
-    frames: 2,
     cues: ["Tay cầm rộng bằng vai.", "Thân đứng yên.", "Hạ chậm 2–3 giây."],
   },
   "hammer-curl": {
@@ -263,7 +230,6 @@ const LIBRARY = {
     summary: "Cuốn tạ tay, lòng bàn tay hướng vào nhau",
     group: "pull",
     muscles: ["Tay trước", "Cẳng tay"],
-    frames: 2,
     cues: ["Lòng bàn tay hướng vào nhau suốt động tác.", "Khuỷu sát thân.", "Hạ chậm."],
   },
   "rope-hammer-curl": {
@@ -271,7 +237,6 @@ const LIBRARY = {
     summary: "Cuốn cáp với dây thừng",
     group: "pull",
     muscles: ["Tay trước", "Cẳng tay"],
-    frames: 2,
     cues: ["Khuỷu cố định.", "Lực căng của cáp giữ đều cả lên và xuống."],
   },
   plank: {
@@ -279,7 +244,6 @@ const LIBRARY = {
     summary: "Chống khuỷu giữ thân thẳng",
     group: "core",
     muscles: ["Bụng", "Mông"],
-    frames: 1,
     cues: ["Siết bụng và mông.", "Thân thẳng từ đầu tới gót, không võng lưng.", "Hụt form thì dừng, không cố thêm giây."],
   },
   "side-plank": {
@@ -287,7 +251,6 @@ const LIBRARY = {
     summary: "Chống một khuỷu, giữ thân nghiêng",
     group: "core",
     muscles: ["Bụng bên", "Mông bên"],
-    frames: 2,
     cues: ["Khuỷu ngay dưới vai.", "Nâng hông thành một đường thẳng.", "Khó quá thì chống gối dưới."],
   },
   "ab-rollout": {
@@ -295,7 +258,6 @@ const LIBRARY = {
     summary: "Quỳ gối, lăn tạ ra trước rồi kéo về",
     group: "core",
     muscles: ["Bụng", "Xô"],
-    frames: 2,
     cues: ["Siết mông, không để lưng võng.", "Chỉ lăn xa tới mức còn giữ được bụng.", "Kéo về bằng bụng, không bằng tay."],
   },
   "bicycle-crunch": {
@@ -303,7 +265,6 @@ const LIBRARY = {
     summary: "Nằm ngửa đạp xe, xoay thân",
     group: "core",
     muscles: ["Bụng", "Bụng bên"],
-    frames: 2,
     cues: ["Lưng dưới áp sàn.", "Xoay vai về gối đối diện.", "Làm chậm, không giật cổ."],
   },
   "copenhagen-plank": {
@@ -311,7 +272,6 @@ const LIBRARY = {
     summary: "Plank nghiêng, chân trên gác ghế",
     group: "core",
     muscles: ["Háng (cơ khép)", "Bụng bên"],
-    frames: 1,
     cues: [
       "Một chân đặt trên ghế, khuỷu ngay dưới vai.",
       "Nâng hông để thân thẳng, không võng.",
@@ -323,7 +283,6 @@ const LIBRARY = {
     summary: "Ngồi máy khép đùi",
     group: "core",
     muscles: ["Háng (cơ khép)"],
-    frames: 2,
     cues: ["Khép chậm, giữ 1 giây.", "Mở ra có kiểm soát, không để tạ kéo bật."],
   },
   "cable-adduction": {
@@ -331,7 +290,6 @@ const LIBRARY = {
     summary: "Đứng kéo cáp khép một chân",
     group: "core",
     muscles: ["Háng (cơ khép)", "Giữ thăng bằng"],
-    frames: 2,
     cues: ["Đứng vững trên chân trụ.", "Kéo chân qua trước chân trụ.", "Dùng tạ nhẹ."],
   },
   "standing-calf-raise": {
@@ -339,7 +297,6 @@ const LIBRARY = {
     summary: "Đứng nhón gót",
     group: "calf",
     muscles: ["Bắp chân"],
-    frames: 2,
     cues: ["Đứng vững, hạ gót có kiểm soát.", "Nhón cao, giữ 1 giây.", "Hạ 2–3 giây."],
   },
   "seated-calf-raise": {
@@ -347,7 +304,6 @@ const LIBRARY = {
     summary: "Ngồi nhón gót",
     group: "calf",
     muscles: ["Bắp chân sâu"],
-    frames: 2,
     cues: ["Hạ gót hết tầm.", "Nhón cao, giữ 1 giây."],
   },
 } as const satisfies Record<string, Exercise>;
@@ -357,7 +313,11 @@ export type ExerciseId = keyof typeof LIBRARY;
 export const EXERCISES: Record<ExerciseId, Exercise> = LIBRARY;
 export const EXERCISE_IDS = Object.keys(LIBRARY) as ExerciseId[];
 
-/** Path of one drawing, or null when the exercise has no second frame. */
-export function exerciseImage(id: ExerciseId, frame: 1 | 2): string | null {
-  return frame <= EXERCISES[id].frames ? `/exercises/${id}-${frame}.svg` : null;
+/** The pictures of an exercise in public/exercises: the moving one, one frame of it, and a small square crop. */
+export function exercisePictures(id: ExerciseId) {
+  return {
+    motion: `/exercises/${id}.webp`,
+    still: `/exercises/${id}-still.webp`,
+    thumb: `/exercises/${id}-thumb.webp`,
+  };
 }

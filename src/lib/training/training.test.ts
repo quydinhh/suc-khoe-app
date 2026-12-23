@@ -1,23 +1,15 @@
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SESSIONS } from "@/lib/plan/sessions";
-import { EXERCISE_IDS, EXERCISES, exerciseImage } from "./exercises";
+import { EXERCISE_IDS, exercisePictures } from "./exercises";
 import { GUIDES, mainExercises, summarizeWeek } from "./guides";
 import { readinessBand, trainingAdvice } from "./readiness";
 
 describe("exercise library", () => {
-  it("has a drawing for every frame and no unused drawings", () => {
-    const expected = EXERCISE_IDS.flatMap((id) =>
-      ([1, 2] as const).flatMap((frame) => exerciseImage(id, frame) ?? []),
-    );
-    for (const path of expected) expect(existsSync(`public${path}`), path).toBe(true);
-    const files = readdirSync("public/exercises").filter((name) => name.endsWith(".svg"));
-    expect(files.sort()).toEqual(expected.map((path) => path.replace("/exercises/", "")).sort());
-  });
-
-  it("returns no second drawing for single-frame exercises", () => {
-    expect(EXERCISES.plank.frames).toBe(1);
-    expect(exerciseImage("plank", 2)).toBeNull();
+  it("has every picture of every exercise and no unused ones", () => {
+    const expected = EXERCISE_IDS.flatMap((id) => Object.values(exercisePictures(id)));
+    const files = readdirSync("public/exercises").map((name) => `/exercises/${name}`);
+    expect(files.sort()).toEqual(expected.sort());
   });
 });
 

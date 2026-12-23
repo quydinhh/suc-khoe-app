@@ -12,7 +12,7 @@ Hiện có:
 - Trang "Tiến bộ": tổng kết tuần, mức tạ từng bài, các trận và buổi chạy.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
-- Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình.
+- Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
 Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
@@ -130,7 +130,7 @@ src/
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
 public/sw.js        Service worker, chỉ để hiện thông báo
-public/exercises/   Hình bài tập (CC BY-SA 4.0)
+public/exercises/   Hình bài tập: `<id>.webp` chuyển động, `-still` một khung, `-thumb` ảnh vuông nhỏ
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 ```
 
@@ -161,4 +161,4 @@ Trong Vercel chỉ cần đặt `DATABASE_URL` cho môi trường Production. M�
 
 ## Ghi công
 
-Hình bài tập trong `public/exercises` phỏng theo [Everkinetic](https://github.com/everkinetic/data) của Greg Priday và Frank Paczynski, giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Các thay đổi ghi trong `public/exercises/LICENSE.md`.
+Hình bài tập trong `public/exercises` do dự án tự dựng bằng [Blender](https://www.blender.org) từ mẫu cơ thể người của [MakeHuman](https://static.makehumancommunity.org) (CC0).

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArtCredit, ExerciseRow } from "@/components/exercise";
+import { ExerciseRow } from "@/components/exercise";
 import { Card } from "@/components/ui";
 import { requireOwner } from "@/lib/dal";
 import { EXERCISE_GROUP_LABEL, EXERCISE_GROUPS, EXERCISE_IDS, EXERCISES } from "@/lib/training/exercises";
@@ -38,7 +38,6 @@ async function Library() {
           </ul>
         </Card>
       ))}
-      <ArtCredit />
     </>
   );
 }

@@ -20,6 +20,8 @@
   --pace-steady: #7c3aed;
   --pace-jog: #2f6db5;
   --pace-walk: #0f7a55;
+  /* Backdrop of the exercise pictures, the same in light and dark mode. */
+  --studio: #0f1a1d;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -54,6 +56,7 @@
   --color-pace-steady: var(--pace-steady);
   --color-pace-jog: var(--pace-jog);
   --color-pace-walk: var(--pace-walk);
+  --color-studio: var(--studio);
   /* System fonts: native look on iPhone and full Vietnamese diacritics. */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
