@@ -7,7 +7,7 @@ import { listActivities, listLogsSince } from "@/lib/training-log";
 import { dailyNotes, type CoachNote } from "@/lib/training/coach";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftTargets, type LiftTarget } from "@/lib/training/next";
-import { trainingAdvice, type Advice } from "@/lib/training/readiness";
+import { morningState, trainingAdvice, type Advice } from "@/lib/training/readiness";
 import type { DailyCheckin, PlanDay } from "@/db/schema";
 
 /** How far back the coach looks for the last time an exercise was done. */
@@ -34,7 +34,7 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
   ]);
 
   const trains = plan !== null && !plan.busy && !plan.done;
-  const advice = trains && checkin ? trainingAdvice(plan.session, checkin) : null;
+  const advice = trains ? trainingAdvice(plan.session, morningState(day, checkin, days)) : null;
   const earlier = logs.filter((log) => log.day < day);
   const lifts = plan && !plan.busy ? liftTargets(plan.session, earlier, day, advice?.level ?? null) : [];
   const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);

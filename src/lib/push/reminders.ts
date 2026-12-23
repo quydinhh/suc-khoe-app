@@ -91,7 +91,7 @@ export function dueReminders(hours: ReminderHours, status: DayStatus, sent: Read
     if (!status.checkedIn) {
       return {
         title: "Hôm nay chưa có số liệu",
-        body: "Ngày nghỉ cũng cần giấc ngủ và độ mỏi cơ để app biết bạn hồi phục tới đâu.",
+        body: "Chọn ảnh giấc ngủ để app biết bạn hồi phục tới đâu.",
         url: "/",
       };
     }

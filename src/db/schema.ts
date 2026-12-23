@@ -19,6 +19,7 @@ import type { CoachDayMode, Session } from "@/lib/plan/sessions";
 import type { ReminderKind } from "@/lib/push/reminders";
 import type { ExerciseId } from "@/lib/training/exercises";
 import type { LoggedSet } from "@/lib/training/progression";
+import type { Feeling } from "@/lib/training/readiness";
 
 export type CheckinSource = "manual" | "screenshot";
 
@@ -39,8 +40,8 @@ export const appCredentials = pgTable(
 
 /**
  * One row per calendar day (in APP_TIMEZONE): the numbers read off the watch
- * in the morning plus two subjective ratings. Every metric is optional so a
- * partial entry is still worth saving.
+ * in the morning, plus how the owner feels when that is worse than the numbers
+ * suggest. Every metric is optional so a partial entry is still worth saving.
  */
 export const dailyCheckins = pgTable(
   "daily_checkins",
@@ -50,8 +51,10 @@ export const dailyCheckins = pgTable(
     sleepScore: smallint("sleep_score"),
     restingHr: smallint("resting_hr"),
     hrvMs: smallint("hrv_ms"),
+    /** Ratings from 1 to 5. No longer asked for; `feeling` took their place. */
     energy: smallint("energy"),
     soreness: smallint("soreness"),
+    feeling: text("feeling").$type<Feeling>(),
     note: text("note"),
     /** Huawei Health's physical readiness score. */
     readiness: smallint("readiness"),
@@ -78,6 +81,7 @@ export const dailyCheckins = pgTable(
     check("daily_checkins_hrv_ms", sql`${t.hrvMs} between 1 and 300`),
     check("daily_checkins_energy", sql`${t.energy} between 1 and 5`),
     check("daily_checkins_soreness", sql`${t.soreness} between 1 and 5`),
+    check("daily_checkins_feeling", sql`${t.feeling} in ('tired', 'pain')`),
     check("daily_checkins_readiness", sql`${t.readiness} between 0 and 100`),
     check("daily_checkins_deep_minutes", sql`${t.deepMinutes} between 0 and 1440`),
     check("daily_checkins_light_minutes", sql`${t.lightMinutes} between 0 and 1440`),
@@ -261,6 +265,8 @@ export const sentReminders = pgTable(
 /** What Claude made of the numbers, at most one per day. Written through /api/coach. */
 export const analyses = pgTable("analyses", {
   day: date("day", { mode: "string" }).primaryKey(),
+  /** What the day held when this was written. Once that changes, the analysis no longer applies. */
+  session: text("session").$type<Session>(),
   headline: text("headline").notNull(),
   points: jsonb("points").$type<AnalysisPoint[]>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

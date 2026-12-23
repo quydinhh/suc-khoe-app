@@ -12,8 +12,6 @@ export const NUMBER_LIMITS = {
   sleepHr: { label: "Nhịp tim khi ngủ", min: 25, max: 150 },
   spo2: { label: "SpO₂", min: 50, max: 100 },
   respRate: { label: "Nhịp thở", min: 4, max: 60 },
-  energy: { label: "Năng lượng", min: 1, max: 5 },
-  soreness: { label: "Độ mỏi cơ", min: 1, max: 5 },
 } as const;
 
 /** Durations are typed as hours and minutes and stored as minutes. */
@@ -90,8 +88,6 @@ const checkinFormSchema = z
     sleepHr: metric("sleepHr"),
     spo2: metric("spo2"),
     respRate: metric("respRate"),
-    energy: metric("energy"),
-    soreness: metric("soreness"),
     note: z.string().trim().max(1000, "Ghi chú tối đa 1000 ký tự."),
     source: z.enum(["manual", "screenshot"]).catch("manual"),
   })
@@ -123,8 +119,6 @@ const checkinFormSchema = z
       sleepHr: form.sleepHr,
       spo2: form.spo2,
       respRate: form.respRate,
-      energy: form.energy,
-      soreness: form.soreness,
       note: form.note === "" ? null : form.note,
       source: form.source,
     };
@@ -154,14 +148,12 @@ export function parseCheckinForm(formData: FormData): CheckinParseResult {
 }
 
 /** The metrics a watch reports, in the units they are stored in. */
-export type WatchMetrics = { [K in Exclude<NumberKey, "energy" | "soreness"> | DurationKey]: number } & {
+export type WatchMetrics = { [K in NumberKey | DurationKey]: number } & {
   [K in ClockKey]: string;
 };
 
 /** Spreads metrics over the form's text fields. Missing metrics are left out, so the result can be merged. */
-export function metricsToForm(
-  metrics: { [K in keyof WatchMetrics]?: WatchMetrics[K] | null } & { energy?: number | null; soreness?: number | null },
-): Partial<CheckinFormValues> {
+export function metricsToForm(metrics: { [K in keyof WatchMetrics]?: WatchMetrics[K] | null }): Partial<CheckinFormValues> {
   const form: Partial<CheckinFormValues> = {};
   for (const key of NUMBER_KEYS) {
     const value = metrics[key];

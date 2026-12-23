@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/dal";
-import { formatDayShortVi } from "@/lib/dates";
+import { formatDayShortVi, weekdayIndex } from "@/lib/dates";
 import { describeChanges } from "@/lib/plan/changes";
 import { parsePlanDefaults, parsePlanOp, type PlanOp } from "@/lib/plan/form";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
@@ -11,6 +11,7 @@ import {
   isEditableDay,
   savePlanSettings,
   setCoachDays,
+  suggestTraining,
   updateDay,
   type DayPatch,
   type Replan,
@@ -26,8 +27,9 @@ function fail(error: string): PlanActionState {
   return { message: null, changes: [], errors: [error] };
 }
 
-function done(message: string, replan: Replan | null): PlanActionState {
-  const changes = replan ? describeChanges(replan.before, replan.after, replan.monday) : [];
+/** `chosen` is the day whose new session `message` already names. */
+function done(message: string, replan: Replan | null, chosen?: string): PlanActionState {
+  const changes = replan ? describeChanges(replan.before, replan.after, replan.monday, chosen === undefined ? undefined : weekdayIndex(chosen)) : [];
   return { message, changes: changes.length > 0 ? changes : [UNCHANGED], errors: [] };
 }
 
@@ -63,6 +65,11 @@ async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: stri
     if (row.football) return fail(`${label} có trận đá banh. Bỏ trận trước nếu muốn đổi buổi.`);
     patch = op.session ? { manual: true, session: op.session } : { manual: false };
     message = op.session ? `Đã đổi ${label} thành ${SESSION_LABEL[op.session]}.` : `${label} do app tự xếp lại.`;
+  } else if (op.kind === "train") {
+    if (row.session !== "rest") return fail(`${label} đã có ${SESSION_LABEL[row.session]}.`);
+    const session = await suggestTraining(op.day, now);
+    patch = { manual: true, session };
+    message = `${label} tập ${SESSION_LABEL[session]}.`;
   } else {
     if (op.day > now) return fail("Chưa tới ngày này nên chưa đánh dấu đã tập được.");
     if (row.session === "rest") return fail("Ngày nghỉ không có buổi tập để đánh dấu.");
@@ -70,7 +77,7 @@ async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: stri
     message = op.value ? `Đã ghi nhận ${SESSION_LABEL[row.session]} của ${label}.` : `Đã bỏ đánh dấu đã tập của ${label}.`;
   }
 
-  return done(message, await updateDay(op.day, patch, now));
+  return done(message, await updateDay(op.day, patch, now), patch.session ? op.day : undefined);
 }
 
 /** Every button on the week and today screens: one day's flags, session or finished mark, or a week's coaching days. */

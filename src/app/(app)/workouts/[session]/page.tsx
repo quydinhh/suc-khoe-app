@@ -7,12 +7,13 @@ import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
 import { isCardioSession } from "@/lib/activity-form";
 import { getCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
-import { formatDayVi, isIsoDay } from "@/lib/dates";
-import { isSession, isStrength, SESSION_LABEL } from "@/lib/plan/sessions";
+import { addDays, formatDayVi, isIsoDay } from "@/lib/dates";
+import { isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
+import { listPlanDays } from "@/lib/plan/week";
 import { listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
 import { GUIDES, formatMinutes } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
-import { trainingAdvice } from "@/lib/training/readiness";
+import { morningState, trainingAdvice, type Advice } from "@/lib/training/readiness";
 import { today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
@@ -35,6 +36,11 @@ async function loadLogging(session: Logging["session"], day: string, now: string
   return { session, day, history, logged, level, live: day === now };
 }
 
+async function adviceFor(session: Session, day: string): Promise<Advice | null> {
+  const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
+  return trainingAdvice(session, morningState(day, checkin, days));
+}
+
 async function Workout({ params, searchParams }: Props) {
   await requireOwner();
   const { session } = await params;
@@ -43,8 +49,7 @@ async function Workout({ params, searchParams }: Props) {
   const now = today();
   const requested = (await searchParams).day;
   const day = typeof requested === "string" && isIsoDay(requested) ? requested : null;
-  const checkin = day === now ? await getCheckin(day) : undefined;
-  const advice = checkin ? trainingAdvice(session, checkin) : null;
+  const advice = day === now ? await adviceFor(session, now) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null) : null;
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
   const guide = GUIDES[session];

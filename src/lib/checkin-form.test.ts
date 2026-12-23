@@ -14,8 +14,6 @@ const complete = {
   sleepScore: "82",
   restingHr: "54",
   hrvMs: "61",
-  energy: "4",
-  soreness: "2",
   note: "  Đá banh tối qua  ",
 };
 
@@ -36,8 +34,6 @@ const blank = {
   sleepHr: null,
   spo2: null,
   respRate: null,
-  energy: null,
-  soreness: null,
   note: null,
   source: "manual",
 };
@@ -53,8 +49,6 @@ describe("parseCheckinForm", () => {
         sleepScore: 82,
         restingHr: 54,
         hrvMs: 61,
-        energy: 4,
-        soreness: 2,
         note: "Đá banh tối qua",
       },
     });
@@ -116,7 +110,7 @@ describe("parseCheckinForm", () => {
   });
 
   it("keeps sleep empty when neither hours nor minutes are given", () => {
-    const result = parseCheckinForm(form({ day: "2026-12-23", energy: "3" }));
+    const result = parseCheckinForm(form({ day: "2026-12-23", restingHr: "60" }));
     expect(result.ok && result.value.sleepMinutes).toBe(null);
   });
 
@@ -126,13 +120,12 @@ describe("parseCheckinForm", () => {
   });
 
   it("rejects out-of-range and non-integer numbers with a message per field", () => {
-    const result = parseCheckinForm(form({ ...complete, restingHr: "300", sleepScore: "8.5", energy: "6" }));
+    const result = parseCheckinForm(form({ ...complete, restingHr: "300", sleepScore: "8.5" }));
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors).toEqual([
         "Điểm giấc ngủ phải là số nguyên từ 0 đến 100.",
         "Nhịp tim nghỉ phải là số nguyên từ 25 đến 150.",
-        "Năng lượng phải là số nguyên từ 1 đến 5.",
       ]);
     }
   });

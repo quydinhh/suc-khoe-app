@@ -1,3 +1,4 @@
+import { addDays, formatDurationVi } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { GUIDES } from "./guides";
 
@@ -16,10 +17,37 @@ export function readinessBand(score: number): ReadinessBand {
   return BANDS.find((band) => score >= band.min) ?? BANDS[BANDS.length - 1];
 }
 
-export type MorningState = { readiness: number | null; energy: number | null; soreness: number | null; sleepMinutes: number | null };
+/** Said by the owner only when the numbers miss something. */
+export const FEELINGS = ["tired", "pain"] as const;
+export type Feeling = (typeof FEELINGS)[number];
+
+export type MorningState = {
+  readiness: number | null;
+  sleepMinutes: number | null;
+  feeling: Feeling | null;
+  /** Trained hard on both of the last two days. */
+  strained: boolean;
+};
 
 /** Performance drops measurably after a night this short (Craven et al. 2022). */
 const SHORT_NIGHT = 6 * 60;
+/** Strength work, matches and match-like runs, on the guides' scale from 0 to 3. */
+const HARD_LOAD = 2;
+
+type TrainedDay = { day: string; session: Session; busy: boolean; done: boolean };
+
+/** What is known about the owner today, without asking them to rate anything. */
+export function morningState(
+  day: string,
+  checkin: { readiness: number | null; sleepMinutes: number | null; feeling: Feeling | null } | undefined,
+  days: readonly TrainedDay[],
+): MorningState {
+  const strained = [-1, -2].every((offset) => {
+    const row = days.find((candidate) => candidate.day === addDays(day, offset));
+    return row !== undefined && row.done && !row.busy && GUIDES[row.session].load >= HARD_LOAD;
+  });
+  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained };
+}
 
 /** From training as planned down to leaving it for another day. */
 const LEVELS = ["full", "steady", "reduced", "recover"] as const;
@@ -29,31 +57,44 @@ export type Advice = {
   level: AdviceLevel;
   title: string;
   text: string;
+  /** What the level is based on. */
+  reason: string;
+  /** When to stop or see a doctor. */
+  warning: string | null;
   /** Offer to turn today into an easy day. */
   offerEasy: boolean;
 };
 
 /**
- * No maker has published how its readiness score is worked out, let alone
- * validated it (Doherty et al. 2025), while how athletes say they feel tracks
- * training load better than objective measures do (Saw et al. 2016). So the
- * score sets the starting point and the owner's own rating moves it.
+ * The watch's score sets the level and a short night caps it. No maker has
+ * published how its score is worked out, let alone validated it (Doherty et
+ * al. 2025), and how athletes say they feel tracks training load better than
+ * objective measures do (Saw et al. 2016). So the owner can always lower the
+ * level with one tap. Two hard days in a row hold the weights where they are;
+ * that rule is a coach's habit, not a finding.
  */
-function levelFor({ readiness, energy, soreness, sleepMinutes }: MorningState): AdviceLevel | null {
-  const rated = energy !== null || soreness !== null;
-  if (readiness === null && !rated) return null;
+function levelFor({ readiness, sleepMinutes, feeling, strained }: MorningState): AdviceLevel | null {
+  if (readiness === null && sleepMinutes === null && feeling === null && !strained) return null;
 
   let index = readiness === null || readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
-  const drained = energy === 1 || soreness === 5;
-  const tired = energy === 2 || soreness === 4;
-  const fresh = energy !== null && energy >= 4 && soreness !== null && soreness <= 2;
-  if (drained) index = 3;
-  else if (tired) index = Math.max(index + (readiness === null ? 0 : 1), 2);
-  else if (fresh) index -= 1;
-  // A poor score alone does not cancel a session the owner feels up to.
-  else if (rated) index = Math.min(index, 2);
-  if (sleepMinutes !== null && sleepMinutes <= SHORT_NIGHT) index = Math.max(index, 1);
-  return LEVELS[Math.min(Math.max(index, 0), LEVELS.length - 1)];
+  if (strained || (sleepMinutes !== null && sleepMinutes <= SHORT_NIGHT)) index = Math.max(index, 1);
+  if (feeling === "tired") index = Math.max(index + 1, 2);
+  if (feeling === "pain") index = LEVELS.length - 1;
+  return LEVELS[Math.min(index, LEVELS.length - 1)];
+}
+
+const FEELING_TEXT: Record<Feeling, string> = { tired: "Bạn thấy mệt", pain: "Bạn đang đau" };
+
+/** The facts behind the level, so it never looks like a guess. */
+function reasonFor({ readiness, sleepMinutes, feeling, strained }: MorningState): string {
+  return [
+    feeling === null ? null : FEELING_TEXT[feeling],
+    readiness === null ? null : `Sẵn sàng ${readiness}`,
+    sleepMinutes === null ? null : `Ngủ ${formatDurationVi(sleepMinutes)}`,
+    strained ? "Hai ngày liền tập nặng" : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
 }
 
 const TITLE: Record<AdviceLevel, string> = {
@@ -93,6 +134,9 @@ const EASY: Record<AdviceLevel, string> = {
   recover: "Đi bộ 20 phút là đủ.",
 };
 
+const STOP = "Đau nhói, chóng mặt hoặc tức ngực thì dừng tập.";
+const PAIN = "Tránh bài làm chỗ đau nặng hơn. Vài ngày không giảm thì đi khám.";
+
 /** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */
 export function trainingAdvice(session: Session, state: MorningState): Advice | null {
   const level = levelFor(state);
@@ -103,5 +147,12 @@ export function trainingAdvice(session: Session, state: MorningState): Advice | 
     tone === "strength" ? STRENGTH[level] : session === "football" ? FOOTBALL[level] : session === "match_sim" ? MATCH_SIM[level] : EASY[level];
   // Only lifting has weights to hold back.
   const title = level === "steady" && tone !== "strength" ? STEADY_TITLE[tone === "easy" ? "easy" : "intense"] : TITLE[level];
-  return { level, title, text, offerEasy: level === "recover" && (tone === "strength" || session === "match_sim") };
+  return {
+    level,
+    title,
+    text,
+    reason: reasonFor(state),
+    warning: state.feeling === "pain" ? PAIN : level === "recover" ? STOP : null,
+    offerEasy: level === "recover" && (tone === "strength" || session === "match_sim"),
+  };
 }

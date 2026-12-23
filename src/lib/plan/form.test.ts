@@ -32,6 +32,7 @@ describe("parsePlanOp", () => {
       ok: true,
       value: { kind: "done", day, value: true },
     });
+    expect(parsePlanOp(form({ day, op: planOp.train() }))).toEqual({ ok: true, value: { kind: "train", day } });
   });
 
   it("reads a week's coaching days, sorted and without repeats", () => {
@@ -60,6 +61,7 @@ describe("parsePlanOp", () => {
     ["flag without a value", { day: "2026-12-23", op: "flag:busy" }],
     ["value that is not 0 or 1", { day: "2026-12-23", op: "done:yes" }],
     ["trailing parts", { day: "2026-12-23", op: "flag:busy:1:1" }],
+    ["training with a session attached", { day: "2026-12-23", op: "train:zone2" }],
     ["impossible date", { day: "2026-02-30", op: "done:1" }],
     ["missing day", { op: "done:1" }],
     ["weekday out of range", { monday: "2026-12-21", op: "coach_week:7" }],

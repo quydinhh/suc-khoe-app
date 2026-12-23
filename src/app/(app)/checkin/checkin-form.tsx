@@ -24,7 +24,6 @@ import { saveCheckin } from "./actions";
 import { ScreenshotReader } from "./screenshot-reader";
 
 const FORM_ID = "checkin-form";
-const RATINGS = ["1", "2", "3", "4", "5"];
 const DETAIL_DURATIONS = ["deepMinutes", "lightMinutes", "remMinutes", "napMinutes"] as const satisfies DurationKey[];
 const DETAIL_NUMBERS = [
   { key: "awakenings", hint: "lần" },
@@ -151,7 +150,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
     };
   }
 
-  function number(key: Exclude<NumberKey, "energy" | "soreness">, hint: string) {
+  function number(key: NumberKey, hint: string) {
     const { label, min, max } = NUMBER_LIMITS[key];
     return (
       <Field key={key} label={label} hint={marks[key] === "review" ? `${hint}, so lại với ảnh` : hint}>
@@ -232,23 +231,6 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
           </details>
         </Card>
 
-        <Rating
-          name="energy"
-          legend="Năng lượng khi thức dậy"
-          low="Kiệt sức"
-          high="Rất khỏe"
-          value={values.energy}
-          onChange={(energy) => setValues((current) => ({ ...current, energy }))}
-        />
-        <Rating
-          name="soreness"
-          legend="Độ mỏi cơ"
-          low="Không mỏi"
-          high="Rất mỏi"
-          value={values.soreness}
-          onChange={(soreness) => setValues((current) => ({ ...current, soreness }))}
-        />
-
         <Field label="Ghi chú">
           <textarea
             name="note"
@@ -266,41 +248,5 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
         </PrimaryButton>
       </form>
     </>
-  );
-}
-
-function Rating({
-  name,
-  legend,
-  low,
-  high,
-  value,
-  onChange,
-}: {
-  name: string;
-  legend: string;
-  low: string;
-  high: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-      <div className="grid grid-cols-5 gap-2">
-        {RATINGS.map((rating) => (
-          <label key={rating} className="relative">
-            <input type="radio" name={name} value={rating} checked={value === rating} onChange={() => onChange(rating)} className="peer sr-only" />
-            <span className="flex h-12 items-center justify-center rounded-xl border border-border bg-background font-semibold peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
-              {rating}
-            </span>
-          </label>
-        ))}
-      </div>
-      <div className="flex justify-between text-xs text-muted">
-        <span>1 · {low}</span>
-        <span>5 · {high}</span>
-      </div>
-    </fieldset>
   );
 }

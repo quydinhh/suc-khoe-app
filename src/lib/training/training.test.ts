@@ -1,9 +1,9 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SESSIONS } from "@/lib/plan/sessions";
+import { SESSIONS, type Session } from "@/lib/plan/sessions";
 import { EXERCISE_IDS, exercisePictures } from "./exercises";
 import { GUIDES, mainExercises, summarizeWeek } from "./guides";
-import { readinessBand, trainingAdvice } from "./readiness";
+import { morningState, readinessBand, trainingAdvice, type Feeling, type MorningState } from "./readiness";
 
 describe("exercise library", () => {
   it("has every picture of every exercise and no unused ones", () => {
@@ -82,7 +82,7 @@ describe("readinessBand", () => {
 });
 
 describe("trainingAdvice", () => {
-  const none = { readiness: null, energy: null, soreness: null, sleepMinutes: null };
+  const none: MorningState = { readiness: null, sleepMinutes: null, feeling: null, strained: false };
 
   it("stays silent without any input and on rest days", () => {
     expect(trainingAdvice("strength_a", none)).toBeNull();
@@ -94,25 +94,31 @@ describe("trainingAdvice", () => {
     expect([85, 75, 65, 40].map(level)).toEqual(["full", "steady", "reduced", "recover"]);
   });
 
-  it("lets the owner's own rating move the day away from the score", () => {
-    const level = (readiness: number, energy: number | null, soreness: number | null) => trainingAdvice("strength_a", { ...none, readiness, energy, soreness })?.level;
-    expect(level(85, 2, null)).toBe("reduced");
-    expect(level(85, null, 5)).toBe("recover");
-    expect(level(65, 2, null)).toBe("recover");
-    expect(level(75, 5, 1)).toBe("full");
-    expect(level(50, 3, 3)).toBe("reduced");
-    expect(level(50, 5, 1)).toBe("reduced");
+  it("lets the owner lower the day when the numbers miss something", () => {
+    const level = (readiness: number | null, feeling: Feeling) => trainingAdvice("strength_a", { ...none, readiness, feeling })?.level;
+    expect(level(85, "tired")).toBe("reduced");
+    expect(level(65, "tired")).toBe("recover");
+    expect(level(null, "tired")).toBe("reduced");
+    expect(level(95, "pain")).toBe("recover");
   });
 
-  it("works from the ratings alone when there is no score", () => {
-    expect(trainingAdvice("zone2", { ...none, energy: 4, soreness: 2 })?.level).toBe("full");
-    expect(trainingAdvice("strength_b", { ...none, energy: 3, soreness: 4 })?.level).toBe("reduced");
+  it("holds the weights after two hard days in a row", () => {
+    expect(trainingAdvice("strength_a", { ...none, readiness: 90, strained: true })?.level).toBe("steady");
+    expect(trainingAdvice("strength_a", { ...none, readiness: 65, strained: true })?.level).toBe("reduced");
+  });
+
+  it("says what the level is based on", () => {
+    const advice = trainingAdvice("strength_a", { readiness: 82, sleepMinutes: 450, feeling: "pain", strained: true });
+    expect(advice?.reason).toBe("Bạn đang đau · Sẵn sàng 82 · Ngủ 7 giờ 30 phút · Hai ngày liền tập nặng");
+    expect(advice?.warning).toContain("đi khám");
+    expect(trainingAdvice("strength_a", { ...none, readiness: 82 })?.warning).toBeNull();
   });
 
   it("holds back after a night of six hours or less", () => {
     expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 350 })?.level).toBe("steady");
     expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 380 })?.level).toBe("full");
-    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 350 })).toBeNull();
+    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 440 })?.level).toBe("full");
   });
 
   it("offers an easy day only for sessions the planner can move", () => {
@@ -120,5 +126,21 @@ describe("trainingAdvice", () => {
     expect(trainingAdvice("match_sim", { ...none, readiness: 50 })?.offerEasy).toBe(true);
     expect(trainingAdvice("football", { ...none, readiness: 50 })?.offerEasy).toBe(false);
     expect(trainingAdvice("zone2", { ...none, readiness: 50 })?.offerEasy).toBe(false);
+  });
+});
+
+describe("morningState", () => {
+  const row = (day: string, session: Session, done = true) => ({ day, session, busy: false, done });
+  const strained = (...days: ReturnType<typeof row>[]) => morningState("2026-01-08", undefined, days).strained;
+
+  it("counts two hard days in a row that really happened", () => {
+    expect(strained(row("2026-01-06", "football"), row("2026-01-07", "strength_b"))).toBe(true);
+    expect(strained(row("2026-01-06", "football"), row("2026-01-07", "strength_b", false))).toBe(false);
+    expect(strained(row("2026-01-06", "football"), row("2026-01-07", "zone2"))).toBe(false);
+    expect(strained(row("2026-01-05", "football"), row("2026-01-07", "strength_b"))).toBe(false);
+  });
+
+  it("works without a check-in", () => {
+    expect(morningState("2026-01-08", undefined, [])).toEqual({ readiness: null, sleepMinutes: null, feeling: null, strained: false });
   });
 });

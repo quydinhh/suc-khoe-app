@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { parseCheckinForm } from "@/lib/checkin-form";
-import { saveRatings, upsertCheckin } from "@/lib/checkins";
+import { saveFeeling, upsertCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { today } from "@/lib/today";
+import { FEELINGS, type Feeling } from "@/lib/training/readiness";
 
 export type CheckinFormState = { errors: string[] };
 
@@ -21,14 +22,14 @@ export async function saveCheckin(_prev: CheckinFormState, formData: FormData): 
   redirect("/");
 }
 
-const ratingSchema = z.object({ name: z.enum(["energy", "soreness"]), value: z.number().int().min(1).max(5) });
+const feelingSchema = z.enum(FEELINGS).nullable();
 
-/** Saves one of today's ratings from a single tap on the today screen. */
-export async function rateToday(name: "energy" | "soreness", value: number): Promise<{ ok: boolean }> {
+/** Saves how the owner feels today from a single tap. `null` takes it back. */
+export async function setFeeling(value: Feeling | null): Promise<{ ok: boolean }> {
   await requireOwner();
-  const parsed = ratingSchema.safeParse({ name, value });
+  const parsed = feelingSchema.safeParse(value);
   if (!parsed.success) return { ok: false };
-  await saveRatings(today(), { [parsed.data.name]: parsed.data.value });
+  await saveFeeling(today(), parsed.data);
   revalidatePath("/", "layout");
   return { ok: true };
 }

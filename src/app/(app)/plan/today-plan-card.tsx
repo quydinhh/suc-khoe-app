@@ -16,9 +16,10 @@ import { EXERCISES, type ExerciseId } from "@/lib/training/exercises";
 import { formatMinutes, formatTarget, GUIDES, mainPrescriptions } from "@/lib/training/guides";
 import { exerciseChoices } from "@/lib/training/next";
 import { formatKg } from "@/lib/training/progression";
-import type { Advice } from "@/lib/training/readiness";
+import type { Advice, Feeling } from "@/lib/training/readiness";
 import type { ResultLine } from "@/lib/training/results";
 import { planAction } from "./actions";
+import { FeelingButtons } from "./feeling-buttons";
 
 export type TodayPlan = {
   day: string;
@@ -37,12 +38,14 @@ export type TodayLift = { exercise: ExerciseId; kg: number | null; sets: number;
 export function TodayPlanCard({
   plan,
   advice,
+  feeling,
   lifts,
   run,
   results,
 }: {
   plan: TodayPlan;
   advice: Advice | null;
+  feeling: Feeling | null;
   lifts: readonly TodayLift[];
   run: RunPlan | null;
   /** What has been recorded of the session so far. */
@@ -52,6 +55,7 @@ export function TodayPlanCard({
   const guide = GUIDES[plan.session];
   const items = plan.busy ? [] : mainPrescriptions(plan.session);
   const strength = isStrength(plan.session);
+  const trains = plan.session !== "rest" && !plan.busy && !plan.done;
   const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : "Xem giáo án";
 
   return (
@@ -76,6 +80,7 @@ export function TodayPlanCard({
       </div>
 
       {advice ? <AdviceNote advice={advice} /> : null}
+      {trains && results.length === 0 ? <FeelingButtons feeling={feeling} /> : null}
 
       {results.length > 0 ? (
         <ResultList lines={results} />
@@ -131,16 +136,14 @@ export function TodayPlanCard({
                   Đổi hôm nay sang Zone 2
                 </OpButton>
               ) : null}
-              {plan.session === "rest" ? null : (
+              {plan.session === "rest" ? (
+                <OpButton value={planOp.train()}>Tôi muốn tập</OpButton>
+              ) : (
                 <OpButton value={planOp.done(!plan.done)} pressed={plan.done}>
                   {plan.done ? "Đã tập xong" : "Đã tập xong?"}
                 </OpButton>
               )}
-              <OpButton
-                value={planOp.flag("busy", true)}
-                tone="danger"
-                className={plan.session === "rest" ? "col-span-2" : ""}
-              >
+              <OpButton value={planOp.flag("busy", true)} tone="danger">
                 Hôm nay tôi nghỉ
               </OpButton>
             </>

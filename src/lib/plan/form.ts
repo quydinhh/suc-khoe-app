@@ -11,6 +11,8 @@ export type PlanOp =
   | { kind: "flag"; day: string; flag: DayFlag; value: boolean }
   /** `session: null` hands the day back to the planner. */
   | { kind: "session"; day: string; session: FreeSession | null }
+  /** Train on a day the plan leaves free; the planner picks the session. */
+  | { kind: "train"; day: string }
   | { kind: "done"; day: string; value: boolean }
   | { kind: "coach_week"; monday: string; weekdays: number[] };
 
@@ -32,6 +34,7 @@ const INVALID = "Yêu cầu không hợp lệ. Tải lại trang rồi thử l�
 export const planOp = {
   flag: (flag: DayFlag, value: boolean) => `flag:${flag}:${value ? 1 : 0}`,
   session: (session: FreeSession | null) => `session:${session ?? AUTO}`,
+  train: () => "train",
   done: (value: boolean) => `done:${value ? 1 : 0}`,
   coachWeek: (weekdays: readonly number[]) => `coach_week:${weekdays.join(",")}`,
 };
@@ -85,6 +88,7 @@ export function parsePlanOp(formData: FormData): Parsed<PlanOp> {
     if (isFreeSession(first)) return { ok: true, value: { kind, day, session: first } };
     return invalid;
   }
+  if (kind === "train" && first === undefined) return { ok: true, value: { kind, day } };
   if (kind === "done" && second === undefined) {
     const value = parseBit(first);
     if (value === null) return invalid;

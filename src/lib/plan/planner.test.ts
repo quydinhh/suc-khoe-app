@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planWeek, type PlanDayInput, type PlanInput } from "./planner";
+import { planWeek, trainingFor, type PlanDayInput, type PlanInput } from "./planner";
 import type { Session } from "./sessions";
 
 const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5;
@@ -178,5 +178,23 @@ describe("planWeek", () => {
       if (a !== undefined && b !== undefined) expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
       if (where("football").length >= 2) expect(sessions).not.toContain("match_sim");
     }
+  });
+});
+
+describe("trainingFor", () => {
+  const suggest = (days: PlanDayInput[], day: number) => trainingFor({ days, coachDayMode: "normal", before: null }, day);
+  const started = { [MON]: { locked: "strength_a" }, [TUE]: { football: true, locked: "football" }, [THU]: { football: true } } as const;
+
+  it("keeps a day between two matches easy", () => {
+    expect(suggest(week(started), WED)).toBe("zone2");
+  });
+
+  it("offers the strength session still missing", () => {
+    expect(suggest(week({ ...started, [FRI]: { busy: true } }), FRI)).toBe("strength_b");
+  });
+
+  it("never answers with rest, even when the week is full", () => {
+    const full = week({ [MON]: { locked: "strength_a" }, [TUE]: { locked: "football" }, [WED]: { locked: "strength_b" }, [THU]: { locked: "match_sim" }, [FRI]: { locked: "zone2" }, [SAT]: { locked: "rest" } });
+    expect(suggest(full, 6)).toBe("zone2");
   });
 });

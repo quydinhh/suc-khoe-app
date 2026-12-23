@@ -11,6 +11,8 @@ export type PlanDayInput = {
   busy: boolean;
   /** A session the planner must keep: a past day, a finished session or a manual pick. */
   locked: Session | null;
+  /** The owner wants to train on this day, so rest is not an option. */
+  train?: boolean;
 };
 
 export type PlanInput = {
@@ -60,6 +62,7 @@ function choicesFor(day: PlanDayInput, mode: CoachDayMode): { options: readonly 
   if (day.busy) return { options: ["rest"], forced: true };
   if (day.locked) return { options: [day.locked], forced: true };
   if (day.football) return { options: ["football"], forced: true };
+  if (day.train) return { options: FREE_SESSIONS.filter((session) => session !== "rest"), forced: false };
   if (day.coach && mode === "none") return { options: ["rest"], forced: true };
   if (day.coach && mode === "light") return { options: ["zone2", "rest"], forced: false };
   return { options: FREE_SESSIONS, forced: false };
@@ -150,6 +153,20 @@ export function weekNotes(sessions: readonly Session[], before: Session | null):
  * is the same every time for the same input.
  */
 export function planWeek(input: PlanInput): PlanResult {
+  const sessions = cheapestWeek(input);
+  // Resting on every open day breaks no rule, so there is always a result.
+  if (sessions === null) throw new Error("planWeek found no valid week");
+  return { sessions, notes: weekNotes(sessions, input.before) };
+}
+
+/** The session that fits the week best on a day the owner decides to train after all. */
+export function trainingFor(input: PlanInput, index: number): Session {
+  const days = input.days.map((day, i) => (i === index ? { ...day, football: false, busy: false, locked: null, train: true } : day));
+  // Easy running is what is left when every other session is already in the week.
+  return cheapestWeek({ ...input, days })?.[index] ?? "zone2";
+}
+
+function cheapestWeek(input: PlanInput): Session[] | null {
   if (input.days.length !== DAYS_IN_WEEK) {
     throw new Error(`planWeek needs ${DAYS_IN_WEEK} days, got ${input.days.length}`);
   }
@@ -174,8 +191,5 @@ export function planWeek(input: PlanInput): PlanResult {
     }
   };
   search(0);
-
-  // Resting on every open day breaks no rule, so there is always a result.
-  if (best.sessions === null) throw new Error("planWeek found no valid week");
-  return { sessions: best.sessions, notes: weekNotes(best.sessions, input.before) };
+  return best.sessions;
 }

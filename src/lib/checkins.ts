@@ -3,6 +3,7 @@ import { asc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dailyCheckins, type DailyCheckin } from "@/db/schema";
 import type { CheckinInput } from "@/lib/checkin-form";
+import type { Feeling } from "@/lib/training/readiness";
 
 export async function getCheckin(day: string): Promise<DailyCheckin | undefined> {
   const rows = await db().select().from(dailyCheckins).where(eq(dailyCheckins.day, day)).limit(1);
@@ -29,15 +30,15 @@ export async function upsertCheckin(input: CheckinInput): Promise<void> {
     });
 }
 
-/** Sets only how the owner feels, leaving the watch's numbers of the day alone. */
-export async function saveRatings(day: string, ratings: Partial<Pick<DailyCheckin, "energy" | "soreness">>): Promise<void> {
+/** Sets only how the owner feels, leaving the watch's numbers of the day alone. `null` takes it back. */
+export async function saveFeeling(day: string, feeling: Feeling | null): Promise<void> {
   await db()
     .insert(dailyCheckins)
-    .values({ day, ...ratings })
-    .onConflictDoUpdate({ target: dailyCheckins.day, set: { ...ratings, updatedAt: sql`now()` } });
+    .values({ day, feeling })
+    .onConflictDoUpdate({ target: dailyCheckins.day, set: { feeling, updatedAt: sql`now()` } });
 }
 
-/** Whether the morning's watch numbers are in, as opposed to only a rating. */
+/** Whether the morning's watch numbers are in, as opposed to only a feeling. */
 export function hasWatchNumbers(checkin: DailyCheckin | undefined): boolean {
   if (!checkin) return false;
   return [checkin.readiness, checkin.sleepMinutes, checkin.sleepScore, checkin.restingHr, checkin.hrvMs].some((value) => value !== null);

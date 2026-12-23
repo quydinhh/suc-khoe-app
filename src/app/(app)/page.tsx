@@ -56,24 +56,21 @@ async function TodayContent() {
     yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && isEditableDay(yesterday.day, day) ? yesterday : null;
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const results = plan ? resultLines(plan, logs, activities) : [];
+  const metrics = checkin ? metricsOf(checkin) : [];
 
   return (
     <>
       <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
 
       <QuickUpdate
-        // Keyed by date so a new day starts with nothing rated.
-        key={`update-${day}`}
         today={day}
         needsNumbers={!hasWatchNumbers(checkin)}
         workout={cardio && results.length === 0 ? cardio : null}
-        energy={checkin?.energy ?? null}
-        soreness={checkin?.soreness ?? null}
       />
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
-      {analysis ? (
+      {analysis && (analysis.session === null || analysis.session === plan?.session) ? (
         <Card className="flex flex-col gap-3">
           <div>
             <p className="text-xs font-medium text-accent">Claude nhận xét</p>
@@ -102,6 +99,7 @@ async function TodayContent() {
             tomorrow: tomorrow?.session ?? null,
           }}
           advice={advice}
+          feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
           run={cardio && cardio !== "football" ? planFor(cardio, activities, advice?.level) : null}
           results={results}
@@ -110,7 +108,7 @@ async function TodayContent() {
 
       <ReminderPrompt />
 
-      {checkin ? (
+      {checkin && (metrics.length > 0 || checkin.note) ? (
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Số liệu sáng nay</h2>
@@ -118,7 +116,15 @@ async function TodayContent() {
               Sửa
             </Link>
           </div>
-          <CheckinMetrics checkin={checkin} />
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            {metrics.map((metric) => (
+              <div key={metric.label}>
+                <dt className="text-xs text-muted">{metric.label}</dt>
+                <dd className="text-lg font-semibold">{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {checkin.note ? <p className="text-sm text-muted">{checkin.note}</p> : null}
         </Card>
       ) : null}
 
@@ -146,9 +152,8 @@ async function TodayContent() {
   );
 }
 
-function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
-  const { readiness, sleepMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes, energy, soreness } = checkin;
-  const metrics = [
+function metricsOf({ readiness, sleepMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes }: DailyCheckin) {
+  return [
     { label: "Điểm sẵn sàng", value: readiness === null ? null : `${readiness} · ${readinessBand(readiness).label}` },
     { label: "Giấc ngủ", value: sleepMinutes === null ? null : formatDurationVi(sleepMinutes) },
     { label: "Điểm giấc ngủ", value: sleepScore },
@@ -156,22 +161,7 @@ function CheckinMetrics({ checkin }: { checkin: DailyCheckin }) {
     { label: "HRV", value: hrvMs === null ? null : `${hrvMs} ms` },
     { label: "Ngủ sâu", value: deepMinutes === null ? null : formatDurationVi(deepMinutes) },
     { label: "Ngủ REM", value: remMinutes === null ? null : formatDurationVi(remMinutes) },
-    { label: "Năng lượng", value: energy === null ? null : `${energy}/5` },
-    { label: "Độ mỏi cơ", value: soreness === null ? null : `${soreness}/5` },
   ].filter((metric) => metric.value !== null);
-  return (
-    <>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-        {metrics.map((metric) => (
-          <div key={metric.label}>
-            <dt className="text-xs text-muted">{metric.label}</dt>
-            <dd className="text-lg font-semibold">{metric.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {checkin.note ? <p className="text-sm text-muted">{checkin.note}</p> : null}
-    </>
-  );
 }
 
 function summarize(checkin: DailyCheckin): string {
@@ -180,6 +170,7 @@ function summarize(checkin: DailyCheckin): string {
     checkin.sleepMinutes === null ? null : `Ngủ ${formatDurationVi(checkin.sleepMinutes)}`,
     checkin.restingHr === null ? null : `${checkin.restingHr} bpm`,
     checkin.hrvMs === null ? null : `HRV ${checkin.hrvMs}`,
+    checkin.feeling === null ? null : checkin.feeling === "tired" ? "Thấy mệt" : "Bị đau",
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(" · ") : "Đã nhập";
 }

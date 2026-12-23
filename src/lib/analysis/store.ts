@@ -27,11 +27,12 @@ export async function getAnalysis(day: string): Promise<Analysis | undefined> {
 /** Saves today's analysis. The first one of the day also goes out as a notification. */
 export async function saveAnalysis({ headline, points }: AnalysisInput): Promise<string> {
   const { day } = now();
-  const [created] = await db().insert(analyses).values({ day, headline, points }).onConflictDoNothing().returning({ day: analyses.day });
+  const session = (await getPlanDay(day, day))?.session ?? null;
+  const [created] = await db().insert(analyses).values({ day, session, headline, points }).onConflictDoNothing().returning({ day: analyses.day });
   if (created) {
     await sendToDevices({ title: "Claude nhận xét", body: headline, url: "/" });
   } else {
-    await db().update(analyses).set({ headline, points, updatedAt: sql`now()` }).where(eq(analyses.day, day));
+    await db().update(analyses).set({ session, headline, points, updatedAt: sql`now()` }).where(eq(analyses.day, day));
   }
   return day;
 }

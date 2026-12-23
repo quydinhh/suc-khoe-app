@@ -2,8 +2,8 @@ import "server-only";
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { planDays, planSettings, type PlanDay } from "@/db/schema";
-import { addDays, weekStart } from "@/lib/dates";
-import { DAYS_IN_WEEK, planWeek, weekNotes, type PlanDayInput, type PlanNote } from "./planner";
+import { addDays, weekdayIndex, weekStart } from "@/lib/dates";
+import { DAYS_IN_WEEK, planWeek, trainingFor, weekNotes, type PlanDayInput, type PlanNote } from "./planner";
 import type { PlanDefaults } from "./form";
 import type { Session } from "./sessions";
 
@@ -187,20 +187,32 @@ export async function getPlanDay(day: string, today: string): Promise<PlanDay | 
 
 /**
  * Changes one day and re-plans its week around the change. Calling a day off
- * clears any finished mark or manual pick on it, so its session can move.
+ * clears its match, finished mark and manual pick. The session can then move,
+ * and taking the day back leaves it open for the planner to fill.
  */
 export async function updateDay(day: string, patch: DayPatch, today: string): Promise<Replan | null> {
   const monday = weekStart(day);
   await getWeek(monday, today);
-  const values: DayPatch = patch.busy ? { ...patch, done: false, manual: false } : patch;
+  const values: DayPatch = patch.busy ? { ...patch, football: false, done: false, manual: false } : patch;
 
   return db().transaction(async (tx) => {
+    const before = (await selectWeek(tx, monday)).map((row) => row.session);
     await tx
       .update(planDays)
       .set({ ...values, updatedAt: sql`now()` })
       .where(eq(planDays.day, day));
-    return replanFrom(tx, monday, today);
+    const replan = await replanFrom(tx, monday, today);
+    // Compared with the week as it was before this change, not only before the re-plan.
+    return replan && { ...replan, before };
   });
+}
+
+/** The session to suggest when the owner wants to train on a day the plan leaves free. */
+export async function suggestTraining(day: string, today: string): Promise<Session> {
+  const monday = weekStart(day);
+  await getWeek(monday, today);
+  const [rows, settings, before] = await Promise.all([selectWeek(db(), monday), getPlanSettings(), sessionOn(db(), addDays(monday, -1))]);
+  return trainingFor({ days: rows.map((row) => toPlannerDay(row, today)), coachDayMode: settings.coachDayMode, before }, weekdayIndex(day));
 }
 
 /** Marks exactly these weekdays (0 = Monday) of one week as coaching days and re-plans it. */

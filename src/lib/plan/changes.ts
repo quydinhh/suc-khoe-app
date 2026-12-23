@@ -2,19 +2,21 @@ import { addDays, formatDayShortVi } from "@/lib/dates";
 import type { PlanNote } from "./planner";
 import { SESSION_LABEL, type Session } from "./sessions";
 
-const TRAINING: readonly Session[] = ["strength_a", "strength_b", "football", "match_sim", "zone2"];
+/** What the planner moves around. Matches only come and go when the owner says so. */
+const PLANNED: readonly Session[] = ["strength_a", "strength_b", "match_sim", "zone2"];
 
 /**
  * Plain-language list of what a re-plan moved, added or dropped, so the owner
  * sees the effect of calling a day off without comparing two calendars.
+ * `chosen` is a day whose new session the owner has just been told.
  */
-export function describeChanges(before: readonly Session[], after: readonly Session[], monday: string): string[] {
+export function describeChanges(before: readonly Session[], after: readonly Session[], monday: string, chosen?: number): string[] {
   const label = (index: number) => formatDayShortVi(addDays(monday, index));
   const daysOf = (sessions: readonly Session[], target: Session) =>
     sessions.flatMap((session, index) => (session === target ? [index] : []));
 
   const changes: string[] = [];
-  for (const session of TRAINING) {
+  for (const session of PLANNED) {
     const was = daysOf(before, session);
     const now = daysOf(after, session);
     const removed = was.filter((day) => !now.includes(day));
@@ -25,7 +27,7 @@ export function describeChanges(before: readonly Session[], after: readonly Sess
       changes.push(`${name} chuyển từ ${label(removed[0])} sang ${label(added[0])}.`);
       continue;
     }
-    for (const day of added) changes.push(`Thêm ${name} vào ${label(day)}.`);
+    for (const day of added) if (day !== chosen) changes.push(`Thêm ${name} vào ${label(day)}.`);
     for (const day of removed) changes.push(`Bỏ ${name} của ${label(day)}, tuần này không còn chỗ phù hợp.`);
   }
   return changes;
