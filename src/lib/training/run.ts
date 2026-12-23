@@ -13,17 +13,26 @@ export const PACE_TEXT: Record<Pace, { name: string; feel: string }> = {
   walk: { name: "Đi bộ", feel: "Lấy lại hơi" },
 };
 
+/** What a speed is called in one kind of run. */
+export function paceName(kind: RunKind, pace: Pace): string {
+  return kind === "hill" && pace === "fast" ? "Chạy lên dốc" : PACE_TEXT[pace].name;
+}
+
 /** Treadmill speeds in km/h. */
 export type Speeds = Record<Pace, number>;
 
-/** `bursts` copies the rhythm of a match, `long` is the 4 × 4 minutes of Helgerud et al. 2001. */
-export const RUN_KINDS = ["bursts", "long"] as const;
+/** `bursts` copies the rhythm of a match, `long` is the 4 × 4 minutes of Helgerud et al. 2001, `hill` builds the legs. */
+export const RUN_KINDS = ["bursts", "long", "hill"] as const;
 export type RunKind = (typeof RUN_KINDS)[number];
-export const RUN_TITLE: Record<RunKind, string> = { bursts: "Biến tốc", long: "Quãng 4 phút" };
+export const RUN_TEXT: Record<RunKind, { title: string; aim: string }> = {
+  bursts: { title: "Biến tốc", aim: "Đổi tốc độ liên tục như trong trận." },
+  long: { title: "Quãng 4 phút", aim: "Tăng sức bền để khỏe đến cuối trận." },
+  hill: { title: "Chạy dốc", aim: "Khỏe chân, bứt tốc tốt hơn." },
+};
 
 type Part = { pace: Pace; seconds: number };
-/** A stretch of the run whose parts repeat `rounds` times. */
-export type Stage = { title: string; rounds: number; parts: readonly Part[] };
+/** A stretch of the run whose parts repeat `rounds` times. The treadmill stays at one incline, in percent, throughout. */
+export type Stage = { title: string; rounds: number; incline: number; parts: readonly Part[] };
 
 export const SPEED_STEP = 0.5;
 export const DEFAULT_FAST = 10.5;
@@ -31,23 +40,34 @@ const FAST_LIMITS = [8, 18] as const;
 const WALK = 5.5;
 /** Four minutes cannot be held at the speed of a 30-second burst. */
 const LONG_SHARE = 0.9;
+export const HILL_INCLINE = 6;
+/**
+ * By the ACSM running equation a 6% incline costs as much oxygen as running
+ * 1 + 4.5 × 0.06 = 1.27 times as fast on the flat, which leaves 79% of the
+ * speed. A little less, because a climb lasts twice as long as a burst.
+ */
+const HILL_SHARE = 0.75;
+/** Walking up at the usual speed would be no rest. */
+const HILL_WALK = 4;
 
 export const roundHalf = (value: number) => Math.round(value / SPEED_STEP) * SPEED_STEP;
 
 /** Every speed of a run, from the speed of a 30-second burst. */
 export function speedsFor(kind: RunKind, burst: number): Speeds {
   const fast = Math.min(FAST_LIMITS[1], Math.max(FAST_LIMITS[0], burst));
-  return {
+  const flat: Speeds = {
     fast: roundHalf(kind === "long" ? fast * LONG_SHARE : fast),
     steady: roundHalf(fast * 0.78),
     jog: Math.max(6, roundHalf(fast * 0.65)),
     walk: WALK,
   };
+  return kind === "hill" ? { ...flat, fast: Math.max(6.5, roundHalf(fast * HILL_SHARE)), walk: HILL_WALK } : flat;
 }
 
 const WARM_UP: Stage = {
   title: "Khởi động",
   rounds: 1,
+  incline: 0,
   parts: [
     { pace: "walk", seconds: 120 },
     { pace: "jog", seconds: 180 },
@@ -55,12 +75,26 @@ const WARM_UP: Stage = {
     { pace: "walk", seconds: 60 },
   ],
 };
-const COOL_DOWN: Stage = { title: "Thả lỏng", rounds: 1, parts: [{ pace: "walk", seconds: 180 }] };
+const COOL_DOWN: Stage = { title: "Thả lỏng", rounds: 1, incline: 0, parts: [{ pace: "walk", seconds: 180 }] };
+const HALF_TIME: Stage = { ...COOL_DOWN, title: "Nghỉ giữa hiệp" };
 const HALF: readonly Part[] = [
   { pace: "fast", seconds: 30 },
   { pace: "steady", seconds: 45 },
   { pace: "walk", seconds: 45 },
 ];
+
+/** Walking comes first in every round, so the treadmill only tilts and levels out while walking. */
+const CLIMB: readonly Part[] = [
+  { pace: "walk", seconds: 60 },
+  { pace: "fast", seconds: 60 },
+];
+const HILL_WARM_UP: Stage = {
+  ...WARM_UP,
+  parts: [
+    { pace: "walk", seconds: 120 },
+    { pace: "jog", seconds: 240 },
+  ],
+};
 
 /** A run that is cut in half on a poor morning. */
 export function isShortRun(level: AdviceLevel | null): boolean {
@@ -73,14 +107,13 @@ export function stagesFor(kind: RunKind, short: boolean): Stage[] {
       { pace: "fast", seconds: 240 },
       { pace: "jog", seconds: 180 },
     ];
-    return [WARM_UP, { title: "Quãng dài", rounds: short ? 2 : 4, parts }, COOL_DOWN];
+    return [WARM_UP, { title: "Quãng dài", rounds: short ? 2 : 4, incline: 0, parts }, COOL_DOWN];
   }
-  if (short) return [WARM_UP, { title: "Hiệp 1", rounds: 6, parts: HALF }, COOL_DOWN];
+  const half = kind === "hill" ? { rounds: 6, incline: HILL_INCLINE, parts: CLIMB } : { rounds: 6, incline: 0, parts: HALF };
   return [
-    WARM_UP,
-    { title: "Hiệp 1", rounds: 6, parts: HALF },
-    { title: "Nghỉ giữa hiệp", rounds: 1, parts: [{ pace: "walk", seconds: 180 }] },
-    { title: "Hiệp 2", rounds: 6, parts: HALF },
+    kind === "hill" ? HILL_WARM_UP : WARM_UP,
+    { title: "Hiệp 1", ...half },
+    ...(short ? [] : [HALF_TIME, { title: "Hiệp 2", ...half }]),
     COOL_DOWN,
   ];
 }
@@ -89,6 +122,7 @@ export type Segment = Part & {
   stage: string;
   round: number;
   rounds: number;
+  incline: number;
   /** Seconds from the start of the run. */
   startsAt: number;
 };
@@ -97,10 +131,10 @@ export type Segment = Part & {
 export function timeline(stages: readonly Stage[]): Segment[] {
   const segments: Segment[] = [];
   let startsAt = 0;
-  for (const { title, rounds, parts } of stages) {
+  for (const { title, rounds, incline, parts } of stages) {
     for (let round = 1; round <= rounds; round++) {
       for (const part of parts) {
-        segments.push({ ...part, stage: title, round, rounds, startsAt });
+        segments.push({ ...part, stage: title, round, rounds, incline, startsAt });
         startsAt += part.seconds;
       }
     }

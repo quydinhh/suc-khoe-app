@@ -56,7 +56,7 @@ export function TodayPlanCard({
   const items = plan.busy ? [] : mainPrescriptions(plan.session);
   const strength = isStrength(plan.session);
   const trains = plan.session !== "rest" && !plan.busy && !plan.done;
-  const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : "Xem giáo án";
+  const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";
 
   return (
     <Card className="flex flex-col gap-4">

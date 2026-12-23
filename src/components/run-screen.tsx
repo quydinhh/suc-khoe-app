@@ -15,7 +15,7 @@ import {
   type LiveRun,
 } from "@/lib/run-timer";
 import { beep, speak, unlockSound } from "@/lib/sound";
-import { clock, formatLength, formatSpeed, locate, PACE_TEXT, stagesFor, timeline, totalSeconds, type Segment } from "@/lib/training/run";
+import { clock, formatLength, formatSpeed, locate, paceName, stagesFor, timeline, totalSeconds, type Segment } from "@/lib/training/run";
 import { useKeepAwake } from "@/lib/use-keep-awake";
 import { PACE_COLOR } from "./pace";
 
@@ -42,7 +42,10 @@ function announce(past: Announced, run: LiveRun, segments: readonly Segment[], a
   const next = segments.at(index + 1);
   const left = Math.ceil(at.left);
   const notice = left <= NOTICE && next !== undefined && !past.noticed;
-  if (notice && voice) speak(`Chuẩn bị ${PACE_TEXT[next.pace].name}, ${formatSpeed(run.speeds[next.pace])}`);
+  if (notice && voice) {
+    const tilt = next.incline === segments[index].incline ? "" : `, chỉnh dốc ${next.incline} phần trăm`;
+    speak(`Chuẩn bị ${paceName(run.kind, next.pace)}, ${formatSpeed(run.speeds[next.pace])}${tilt}`);
+  }
   const tick = left <= 3 && left !== past.tick;
   if (tick) beep("tick");
   return { index, noticed: past.noticed || notice, tick: tick ? left : past.tick };
@@ -83,7 +86,9 @@ function Live({ run }: { run: LiveRun }) {
   const segment = segments[index];
   const next = segments.at(index + 1);
   const left = Math.ceil(position.left);
+  const name = paceName(run.kind, segment.pace);
   const speed = run.speeds[segment.pace];
+  const tilts = next !== undefined && next.incline !== segment.incline;
   const soon = next !== undefined && left <= NOTICE;
 
   /** Shows the result of a tap at once instead of at the next tick, so the next tap starts from there. */
@@ -116,9 +121,9 @@ function Live({ run }: { run: LiveRun }) {
         </div>
 
         <div className="flex flex-col items-center text-center">
-          <p className="text-3xl font-bold">{PACE_TEXT[segment.pace].name}</p>
+          <p className="text-3xl font-bold">{name}</p>
           <p className="text-[clamp(4.25rem,15.5dvh,9.5rem)] leading-[1.15] font-bold tabular-nums">{formatSpeed(speed)}</p>
-          <p className="text-xl font-semibold">km/h</p>
+          <p className="text-xl font-semibold">km/h{run.kind === "hill" ? `, dốc ${segment.incline}%` : null}</p>
           <p role="timer" className="mt-2 text-[clamp(2.5rem,8dvh,4.5rem)] leading-none font-semibold tabular-nums">
             {clock(left)}
           </p>
@@ -129,21 +134,24 @@ function Live({ run }: { run: LiveRun }) {
           <p className="text-2xl font-bold">
             {next ? (
               <>
-                {PACE_TEXT[next.pace].name} {formatSpeed(run.speeds[next.pace])} km/h
+                {paceName(run.kind, next.pace)} {formatSpeed(run.speeds[next.pace])} km/h
               </>
             ) : (
               "Kết thúc"
             )}
           </p>
-          <p className="text-sm">{next ? `trong ${formatLength(next.seconds)}` : "Đoạn cuối cùng"}</p>
+          <p className="text-sm">
+            {tilts ? <strong>chỉnh dốc {next.incline}%, </strong> : null}
+            {next ? `trong ${formatLength(next.seconds)}` : "Đoạn cuối cùng"}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2">
-            <Control onClick={control(() => adjustSpeed(segment.pace, -1))} label={`Giảm tốc độ ${PACE_TEXT[segment.pace].name}`}>
+            <Control onClick={control(() => adjustSpeed(segment.pace, -1))} label={`Giảm tốc độ ${name}`}>
               −0,5 km/h
             </Control>
-            <Control onClick={control(() => adjustSpeed(segment.pace, 1))} label={`Tăng tốc độ ${PACE_TEXT[segment.pace].name}`}>
+            <Control onClick={control(() => adjustSpeed(segment.pace, 1))} label={`Tăng tốc độ ${name}`}>
               +0,5 km/h
             </Control>
           </div>

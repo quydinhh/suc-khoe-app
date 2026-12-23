@@ -3,11 +3,13 @@ import type { AdviceLevel } from "./readiness";
 import {
   DEFAULT_FAST,
   formatSpeed,
+  HILL_INCLINE,
   isShortRun,
+  paceName,
   PACES,
-  PACE_TEXT,
   roundHalf,
-  RUN_TITLE,
+  RUN_KINDS,
+  RUN_TEXT,
   speedsFor,
   stagesFor,
   timeline,
@@ -30,6 +32,7 @@ export const MATCH_BAND = [MATCH_SHARE, 0.95] as const;
 export const PULSE_LABEL: Record<RunKind, string> = {
   bursts: "Nhịp tim cuối mỗi hiệp",
   long: "Nhịp tim từ phút thứ 2",
+  hill: "Nhịp tim cuối mỗi hiệp",
 };
 /** Minutes at or above the lactate threshold that make a run count as match-like. */
 const MATCH_LIKE_MINUTES = 12;
@@ -136,9 +139,9 @@ export type Simulation = {
 const EASING: Record<AdviceLevel, number> = { full: 0, steady: 0.5, reduced: 1, recover: 1 };
 
 /**
- * Alternates between short bursts and four-minute intervals once a run is as
- * hard on the heart as a match, and gets faster until then. `workouts` are
- * newest first, `level` is this morning's advice for a run today.
+ * Takes turns between the kinds of run once a run is as hard on the heart as a
+ * match, and gets faster until then. `workouts` are newest first, `level` is
+ * this morning's advice for a run today.
  */
 export function planSimulation(workouts: readonly Workout[], level: AdviceLevel | null = null): Simulation {
   const peak = peakHr(workouts);
@@ -146,10 +149,10 @@ export function planSimulation(workouts: readonly Workout[], level: AdviceLevel 
   const last = runs[0];
   const lastWasHard = last ? isMatchLike(last, peak, hardMinutes(last)) : false;
   const strained = (last?.effort ?? 0) >= 10;
-  const kind = lastWasHard && runs.length % 2 === 1 ? "long" : "bursts";
+  const kind = lastWasHard ? RUN_KINDS[runs.length % RUN_KINDS.length] : "bursts";
 
-  // Four-minute intervals are slower, so the run before still counts.
-  const best = Math.max(0, ...runs.slice(0, 2).map((w) => w.topSpeed ?? 0));
+  // The other kinds of run are slower, so the last one of each counts.
+  const best = Math.max(0, ...runs.slice(0, RUN_KINDS.length).map((w) => w.topSpeed ?? 0));
   const step = strained ? 0 : lastWasHard ? 0.5 : 1;
   const planned = best > 0 ? roundHalf(best + step) : DEFAULT_FAST;
 
@@ -160,17 +163,24 @@ export function planSimulation(workouts: readonly Workout[], level: AdviceLevel 
         ? "Lần trước kiệt sức, nên giữ tốc độ cũ."
         : kind === "long"
           ? "Lần trước đã đủ nặng, lần này đổi sang quãng dài."
-          : lastWasHard
-            ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h."
-            : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
+          : kind === "hill"
+            ? "Lần trước đã đủ nặng, lần này đổi sang chạy dốc."
+            : lastWasHard
+              ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h."
+              : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
 
   return {
     kind,
     burst: planned - (level ? EASING[level] : 0),
     short: isShortRun(level),
     reason,
-    pulse: peak === null ? null : { bursts: heartBand(peak, MATCH_BAND).join("–"), long: heartBand(peak, INTERVAL_BAND).join("–") },
+    pulse: peak === null ? null : pulsesFrom(peak),
   };
+}
+
+function pulsesFrom(peak: number): Record<RunKind, string> {
+  const match = heartBand(peak, MATCH_BAND).join("–");
+  return { bursts: match, long: heartBand(peak, INTERVAL_BAND).join("–"), hill: match };
 }
 
 function simulationPlan({ kind, burst, short, reason, pulse }: Simulation): RunPlan {
@@ -178,10 +188,11 @@ function simulationPlan({ kind, burst, short, reason, pulse }: Simulation): RunP
   const segments = timeline(stagesFor(kind, short));
   const used = PACES.filter((pace) => segments.some((segment) => segment.pace === pace));
   return {
-    title: `${RUN_TITLE[kind]}, ${Math.round(totalSeconds(segments) / 60)} phút`,
+    title: `${RUN_TEXT[kind].title}, ${Math.round(totalSeconds(segments) / 60)} phút`,
     text: reason,
     targets: [
-      ...used.map((pace) => ({ label: PACE_TEXT[pace].name, value: `${formatSpeed(speeds[pace])} km/h` })),
+      ...used.map((pace) => ({ label: paceName(kind, pace), value: `${formatSpeed(speeds[pace])} km/h` })),
+      ...(kind === "hill" ? [{ label: "Độ dốc", value: `${HILL_INCLINE}%` }] : []),
       ...(pulse ? [{ label: PULSE_LABEL[kind], value: pulse[kind] }] : []),
     ],
   };
