@@ -36,16 +36,25 @@ $env:DATABASE_URL = "postgresql://..."
 npm run db:migrate
 ```
 
-Mở <http://localhost:3000/setup>, nhập `SETUP_TOKEN` và đặt mật khẩu. Trang này chỉ dùng được một lần.
+Mở <http://localhost:3000/setup> và đặt mật khẩu. Trang này chỉ dùng được một lần, xem mục Thiết lập lần đầu.
 
 ## Biến môi trường
 
 | Biến | Bắt buộc | Ý nghĩa |
 | --- | --- | --- |
 | `DATABASE_URL` | Có | Connection string Postgres. |
-| `SESSION_SECRET` | Có | Khóa ký phiên, ít nhất 32 ký tự. `openssl rand -base64 48` |
-| `SETUP_TOKEN` | Lần đầu | Mã dùng một lần cho `/setup`, ít nhất 16 ký tự. Có thể xóa sau khi đặt mật khẩu. |
+| `SESSION_SECRET` | Không | Khóa ký phiên, ít nhất 32 ký tự. Bỏ trống thì app tự sinh một khóa và lưu trong database. |
+| `SETUP_TOKEN` | Không | Mã phải nhập ở `/setup`, ít nhất 16 ký tự. Bỏ trống thì `/setup` mở theo thời hạn sau deploy. |
 | `APP_TIMEZONE` | Không | Múi giờ xác định "hôm nay". Mặc định `Asia/Ho_Chi_Minh`. |
+
+## Thiết lập lần đầu
+
+Chỉ cần `DATABASE_URL`. Trang `/setup` đặt mật khẩu cho chủ app và chỉ dùng được khi chưa có mật khẩu.
+
+- Không đặt `SETUP_TOKEN`: mỗi lần chạy `npm run db:migrate` (tức mỗi lần deploy) khi app chưa có mật khẩu, `/setup` mở trong 60 phút rồi tự đóng. Trong khoảng đó ai mở trang trước thì người đó đặt mật khẩu, nên hãy đặt ngay sau khi deploy. Hết hạn thì deploy lại để mở tiếp.
+- Có đặt `SETUP_TOKEN`: `/setup` không có thời hạn nhưng đòi đúng mã này. Dùng khi không thể đặt mật khẩu ngay sau khi deploy.
+
+Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
 ## Lệnh
 
@@ -73,13 +82,13 @@ src/
   lib/              Phiên đăng nhập, mật khẩu, rate limit, validate form, truy vấn
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
-scripts/migrate.mjs Chạy migration
+scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 ```
 
 ## Bảo mật
 
 - Mật khẩu băm bằng scrypt (`node:crypto`), không lưu dạng thô.
-- Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày.
+- Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày. Khóa ký lấy từ `SESSION_SECRET`, hoặc do app tự sinh và lưu trong bảng `app_state` (ai đọc được database thì vốn đã đọc được toàn bộ dữ liệu).
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
 - Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 30 lần mỗi 15 phút tính chung. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
 
@@ -91,7 +100,7 @@ Cấu hình nằm trong `vercel.json`:
 - Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
 - Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật.
 
-Đặt các biến môi trường ở bảng trên trong Vercel, môi trường Production. Mỗi lần push lên `main` Vercel tự deploy.
+Trong Vercel chỉ cần đặt `DATABASE_URL` cho môi trường Production. Mỗi lần push lên `main` Vercel tự deploy.
 
 ## Lưu ý khi sửa code
 

@@ -3,11 +3,13 @@
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { appCredentials } from "@/db/schema";
+import { SETUP_DEADLINE_KEY, clearState } from "@/lib/app-state";
 import { env } from "@/lib/env";
 import { hashPassword, safeEqual, verifyPassword } from "@/lib/password";
 import { hitRateLimit, resetRateLimit } from "@/lib/rate-limit-store";
 import { clientAddress } from "@/lib/request";
 import { createSession, deleteSession } from "@/lib/session";
+import { SETUP_CLOSED_MESSAGE, SETUP_DONE_MESSAGE, setupStatus } from "@/lib/setup";
 
 export type AuthFormState = { error?: string };
 
@@ -52,15 +54,19 @@ export async function login(_prev: AuthFormState, formData: FormData): Promise<A
   redirect("/");
 }
 
-/** One-time owner setup: allowed only while no password exists, and only with the setup code. */
+/**
+ * One-time owner setup, allowed only while no password exists. With SETUP_TOKEN
+ * the owner proves the deploy is theirs by typing it; without it, by setting
+ * the password before the post-deploy deadline.
+ */
 export async function setup(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const { key, error } = await throttle("setup");
   if (error) return { error };
 
-  const setupToken = env().SETUP_TOKEN;
-  if (!setupToken) return { error: "Thiếu biến môi trường SETUP_TOKEN trên máy chủ." };
-
-  if (!safeEqual(field(formData, "code").trim(), setupToken)) {
+  const status = await setupStatus();
+  if (status === "done") return { error: SETUP_DONE_MESSAGE };
+  if (status === "closed") return { error: SETUP_CLOSED_MESSAGE };
+  if (status === "code" && !safeEqual(field(formData, "code").trim(), env().SETUP_TOKEN ?? "")) {
     return { error: "Mã thiết lập không đúng." };
   }
 
@@ -78,10 +84,9 @@ export async function setup(_prev: AuthFormState, formData: FormData): Promise<A
     .values({ id: 1, passwordHash: await hashPassword(password) })
     .onConflictDoNothing()
     .returning({ id: appCredentials.id });
-  if (inserted.length === 0) {
-    return { error: "App đã được thiết lập rồi. Hãy đăng nhập." };
-  }
+  if (inserted.length === 0) return { error: SETUP_DONE_MESSAGE };
 
+  await clearState(SETUP_DEADLINE_KEY);
   await resetRateLimit(key);
   await createSession();
   redirect("/");

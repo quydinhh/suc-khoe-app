@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { planWeek, type PlanDayInput, type PlanInput } from "./planner";
 import type { Session } from "./sessions";
 
-const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5, SUN = 6;
+const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5;
 
 function week(overrides: Partial<Record<number, Partial<PlanDayInput>>> = {}): PlanDayInput[] {
   return Array.from({ length: 7 }, (_, i) => ({

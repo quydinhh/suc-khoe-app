@@ -22,6 +22,13 @@
       "when": 1798004645888,
       "tag": "0002_login_throttle",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798006282615,
+      "tag": "0003_app_state",
+      "breakpoints": true
     }
   ]
 }

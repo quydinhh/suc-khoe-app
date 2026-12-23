@@ -1,14 +1,33 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { SESSION_SECRET_KEY, ensureState } from "@/lib/app-state";
 import { env } from "@/lib/env";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 90;
 const SUBJECT = "owner";
 
-function key(): Uint8Array {
-  return new TextEncoder().encode(env().SESSION_SECRET);
+let keyPromise: Promise<Uint8Array> | undefined;
+
+/**
+ * The signing key. SESSION_SECRET wins when it is set; otherwise the app makes
+ * a key on first use and keeps it in the database, so every serverless
+ * instance signs with the same one. Loaded once per instance.
+ */
+function key(): Promise<Uint8Array> {
+  keyPromise ??= loadKey().catch((error: unknown) => {
+    keyPromise = undefined; // let the next request retry
+    throw error;
+  });
+  return keyPromise;
+}
+
+async function loadKey(): Promise<Uint8Array> {
+  const secret =
+    env().SESSION_SECRET ?? (await ensureState(SESSION_SECRET_KEY, () => randomBytes(48).toString("base64url")));
+  return new TextEncoder().encode(secret);
 }
 
 export async function signSession(expiresAt: Date): Promise<string> {
@@ -17,14 +36,14 @@ export async function signSession(expiresAt: Date): Promise<string> {
     .setSubject(SUBJECT)
     .setIssuedAt()
     .setExpirationTime(expiresAt)
-    .sign(key());
+    .sign(await key());
 }
 
 /** True when `token` is a session this server signed and it has not expired. */
 export async function isValidSession(token: string | undefined): Promise<boolean> {
   if (!token) return false;
   try {
-    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, await key(), { algorithms: ["HS256"] });
     return payload.sub === SUBJECT;
   } catch {
     return false;
