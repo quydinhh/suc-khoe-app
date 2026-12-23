@@ -6,6 +6,7 @@ import type { ActivityInput, CardioSession } from "@/lib/activity-form";
 import { addDays } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { getPlanDay, isEditableDay, updateDay } from "@/lib/plan/week";
+import { cycleAnchor, cycleOn, type Cycle } from "@/lib/training/cycle";
 import type { ExerciseId } from "@/lib/training/exercises";
 import { mainSetsOnly, type LoggedSet } from "@/lib/training/progression";
 
@@ -66,6 +67,16 @@ export async function listActivities(day: string, days = HISTORY_DAYS): Promise<
     .from(activities)
     .where(and(gte(activities.day, addDays(day, -days)), lt(activities.day, addDays(day, 1))))
     .orderBy(desc(activities.day), desc(activities.startTime));
+}
+
+/** The training cycle `day` falls in. */
+export async function getCycle(day: string, today: string): Promise<Cycle> {
+  const [lifted, moved] = await Promise.all([
+    db().selectDistinct({ day: exerciseLogs.day }).from(exerciseLogs),
+    db().selectDistinct({ day: activities.day }).from(activities),
+  ]);
+  const trained = [...new Set([...lifted, ...moved].map((row) => row.day))].sort();
+  return cycleOn(day, cycleAnchor(trained, today));
 }
 
 export async function getActivity(day: string, session: CardioSession): Promise<Activity | undefined> {

@@ -1,3 +1,4 @@
+import { daysBetween } from "@/lib/dates";
 import { toRange, type Target } from "./guides";
 import type { Load } from "./loads";
 import type { AdviceLevel } from "./readiness";
@@ -26,11 +27,11 @@ const LAYOFF_DAYS = 21;
 const MAX_JUMP = 0.1;
 const BACK_OFF = 0.9;
 
-const DAY_MS = 86_400_000;
+/** Reps to keep in hand when a weight is worked out for a new rep range. */
+const RESERVE = 2;
 
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
-}
+/** How much of the one-rep maximum is left for a set of `reps`, by Epley's formula. */
+const epley = (reps: number) => 1 + reps / 30;
 
 /** Logs without their warm-up sets, which say nothing about progress. */
 export function mainSetsOnly<T extends { sets: readonly LoggedSet[] }>(logs: readonly T[]): T[] {
@@ -75,6 +76,8 @@ function nextWeight(kg: number, load: Extract<Load, { kind: "weight" }>): number
  * What to do next time, by double progression: fill the rep range first, then
  * add weight and start again at the bottom of the range. `history` holds
  * earlier days only, newest first; `level` is how fresh the owner is today.
+ * `phase` is "light" in a recovery week and "new" when the rep range has
+ * changed since the last log.
  */
 export function suggestNext({
   target,
@@ -82,12 +85,14 @@ export function suggestNext({
   history,
   day,
   level,
+  phase = null,
 }: {
   target: Target;
   load: Load;
   history: readonly SetLog[];
   day: string;
   level: AdviceLevel | null;
+  phase?: "light" | "new" | null;
 }): Suggestion {
   const [low, high] = toRange(target.amount);
   const [minSets, maxSets] = toRange(target.sets);
@@ -105,7 +110,7 @@ export function suggestNext({
   const lighter = (kg: number | null) =>
     kg === null || load.kind !== "weight" ? kg : roundDown(kg * BACK_OFF, load.grain);
 
-  const usual = progress();
+  const usual = phase === "light" ? lightWeek() : progress();
   if (level === "reduced" || level === "recover") {
     return {
       kind: "lighter",
@@ -126,6 +131,11 @@ export function suggestNext({
   }
   return usual;
 
+  function lightWeek(): Suggestion {
+    const kg = topWeight((last as SetLog).sets);
+    return { kind: "lighter", sets: maxSets, kg, amount: low, reason: `Tuần nhẹ: ${kg === null ? "" : "giữ mức tạ, "}bớt một nửa số hiệp.` };
+  }
+
   function progress(): Suggestion {
     const { sets, rir, day: lastDay } = last as SetLog;
     const working = workingSets(sets);
@@ -135,6 +145,19 @@ export function suggestNext({
 
     if (daysBetween(lastDay, day) > LAYOFF_DAYS) {
       return { ...base, kind: "back_off", kg: lighter(kg), amount: low, reason: "Đã hơn 3 tuần chưa tập bài này nên bắt đầu lại nhẹ hơn một chút." };
+    }
+
+    if (phase === "new" && kg !== null && load.kind === "weight") {
+      const same = roundDown((kg * epley(least)) / epley(low + RESERVE), load.grain);
+      const next = Math.min(same, roundDown(kg * (1 + MAX_JUMP), load.grain));
+      const range = low === high ? low : `${low}–${high}`;
+      return {
+        kind: next > kg ? "increase" : next < kg ? "back_off" : "repeat",
+        sets: maxSets,
+        kg: next,
+        amount: low,
+        reason: `Chu kỳ mới tập ${range} lần. Mức tạ tính từ lần trước.`,
+      };
     }
 
     const complete = working.length >= minSets && least >= high;
@@ -174,7 +197,7 @@ export function suggestNext({
 
 /** Estimated one-rep maximum by Epley's formula, from the best set. Rough above 10 reps, so those are left out. */
 export function estimatedMax(sets: readonly LoggedSet[]): number | null {
-  const estimates = sets.flatMap(({ kg, amount }) => (kg !== null && amount <= 10 ? kg * (1 + amount / 30) : []));
+  const estimates = sets.flatMap(({ kg, amount }) => (kg !== null && amount <= 10 ? kg * epley(amount) : []));
   return estimates.length > 0 ? Math.round(Math.max(...estimates)) : null;
 }
 

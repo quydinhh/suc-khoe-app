@@ -30,6 +30,11 @@ export function addDays(day: string, delta: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Whole days from one YYYY-MM-DD day to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 /** "Thứ Tư, 23/12" style label for a YYYY-MM-DD day. */
 export function formatDayVi(day: string): string {
   const label = new Intl.DateTimeFormat("vi-VN", {

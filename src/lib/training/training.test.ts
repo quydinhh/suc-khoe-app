@@ -1,9 +1,13 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SESSIONS, type Session } from "@/lib/plan/sessions";
+import { cycleOn } from "./cycle";
 import { EXERCISE_IDS, exercisePictures } from "./exercises";
 import { GUIDES, mainExercises, summarizeWeek } from "./guides";
 import { morningState, readinessBand, trainingAdvice, type Feeling, type MorningState } from "./readiness";
+
+/** The first week of training. */
+const CYCLE = cycleOn("2026-11-16", "2026-11-16");
 
 describe("exercise library", () => {
   it("has every picture of every exercise and no unused ones", () => {
@@ -26,7 +30,7 @@ describe("session guides", () => {
   });
 
   it("keeps the owner's two gym programs complete and in order", () => {
-    expect(mainExercises("strength_a")).toEqual([
+    expect(mainExercises("strength_a", CYCLE)).toEqual([
       "back-squat",
       "bench-press",
       "romanian-deadlift",
@@ -35,7 +39,7 @@ describe("session guides", () => {
       "triceps-pushdown",
       "plank",
     ]);
-    expect(mainExercises("strength_b")).toEqual([
+    expect(mainExercises("strength_b", CYCLE)).toEqual([
       "bulgarian-split-squat",
       "hip-thrust",
       "dumbbell-shoulder-press",
@@ -45,16 +49,19 @@ describe("session guides", () => {
       "copenhagen-plank",
       "standing-calf-raise",
     ]);
-    expect(mainExercises("zone2")).toEqual([]);
+    expect(mainExercises("zone2", CYCLE)).toEqual([]);
   });
 
   it("sums a week without counting rest days", () => {
-    const summary = summarizeWeek([
-      { session: "strength_a", done: true },
-      { session: "football", done: false },
-      { session: "rest", done: false },
-      { session: "zone2", done: false },
-    ]);
+    const summary = summarizeWeek(
+      [
+        { session: "strength_a", done: true },
+        { session: "football", done: false },
+        { session: "rest", done: false },
+        { session: "zone2", done: false },
+      ],
+      CYCLE,
+    );
     expect(summary).toEqual({
       sessions: 3,
       done: 1,

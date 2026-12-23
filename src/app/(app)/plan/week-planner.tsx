@@ -9,8 +9,9 @@ import { Card } from "@/components/ui";
 import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
+import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
-import { formatMinutes, GUIDES, mainExercises } from "@/lib/training/guides";
+import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
 import type { ResultLine } from "@/lib/training/results";
 import { planAction } from "./actions";
 import { WeekOverview } from "./week-overview";
@@ -43,11 +44,13 @@ const COACH_PRESETS: { label: string; weekdays: number[] }[] = [
 
 export function WeekPlanner({
   monday,
+  cycle,
   days,
   notes,
   editable,
 }: {
   monday: string;
+  cycle: Cycle;
   days: PlannerDay[];
   notes: string[];
   editable: boolean;
@@ -59,7 +62,7 @@ export function WeekPlanner({
     <>
       <PlanStatus state={state} />
 
-      <WeekOverview days={days} weekdays={WEEKDAY_SHORT} />
+      <WeekOverview days={days} weekdays={WEEKDAY_SHORT} cycle={cycle} />
 
       {notes.length > 0 ? (
         <Card className="flex flex-col gap-2">
@@ -77,6 +80,7 @@ export function WeekPlanner({
           <li key={day.day}>
             <DayCard
               day={day}
+              cycle={cycle}
               weekday={WEEKDAY_SHORT[index]}
               editable={editable}
               pending={pending}
@@ -113,19 +117,21 @@ export function WeekPlanner({
 
 function DayCard({
   day,
+  cycle,
   weekday,
   editable,
   pending,
   formAction,
 }: {
   day: PlannerDay;
+  cycle: Cycle;
   weekday: string;
   editable: boolean;
   pending: boolean;
   formAction: (formData: FormData) => void;
 }) {
-  const guide = GUIDES[day.session];
-  const exercises = mainExercises(day.session);
+  const guide = guideFor(day.session, cycle);
+  const exercises = mainExercises(day.session, cycle);
   const tags = [
     day.isToday ? "Hôm nay" : null,
     day.busy ? "Báo nghỉ" : null,

@@ -10,8 +10,9 @@ import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
 import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import { isEditableDay, listPlanDays } from "@/lib/plan/week";
-import { listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
-import { GUIDES, formatMinutes } from "@/lib/training/guides";
+import { getCycle, listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
+import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
+import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
 import { morningState, trainingAdvice, type Advice } from "@/lib/training/readiness";
 import { today } from "@/lib/today";
@@ -32,9 +33,9 @@ export default function WorkoutPage({ params, searchParams }: Props) {
   );
 }
 
-async function loadLogging(session: Logging["session"], day: string, now: string, level: Logging["level"]): Promise<Logging> {
+async function loadLogging(session: Logging["session"], day: string, now: string, level: Logging["level"], cycle: Cycle): Promise<Logging> {
   const [history, logged] = await Promise.all([listLogsBefore(day, loggableExercises(session)), listLogsOn(day)]);
-  return { session, day, history, logged, level, live: day === now };
+  return { session, day, history, logged, level, cycle, live: day === now };
 }
 
 async function adviceFor(session: Session, day: string): Promise<Advice | null> {
@@ -64,10 +65,11 @@ async function Workout({ params, searchParams }: Props) {
   const day = dayParam(query.day);
   const from = dayParam(query.from);
   const moved = day === now && from !== null ? await movedNote(session, from) : null;
+  const cycle = await getCycle(day ?? now, now);
   const advice = day === now ? await adviceFor(session, now) : null;
-  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null) : null;
+  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null, cycle) : null;
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
-  const guide = GUIDES[session];
+  const guide = guideFor(session, cycle);
   const tone = TONE_CLASS[guide.tone];
   // The lifts or the run plan are what the page is for. Everything around them starts folded.
   const hasPlan = isStrength(session) || session === "match_sim";
@@ -81,7 +83,12 @@ async function Workout({ params, searchParams }: Props) {
       <header className={`-mt-1 flex items-center gap-3 rounded-2xl border p-4 ${tone.border} ${tone.tint}`}>
         <SessionIcon session={session} size="lg" />
         <div>
-          {day ? <p className="text-sm text-muted">{formatDayVi(day)}</p> : null}
+          {day ? (
+            <p className="text-sm text-muted">
+              {formatDayVi(day)}
+              {session === "rest" || session === "football" || day < cycle.anchor ? null : ` · ${cycle.light ? "Tuần nhẹ" : `Tuần ${cycle.week}/${CYCLE_WEEKS}`}`}
+            </p>
+          ) : null}
           <h1 className="text-2xl font-bold">{SESSION_LABEL[session]}</h1>
           {guide.minutes ? (
             <p className="text-sm">
@@ -101,7 +108,7 @@ async function Workout({ params, searchParams }: Props) {
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
-      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} level={advice?.level ?? null} /> : null}
+      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} level={advice?.level ?? null} cycle={cycle} /> : null}
 
       {day === null && session !== "rest" ? (
         <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface font-semibold text-accent">

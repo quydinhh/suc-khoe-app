@@ -1,9 +1,10 @@
 import type { ActivityMetrics, CardioSession } from "@/lib/activity-form";
+import { CYCLE_WEEKS, isLightDay, type Cycle } from "./cycle";
 import type { AdviceLevel } from "./readiness";
 import {
   DEFAULT_FAST,
   formatSpeed,
-  HILL_INCLINE,
+  inclineFor,
   isShortRun,
   paceName,
   PACES,
@@ -15,6 +16,7 @@ import {
   timeline,
   totalSeconds,
   type RunKind,
+  type RunSize,
 } from "./run";
 
 export type Workout = ActivityMetrics & { day: string; session: CardioSession; startTime: string | null; effort: number | null };
@@ -128,8 +130,7 @@ export type Simulation = {
   kind: RunKind;
   /** Speed of a 30-second burst in km/h. Every other speed follows from it. */
   burst: number;
-  /** Cut in half because of a poor morning. */
-  short: boolean;
+  size: RunSize;
   reason: string;
   /** Heart rate to end up at, per kind of run. Null without a match or hard run to go by. */
   pulse: Record<RunKind, string> | null;
@@ -138,14 +139,24 @@ export type Simulation = {
 /** How much slower to run than on a good day, in km/h. */
 const EASING: Record<AdviceLevel, number> = { full: 0, steady: 0.5, reduced: 1, recover: 1 };
 
+/** What each week of a cycle adds to the runs: rounds per half, and the minutes of an easy run. */
+const WEEKLY = [
+  { extra: 0, easy: 30 },
+  { extra: 1, easy: 35 },
+  { extra: 1, easy: 40 },
+  { extra: 2, easy: 45 },
+  { extra: 0, easy: 30 },
+] as const satisfies { length: typeof CYCLE_WEEKS };
+
 /**
  * Takes turns between the kinds of run once a run is as hard on the heart as a
- * match, and gets faster until then. `workouts` are newest first, `level` is
- * this morning's advice for a run today.
+ * match, and gets faster until then. Within a cycle every week adds rounds and
+ * the last one is light. `workouts` are newest first, `level` is this
+ * morning's advice for a run today.
  */
-export function planSimulation(workouts: readonly Workout[], level: AdviceLevel | null = null): Simulation {
+export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level: AdviceLevel | null = null): Simulation {
   const peak = peakHr(workouts);
-  const runs = workouts.filter((w) => w.session === "match_sim");
+  const runs = workouts.filter((w) => w.session === "match_sim" && !isLightDay(w.day, cycle));
   const last = runs[0];
   const lastWasHard = last ? isMatchLike(last, peak, hardMinutes(last)) : false;
   const strained = (last?.effort ?? 0) >= 10;
@@ -153,11 +164,12 @@ export function planSimulation(workouts: readonly Workout[], level: AdviceLevel 
 
   // The other kinds of run are slower, so the last one of each counts.
   const best = Math.max(0, ...runs.slice(0, RUN_KINDS.length).map((w) => w.topSpeed ?? 0));
-  const step = strained ? 0 : lastWasHard ? 0.5 : 1;
+  const step = strained || cycle.light ? 0 : lastWasHard ? 0.5 : 1;
   const planned = best > 0 ? roundHalf(best + step) : DEFAULT_FAST;
 
-  const reason =
-    best === 0
+  const reason = cycle.light
+    ? "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ."
+    : best === 0
       ? "Tốc độ khởi điểm. Gửi ảnh buổi chạy để app chỉnh theo sức bạn."
       : strained
         ? "Lần trước kiệt sức, nên giữ tốc độ cũ."
@@ -169,10 +181,11 @@ export function planSimulation(workouts: readonly Workout[], level: AdviceLevel 
               ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h."
               : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
 
+  const burst = planned - (level ? EASING[level] : 0);
   return {
     kind,
-    burst: planned - (level ? EASING[level] : 0),
-    short: isShortRun(level),
+    burst,
+    size: { short: isShortRun(level) || cycle.light, extra: WEEKLY[cycle.week - 1].extra, incline: inclineFor(cycle.number, burst) },
     reason,
     pulse: peak === null ? null : pulsesFrom(peak),
   };
@@ -183,28 +196,29 @@ function pulsesFrom(peak: number): Record<RunKind, string> {
   return { bursts: match, long: heartBand(peak, INTERVAL_BAND).join("–"), hill: match };
 }
 
-function simulationPlan({ kind, burst, short, reason, pulse }: Simulation): RunPlan {
-  const speeds = speedsFor(kind, burst);
-  const segments = timeline(stagesFor(kind, short));
+function simulationPlan({ kind, burst, size, reason, pulse }: Simulation): RunPlan {
+  const speeds = speedsFor(kind, burst, size.incline);
+  const segments = timeline(stagesFor(kind, size));
   const used = PACES.filter((pace) => segments.some((segment) => segment.pace === pace));
   return {
     title: `${RUN_TEXT[kind].title}, ${Math.round(totalSeconds(segments) / 60)} phút`,
     text: reason,
     targets: [
       ...used.map((pace) => ({ label: paceName(kind, pace), value: `${formatSpeed(speeds[pace])} km/h` })),
-      ...(kind === "hill" ? [{ label: "Độ dốc", value: `${HILL_INCLINE}%` }] : []),
+      ...(kind === "hill" ? [{ label: "Độ dốc", value: `${size.incline}%` }] : []),
       ...(pulse ? [{ label: PULSE_LABEL[kind], value: pulse[kind] }] : []),
     ],
   };
 }
 
-/** The next easy session: only the heart rate to stay under matters. */
-export function planEasy(workouts: readonly Workout[]): RunPlan | null {
+/** The next easy session: only its length and the heart rate to stay under matter. */
+export function planEasy(workouts: readonly Workout[], cycle: Cycle): RunPlan {
   const peak = peakHr(workouts);
-  if (peak === null) return null;
+  const title = `${WEEKLY[cycle.week - 1].easy} phút nhẹ`;
+  if (peak === null) return { title, text: "Vẫn nói chuyện thoải mái được là đúng sức.", targets: [] };
   const [low, high] = heartBand(peak, EASY_BAND);
   return {
-    title: "30–45 phút nhẹ",
+    title,
     text: `Tính từ nhịp tim cao nhất đã ghi (${peak}).`,
     targets: [{ label: "Giữ nhịp tim", value: `${low}–${high}` }],
   };
@@ -227,7 +241,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
 }
 
 /** The numbers that belong to a session's next run or, for a match, to the runs around it. `workouts` are newest first. */
-export function planFor(session: CardioSession, workouts: readonly Workout[], level: AdviceLevel | null = null): RunPlan | null {
+export function planFor(session: CardioSession, workouts: readonly Workout[], cycle: Cycle, level: AdviceLevel | null = null): RunPlan | null {
   if (session === "football") return planFromMatch(workouts);
-  return session === "match_sim" ? simulationPlan(planSimulation(workouts, level)) : planEasy(workouts);
+  return session === "match_sim" ? simulationPlan(planSimulation(workouts, cycle, level)) : planEasy(workouts, cycle);
 }

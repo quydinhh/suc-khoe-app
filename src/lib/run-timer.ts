@@ -1,11 +1,11 @@
 import { createStoredState } from "./stored-state";
-import { PACES, RUN_KINDS, SPEED_STEP, stagesFor, timeline, totalSeconds, type Pace, type RunKind, type Speeds } from "./training/run";
+import { PACES, RUN_KINDS, SPEED_STEP, stagesFor, timeline, totalSeconds, type Pace, type RunKind, type RunSize, type Speeds } from "./training/run";
 
 /** A treadmill run in progress. Times are epoch milliseconds. */
 export type LiveRun = {
   day: string;
   kind: RunKind;
-  short: boolean;
+  size: RunSize;
   speeds: Speeds;
   /** When the run would have started without any pause or skip. */
   startedAt: number;
@@ -21,12 +21,14 @@ function parseRun(value: unknown): LiveRun | null {
   const valid =
     typeof run?.day === "string" &&
     RUN_KINDS.includes(run.kind) &&
-    typeof run.short === "boolean" &&
+    typeof run.size?.short === "boolean" &&
+    Number.isInteger(run.size.extra) &&
+    Number.isFinite(run.size.incline) &&
     PACES.every((pace) => Number.isFinite(run.speeds?.[pace])) &&
     Number.isFinite(run.startedAt) &&
     (run.pausedAt === null || Number.isFinite(run.pausedAt));
   if (!valid) return null;
-  const end = totalSeconds(timeline(stagesFor(run.kind, run.short)));
+  const end = totalSeconds(timeline(stagesFor(run.kind, run.size)));
   return (Date.now() - run.startedAt) / 1000 > end + FORGET_SECONDS ? null : run;
 }
 
@@ -42,7 +44,7 @@ export function elapsedSeconds({ startedAt, pausedAt }: LiveRun, now: number): n
   return ((pausedAt ?? now) - startedAt) / 1000;
 }
 
-export function startRun(plan: Pick<LiveRun, "day" | "kind" | "short" | "speeds">): void {
+export function startRun(plan: Pick<LiveRun, "day" | "kind" | "size" | "speeds">): void {
   run.set({ ...plan, startedAt: Date.now(), pausedAt: null });
 }
 

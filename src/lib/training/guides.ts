@@ -1,5 +1,7 @@
-import type { Session } from "@/lib/plan/sessions";
+import { isStrength, type Session } from "@/lib/plan/sessions";
+import { stageOf, type Cycle } from "./cycle";
 import type { ExerciseId } from "./exercises";
+import { LOADS } from "./loads";
 
 /** Kind of strain a session puts on the body. Decides its color everywhere in the app. */
 export type Tone = "strength" | "intense" | "easy" | "rest";
@@ -28,6 +30,10 @@ export type Prescription = {
   /** Short addition to the target, such as "không tạ". */
   note?: string;
   alternatives?: readonly Alternative[];
+  /** A main lift stays in every cycle, so that progress shows, and changes its rep range instead. */
+  main?: true;
+  /** Alternatives that take turns with the exercise, one per cycle. */
+  rotation?: readonly ExerciseId[];
 };
 
 export type Block =
@@ -89,6 +95,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
         items: [
           {
             exercise: "back-squat",
+            main: true,
             target: { sets: 3, amount: [6, 8] },
             rest: [120, 180],
             alternatives: [
@@ -98,6 +105,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "bench-press",
+            main: true,
             target: { sets: 3, amount: [6, 8] },
             rest: 120,
             alternatives: [
@@ -107,6 +115,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "romanian-deadlift",
+            main: true,
             target: { sets: 3, amount: 8 },
             rest: 120,
             alternatives: [
@@ -116,6 +125,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "lat-pulldown",
+            rotation: ["close-grip-pulldown"],
             target: { sets: 3, amount: [8, 10] },
             rest: [60, 90],
             alternatives: [
@@ -125,18 +135,21 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "dumbbell-curl",
+            rotation: ["barbell-curl"],
             target: { sets: 2, amount: [10, 12] },
             rest: 60,
             alternatives: [{ exercise: "barbell-curl", when: "Hết tạ tay vừa sức." }],
           },
           {
             exercise: "triceps-pushdown",
+            rotation: ["rope-pushdown"],
             target: { sets: 2, amount: [10, 12] },
             rest: 60,
             alternatives: [{ exercise: "rope-pushdown", when: "Cổ tay khó chịu với thanh thẳng." }],
           },
           {
             exercise: "plank",
+            rotation: ["ab-rollout"],
             target: { sets: 3, amount: [45, 60], unit: "seconds" },
             rest: 45,
             alternatives: [{ exercise: "ab-rollout", when: "Giữ 60 giây đã thấy dễ." }],
@@ -183,6 +196,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
         items: [
           {
             exercise: "bulgarian-split-squat",
+            rotation: ["reverse-lunge"],
             target: { sets: 3, amount: 8, side: "chân" },
             rest: [90, 120],
             alternatives: [
@@ -192,24 +206,28 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "hip-thrust",
+            main: true,
             target: { sets: 3, amount: [8, 10] },
             rest: 90,
             alternatives: [{ exercise: "back-extension", when: "Không có ghế hoặc đệm lót thanh." }],
           },
           {
             exercise: "dumbbell-shoulder-press",
+            main: true,
             target: { sets: 3, amount: [8, 10] },
             rest: [60, 90],
             alternatives: [{ exercise: "one-arm-shoulder-press", when: "Hết ghế tựa." }],
           },
           {
             exercise: "seated-cable-row",
+            rotation: ["t-bar-row"],
             target: { sets: 3, amount: 10 },
             rest: [60, 90],
             alternatives: [{ exercise: "t-bar-row", when: "Máy cáp đang có người dùng." }],
           },
           {
             exercise: "hammer-curl",
+            rotation: ["rope-hammer-curl"],
             target: { sets: 2, amount: [10, 12] },
             rest: 60,
             alternatives: [{ exercise: "rope-hammer-curl", when: "Muốn lực căng đều cả hiệp." }],
@@ -231,6 +249,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
           },
           {
             exercise: "standing-calf-raise",
+            rotation: ["seated-calf-raise"],
             target: { sets: 3, amount: [15, 20] },
             rest: 60,
             alternatives: [{ exercise: "seated-calf-raise", when: "Muốn tập phần bắp chân sâu." }],
@@ -441,23 +460,85 @@ export function formatMinutes(range: Range): string {
   return `${range[0]}–${range[1]} phút`;
 }
 
-/** The exercises of the main part with their targets. Empty for sessions without one. */
-export function mainPrescriptions(session: Session): readonly Prescription[] {
-  const main = GUIDES[session].blocks.find((block) => block.kind === "exercises" && block.title === MAIN_BLOCK);
+function mapRange(value: number | Range, change: (value: number) => number): number | Range {
+  return typeof value === "number" ? change(value) : [change(value[0]), change(value[1])];
+}
+
+/** The target for an alternative. One of another kind (reps for a hold) cannot share it, so it gets a plain one. */
+export function targetFor(exercise: ExerciseId, target: Target): Target {
+  const timed = target.unit === "seconds";
+  if (timed === (LOADS[exercise].kind === "hold")) return target;
+  return timed ? { sets: target.sets, amount: [10, 12] } : { sets: target.sets, amount: [20, 30], unit: "seconds" };
+}
+
+/** Puts this cycle's exercise first. The one it replaces stays available. */
+function rotate(item: Prescription, cycle: Cycle): Prescription {
+  const turns = [item.exercise, ...(item.rotation ?? [])];
+  const exercise = turns[(cycle.number - 1) % turns.length];
+  if (exercise === item.exercise) return item;
+  const others = item.alternatives?.filter((alternative) => alternative.exercise !== exercise) ?? [];
+  return { ...item, exercise, target: targetFor(exercise, item.target), alternatives: [{ exercise: item.exercise, when: "Bài của chu kỳ trước." }, ...others] };
+}
+
+/** A prescription as it is trained in one week of a cycle. */
+function prescribe(item: Prescription, cycle: Cycle): Prescription {
+  const { exercise, target, rest, ...others } = rotate(item, cycle);
+  const stage = item.main ? stageOf(cycle) : null;
+  const sets = stage ? mapRange(target.sets, (value) => value + stage.sets) : target.sets;
+  return {
+    ...others,
+    exercise,
+    target: {
+      ...target,
+      sets: cycle.light ? mapRange(sets, (value) => Math.ceil(value / 2)) : sets,
+      amount: stage ? mapRange(target.amount, (value) => value + stage.reps) : target.amount,
+    },
+    rest: stage && rest !== undefined ? mapRange(rest, (value) => value + stage.rest) : rest,
+  };
+}
+
+/** Durations of a light week, where they differ. */
+const LIGHT_MINUTES: Partial<Record<Session, Range>> = { strength_a: [30, 40], strength_b: [30, 40], match_sim: [20, 25] };
+/** Minutes the extra sets of a cycle add. */
+const MINUTES_PER_SET = 10;
+
+/** A session's guide in one week of a cycle. */
+export function guideFor(session: Session, cycle: Cycle): SessionGuide {
+  const guide = GUIDES[session];
+  const minutes = (cycle.light && LIGHT_MINUTES[session]) || guide.minutes;
+  if (!isStrength(session)) return { ...guide, minutes };
+
+  const longer = cycle.light ? 0 : stageOf(cycle).sets * MINUTES_PER_SET;
+  return {
+    ...guide,
+    minutes: minutes && [minutes[0] + longer, minutes[1] + longer],
+    effort: cycle.light ? "nhẹ, dừng khi còn 4 lần" : guide.effort,
+    blocks: guide.blocks.flatMap((block): Block[] => {
+      if (block.kind !== "exercises") return [block];
+      if (block.title === MAIN_BLOCK) return [{ ...block, items: block.items.map((item) => prescribe(item, cycle)) }];
+      return cycle.light ? [] : [block];
+    }),
+  };
+}
+
+/** The exercises of the main part with their targets, as written or as trained in a cycle. Empty for sessions without one. */
+export function mainPrescriptions(session: Session, cycle?: Cycle): readonly Prescription[] {
+  const { blocks } = cycle ? guideFor(session, cycle) : GUIDES[session];
+  const main = blocks.find((block) => block.kind === "exercises" && block.title === MAIN_BLOCK);
   return main?.kind === "exercises" ? main.items : [];
 }
 
-export function mainExercises(session: Session): ExerciseId[] {
-  return mainPrescriptions(session).map((item) => item.exercise);
+export function mainExercises(session: Session, cycle: Cycle): ExerciseId[] {
+  return mainPrescriptions(session, cycle).map((item) => item.exercise);
 }
 
 export type WeekSummary = { sessions: number; done: number; minutes: number; byTone: Record<Exclude<Tone, "rest">, number> };
 
 /** Totals for the week overview. Rest days count for nothing. */
-export function summarizeWeek(days: readonly { session: Session; done: boolean }[]): WeekSummary {
+export function summarizeWeek(days: readonly { session: Session; done: boolean }[], cycle: Cycle): WeekSummary {
   const summary: WeekSummary = { sessions: 0, done: 0, minutes: 0, byTone: { strength: 0, intense: 0, easy: 0 } };
   for (const { session, done } of days) {
-    const { tone, minutes } = GUIDES[session];
+    const { tone, minutes } = guideFor(session, cycle);
     if (tone === "rest") continue;
     summary.sessions += 1;
     summary.byTone[tone] += 1;

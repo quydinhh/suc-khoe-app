@@ -78,6 +78,7 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 
 - `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM). Hụt hai buổi liền hoặc nghỉ hơn 3 tuần thì giảm khoảng 10%. Điểm sẵn sàng thấp thì bớt hiệp và bớt tạ.
+- `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tính từ thứ Hai của tuần tập đầu tiên, nghỉ quá 3 tuần thì tính lại; không lưu trong database. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
 - `conditioning.ts`: lấy nhịp tim cao nhất từng ghi ở các buổi nặng để tính vùng cho Zone 2, chạy mô phỏng trận và 4 × 4 phút.
 - `coach.ts`: lời nhắc trong ngày và nhận xét tuần.
 

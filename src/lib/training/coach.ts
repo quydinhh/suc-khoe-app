@@ -1,9 +1,9 @@
-import { formatDayShortVi, formatDurationVi } from "@/lib/dates";
+import { daysBetween, formatDayShortVi, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, isStrength, SESSION_LABEL, sessionInText, type Session } from "@/lib/plan/sessions";
 import { hardMinutes, reviewWorkout, type Workout } from "./conditioning";
 import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
-import { daysBetween, tonnage, type SetLog } from "./progression";
+import { tonnage, type SetLog } from "./progression";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
 export type CoachNote = { tone: "act" | "watch" | "good"; title: string; text: string; href?: string };

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { planSimulation, type Workout } from "./conditioning";
-import { clock, DEFAULT_FAST, formatLength, HILL_INCLINE, locate, speedsFor, stagesFor, timeline, totalSeconds } from "./run";
+import { addDays } from "@/lib/dates";
+import { planEasy, planSimulation, type Workout } from "./conditioning";
+import { cycleOn } from "./cycle";
+import { clock, DEFAULT_FAST, formatLength, inclineFor, locate, speedsFor, stagesFor, timeline, totalSeconds } from "./run";
 
 function run(day: string, numbers: Partial<Workout>): Workout {
   return {
@@ -29,11 +31,17 @@ function run(day: string, numbers: Partial<Workout>): Workout {
   } as Workout;
 }
 
+/** The first week of training, and the week given counted from it. */
+const START = "2026-11-02";
+const week = (number: number) => cycleOn(addDays(START, 7 * (number - 1)), START);
+const FULL = { short: false, extra: 0, incline: 6 };
+const SHORT = { ...FULL, short: true };
+
 describe("speeds", () => {
   it("steps down from fast to walking in half kilometres", () => {
     for (let burst = 8; burst <= 18; burst += 0.5) {
       for (const kind of ["bursts", "long"] as const) {
-        const { fast, steady, jog, walk } = speedsFor(kind, burst);
+        const { fast, steady, jog, walk } = speedsFor(kind, burst, 0);
         expect(fast).toBeGreaterThan(steady);
         expect(steady).toBeGreaterThanOrEqual(jog);
         expect(jog).toBeGreaterThan(walk);
@@ -43,35 +51,35 @@ describe("speeds", () => {
   });
 
   it("keeps to what a treadmill can do", () => {
-    expect(speedsFor("bursts", 3).fast).toBe(8);
-    expect(speedsFor("bursts", 40).fast).toBe(18);
+    expect(speedsFor("bursts", 3, 0).fast).toBe(8);
+    expect(speedsFor("bursts", 40, 0).fast).toBe(18);
   });
 
   it("goes slower uphill, but still faster than the warm-up", () => {
-    expect(speedsFor("hill", 10.5)).toMatchObject({ fast: 8, walk: 4 });
+    expect(speedsFor("hill", 10.5, 6)).toMatchObject({ fast: 8, walk: 4 });
     for (let burst = 8; burst <= 18; burst += 0.5) {
-      const { fast, jog, walk } = speedsFor("hill", burst);
+      const { fast, jog, walk } = speedsFor("hill", burst, 6);
       expect(fast).toBeGreaterThan(jog);
       expect(jog).toBeGreaterThan(walk);
-      expect(fast).toBeLessThan(speedsFor("bursts", burst).fast);
+      expect(fast).toBeLessThan(speedsFor("bursts", burst, 0).fast);
     }
   });
 });
 
 describe("timeline", () => {
-  const segments = timeline(stagesFor("bursts", false));
+  const segments = timeline(stagesFor("bursts", FULL));
 
   it("has two halves of six rounds with a pause between them", () => {
     expect(segments.filter(({ pace }) => pace === "fast")).toHaveLength(12);
     expect(totalSeconds(segments)).toBe((7 + 12 + 3 + 12 + 3) * 60);
-    expect(totalSeconds(timeline(stagesFor("bursts", true)))).toBe((7 + 12 + 3) * 60);
-    expect(totalSeconds(timeline(stagesFor("long", false)))).toBe((7 + 28 + 3) * 60);
+    expect(totalSeconds(timeline(stagesFor("bursts", SHORT)))).toBe((7 + 12 + 3) * 60);
+    expect(totalSeconds(timeline(stagesFor("long", FULL)))).toBe((7 + 28 + 3) * 60);
   });
 
   it("changes the incline only while walking", () => {
-    const hill = timeline(stagesFor("hill", false));
+    const hill = timeline(stagesFor("hill", FULL));
     expect(totalSeconds(hill)).toBe((6 + 12 + 3 + 12 + 3) * 60);
-    expect(hill.filter(({ pace }) => pace === "fast").every(({ incline }) => incline === HILL_INCLINE)).toBe(true);
+    expect(hill.filter(({ pace }) => pace === "fast").every(({ incline }) => incline === 6)).toBe(true);
     const changes = hill.filter((segment, index) => index > 0 && segment.incline !== hill[index - 1].incline);
     expect(changes.map(({ stage, pace }) => [stage, pace])).toEqual([
       ["Hiệp 1", "walk"],
@@ -79,7 +87,7 @@ describe("timeline", () => {
       ["Hiệp 2", "walk"],
       ["Thả lỏng", "walk"],
     ]);
-    expect(timeline(stagesFor("bursts", false)).every(({ incline }) => incline === 0)).toBe(true);
+    expect(timeline(stagesFor("bursts", FULL)).every(({ incline }) => incline === 0)).toBe(true);
   });
 
   it("finds the segment that is running and what is left of it", () => {
@@ -93,16 +101,16 @@ describe("timeline", () => {
 
 describe("planning the next run", () => {
   it("starts from a fixed speed and says so", () => {
-    const plan = planSimulation([]);
-    expect(plan).toMatchObject({ kind: "bursts", burst: DEFAULT_FAST, short: false, pulse: null });
+    const plan = planSimulation([], week(1));
+    expect(plan).toMatchObject({ kind: "bursts", burst: DEFAULT_FAST, size: { short: false, extra: 0 }, pulse: null });
     expect(plan.reason).toContain("khởi điểm");
   });
 
   it("goes easier on a poor morning", () => {
     const runs = [run("2026-11-10", { topSpeed: 9 })];
-    expect(planSimulation(runs, "full").burst).toBe(10);
-    expect(planSimulation(runs, "steady")).toMatchObject({ burst: 9.5, short: false });
-    expect(planSimulation(runs, "reduced")).toMatchObject({ burst: 9, short: true });
+    expect(planSimulation(runs, week(1), "full").burst).toBe(10);
+    expect(planSimulation(runs, week(1), "steady")).toMatchObject({ burst: 9.5, size: { short: false } });
+    expect(planSimulation(runs, week(1), "reduced")).toMatchObject({ burst: 9, size: { short: true } });
   });
 
   it("takes turns between the three runs without falling back in speed", () => {
@@ -110,13 +118,35 @@ describe("planning the next run", () => {
     const bursts = run("2026-11-10", { topSpeed: 11, ...hard });
     const long = run("2026-11-17", { topSpeed: 10, ...hard });
     const hill = run("2026-11-24", { topSpeed: 8.5, ...hard });
-    expect(planSimulation([bursts])).toMatchObject({ kind: "long", burst: 11.5 });
-    expect(planSimulation([long, bursts])).toMatchObject({ kind: "hill", burst: 11.5 });
-    expect(planSimulation([hill, long, bursts])).toMatchObject({ kind: "bursts", burst: 11.5 });
+    expect(planSimulation([bursts], week(4))).toMatchObject({ kind: "long", burst: 11.5 });
+    expect(planSimulation([long, bursts], week(4))).toMatchObject({ kind: "hill", burst: 11.5 });
+    expect(planSimulation([hill, long, bursts], week(4))).toMatchObject({ kind: "bursts", burst: 11.5 });
   });
 
   it("holds the speed after a run to exhaustion", () => {
-    expect(planSimulation([run("2026-11-10", { topSpeed: 11, effort: 10 })]).burst).toBe(11);
+    expect(planSimulation([run("2026-11-10", { topSpeed: 11, effort: 10 })], week(2)).burst).toBe(11);
+  });
+});
+
+describe("a training cycle", () => {
+  it("adds rounds from week to week and halves the light one", () => {
+    const minutes = (number: number, kind: "bursts" | "long") => totalSeconds(timeline(stagesFor(kind, planSimulation([], week(number)).size))) / 60;
+    expect([1, 2, 3, 4, 5, 6].map((number) => minutes(number, "bursts"))).toEqual([37, 41, 41, 45, 22, 37]);
+    expect([1, 4, 5].map((number) => minutes(number, "long"))).toEqual([38, 45, 24]);
+    expect(planEasy([], week(3)).title).toBe("40 phút nhẹ");
+  });
+
+  it("holds the speed in a light week and ignores that run afterwards", () => {
+    const build = run("2026-11-24", { topSpeed: 11 });
+    expect(planSimulation([build], week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true } });
+    const light = run("2026-12-01", { topSpeed: 14 });
+    expect(planSimulation([light, build], week(6))).toMatchObject({ burst: 12 });
+  });
+
+  it("climbs steeper every cycle, but never so steep that it turns into a walk", () => {
+    expect([1, 2, 3, 4, 9].map((cycle) => inclineFor(cycle, 14))).toEqual([6, 8, 10, 12, 12]);
+    expect([1, 2, 3, 4, 9].map((cycle) => inclineFor(cycle, 10.5))).toEqual([6, 8, 10, 10, 10]);
+    expect(inclineFor(9, 8)).toBe(6);
   });
 });
 

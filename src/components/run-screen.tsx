@@ -59,7 +59,7 @@ export function RunScreen() {
 }
 
 function Live({ run }: { run: LiveRun }) {
-  const segments = timeline(stagesFor(run.kind, run.short));
+  const segments = timeline(stagesFor(run.kind, run.size));
   const [now, setNow] = useState(() => Date.now());
   const voice = useVoice();
   const announced = useRef<Announced>({ index: -1, noticed: false, tick: 0 });

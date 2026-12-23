@@ -1,6 +1,7 @@
 import { TONE_CLASS } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
+import type { Cycle } from "@/lib/training/cycle";
 import { GUIDES, summarizeWeek, type Tone } from "@/lib/training/guides";
 import type { PlannerDay } from "./week-planner";
 
@@ -14,8 +15,8 @@ const TONES: { tone: Exclude<Tone, "rest">; label: string }[] = [
 const BAR_HEIGHT = ["h-1.5", "h-6", "h-11", "h-16"] as const;
 
 /** The week at a glance: how hard each day is and how much has been done. */
-export function WeekOverview({ days, weekdays }: { days: PlannerDay[]; weekdays: readonly string[] }) {
-  const summary = summarizeWeek(days);
+export function WeekOverview({ days, weekdays, cycle }: { days: PlannerDay[]; weekdays: readonly string[]; cycle: Cycle }) {
+  const summary = summarizeWeek(days, cycle);
   const hours = Math.round((summary.minutes / 60) * 2) / 2;
   const facts = [
     { label: "Buổi tập", value: String(summary.sessions) },

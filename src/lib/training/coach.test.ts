@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
 import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Workout } from "./conditioning";
+import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
 import { resultLines } from "./results";
 
@@ -20,6 +21,9 @@ const MATCH = workout("2026-11-17", "football", { avgHr: 160, maxHr: 180, durati
 const EASY_RUN = workout("2026-11-10", "match_sim", { avgHr: 125, maxHr: 140, topSpeed: 9, zone3Minutes: 0, zone4Minutes: 0, zone5Minutes: 0 });
 const HARD_RUN = { ...EASY_RUN, avgHr: 150, maxHr: 172, zone3Minutes: 8, zone4Minutes: 9 };
 
+/** The second week of training. */
+const CYCLE = cycleOn("2026-11-18", "2026-11-09");
+
 const set = (kg: number, amount: number) => ({ kg, amount, at: null });
 const squat = (day: string, kg: number): ExerciseSetLog => ({ day, exercise: "back-squat", session: "strength_a", rir: 2, sets: [set(kg, 8), set(kg, 8)] });
 
@@ -36,15 +40,15 @@ describe("workout review", () => {
   });
 
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
-    expect(planSimulation([MATCH, EASY_RUN])).toMatchObject({ kind: "bursts", burst: 10 });
-    expect(planSimulation([MATCH, HARD_RUN]).kind).toBe("long");
-    expect(planFor("match_sim", [MATCH, EASY_RUN])?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
+    expect(planSimulation([MATCH, EASY_RUN], CYCLE)).toMatchObject({ kind: "bursts", burst: 10 });
+    expect(planSimulation([MATCH, HARD_RUN], CYCLE).kind).toBe("long");
+    expect(planFor("match_sim", [MATCH, EASY_RUN], CYCLE)?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
   });
 
   it("takes easy running and match targets from the peak", () => {
-    expect(planFor("zone2", [MATCH])?.targets[0].value).toBe("115–137");
-    expect(planFor("football", [MATCH])?.targets).toHaveLength(3);
-    expect(planFor("zone2", [])).toBeNull();
+    expect(planFor("zone2", [MATCH], CYCLE)?.targets[0].value).toBe("115–137");
+    expect(planFor("football", [MATCH], CYCLE)?.targets).toHaveLength(3);
+    expect(planFor("zone2", [], CYCLE)).toMatchObject({ title: "35 phút nhẹ", targets: [] });
   });
 });
 

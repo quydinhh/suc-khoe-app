@@ -6,6 +6,7 @@ import { Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
 import { planFor, planSimulation, reviewWorkout } from "@/lib/training/conditioning";
+import type { Cycle } from "@/lib/training/cycle";
 import type { AdviceLevel } from "@/lib/training/readiness";
 import { RunPlanCard } from "./run-plan-card";
 
@@ -18,6 +19,7 @@ export function ActivitySection({
   workouts,
   today,
   level,
+  cycle,
 }: {
   /** Null for the guide without a date. */
   day: string | null;
@@ -27,11 +29,13 @@ export function ActivitySection({
   today: string;
   /** This morning's advice, when `day` is today. */
   level: AdviceLevel | null;
+  /** The training cycle `day` falls in. */
+  cycle: Cycle;
 }) {
   const saved = workouts.find((workout) => workout.day === day && workout.session === session);
-  const plan = session === "match_sim" ? null : planFor(session, workouts);
+  const plan = session === "match_sim" ? null : planFor(session, workouts, cycle);
   // Speeds come first before a run and last after it.
-  const simulation = session === "match_sim" ? planSimulation(workouts, saved ? null : level) : null;
+  const simulation = session === "match_sim" ? planSimulation(workouts, cycle, saved ? null : level) : null;
   const run = simulation ? <RunPlanCard key={simulation.kind} simulation={simulation} done={saved !== undefined} day={day ?? today} today={today} /> : null;
   const edit = `/activity?session=${session}&day=${day}`;
 

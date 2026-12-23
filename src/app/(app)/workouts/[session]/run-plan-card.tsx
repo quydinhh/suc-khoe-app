@@ -10,7 +10,6 @@ import { PULSE_LABEL, type Simulation } from "@/lib/training/conditioning";
 import {
   formatLength,
   formatSpeed,
-  HILL_INCLINE,
   paceName,
   PACES,
   PACE_TEXT,
@@ -22,6 +21,7 @@ import {
   totalSeconds,
   type Pace,
   type RunKind,
+  type RunSize,
   type Segment,
   type Speeds,
   type Stage,
@@ -31,14 +31,15 @@ import {
 export function RunPlanCard({ simulation, done, day, today }: { simulation: Simulation; done: boolean; day: string; today: string }) {
   const [kind, setKind] = useState<RunKind>(simulation.kind);
   const others = useRef<HTMLDetailsElement>(null);
-  const speeds = speedsFor(kind, simulation.burst);
-  const stages = stagesFor(kind, simulation.short);
+  const { size } = simulation;
+  const speeds = speedsFor(kind, simulation.burst, size.incline);
+  const stages = stagesFor(kind, size);
   const segments = timeline(stages);
   const used = PACES.filter((pace) => segments.some((segment) => segment.pace === pace));
 
   function start() {
     unlockSound();
-    startRun({ day, kind, short: simulation.short, speeds });
+    startRun({ day, kind, size, speeds });
     const first = segments[0].pace;
     speak(`Bắt đầu. ${paceName(kind, first)}, ${formatSpeed(speeds[first])} ki lô mét giờ`);
   }
@@ -52,7 +53,7 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
     <Card className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold">
-          {done ? "Lần sau" : "Bài chạy"}: {RUN_TEXT[kind].title}, {minutesOf(kind, simulation.short)} phút
+          {done ? "Lần sau" : "Bài chạy"}: {RUN_TEXT[kind].title}, {minutesOf(kind, size)} phút
         </h2>
         <p className="text-sm text-muted">{kind === simulation.kind ? simulation.reason : RUN_TEXT[kind].aim}</p>
       </div>
@@ -82,7 +83,7 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
                 {RUN_TEXT[option].title}
                 <span className="shrink-0 text-sm font-normal text-muted">
                   {option === simulation.kind ? "Đề xuất, " : ""}
-                  {minutesOf(option, simulation.short)} phút
+                  {minutesOf(option, size)} phút
                 </span>
               </span>
               <span className="block text-sm text-muted">{RUN_TEXT[option].aim}</span>
@@ -91,7 +92,7 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
         </div>
       </details>
 
-      <SpeedTiles kind={kind} paces={used} speeds={speeds} />
+      <SpeedTiles kind={kind} paces={used} speeds={speeds} incline={size.incline} />
 
       <Profile segments={segments} speeds={speeds} />
 
@@ -119,11 +120,11 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
   );
 }
 
-function minutesOf(kind: RunKind, short: boolean): number {
-  return Math.round(totalSeconds(timeline(stagesFor(kind, short))) / 60);
+function minutesOf(kind: RunKind, size: RunSize): number {
+  return Math.round(totalSeconds(timeline(stagesFor(kind, size))) / 60);
 }
 
-function SpeedTiles({ kind, paces, speeds }: { kind: RunKind; paces: readonly Pace[]; speeds: Speeds }) {
+function SpeedTiles({ kind, paces, speeds, incline }: { kind: RunKind; paces: readonly Pace[]; speeds: Speeds; incline: number }) {
   return (
     <dl className="grid grid-cols-2 gap-2">
       {paces.map((pace) => (
@@ -142,7 +143,7 @@ function SpeedTiles({ kind, paces, speeds }: { kind: RunKind; paces: readonly Pa
         <div className="flex flex-col rounded-xl bg-background p-3">
           <dt className="text-sm font-medium">Độ dốc</dt>
           <dd>
-            <span className="text-3xl font-bold tabular-nums">{HILL_INCLINE}</span> <span className="text-sm text-muted">%</span>
+            <span className="text-3xl font-bold tabular-nums">{incline}</span> <span className="text-sm text-muted">%</span>
             <span className="block text-xs text-muted">Chỉnh lúc đang đi bộ</span>
           </dd>
         </div>

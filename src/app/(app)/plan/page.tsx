@@ -8,8 +8,9 @@ import { noteText } from "@/lib/plan/changes";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, lastEditableMonday } from "@/lib/plan/week";
 import { today } from "@/lib/today";
-import { listActivities, listLogsSince } from "@/lib/training-log";
+import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
 import { resultLines } from "@/lib/training/results";
+import { CycleCard } from "./cycle-card";
 import { WeekPlanner, type PlannerDay } from "./week-planner";
 
 export const metadata: Metadata = { title: "Lịch tuần" };
@@ -35,7 +36,12 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
   const requestedMonday = typeof requested === "string" && isIsoDay(requested) ? weekStart(requested) : thisMonday;
   const monday = requestedMonday > lastMonday ? lastMonday : requestedMonday;
   const sunday = addDays(monday, DAYS_IN_WEEK - 1);
-  const [week, logs, activities] = await Promise.all([getWeek(monday, now), listLogsSince(monday), listActivities(sunday, DAYS_IN_WEEK - 1)]);
+  const [week, logs, activities, cycle] = await Promise.all([
+    getWeek(monday, now),
+    listLogsSince(monday),
+    listActivities(sunday, DAYS_IN_WEEK - 1),
+    getCycle(monday, now),
+  ]);
 
   const previous = addDays(monday, -DAYS_IN_WEEK);
   const next = addDays(monday, DAYS_IN_WEEK);
@@ -71,11 +77,14 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
         {monday < lastMonday ? <WeekLink href={href(next)} label="Tuần sau" direction="next" /> : <span className="h-11 w-11" />}
       </nav>
 
+      {week && monday >= cycle.anchor ? <CycleCard cycle={cycle} /> : null}
+
       {week ? (
         // Keyed by week and date so yesterday's "đã báo nghỉ" message does not greet the owner today.
         <WeekPlanner
           key={`${monday}:${now}`}
           monday={monday}
+          cycle={cycle}
           days={days}
           notes={notes.map((note) => noteText(note, monday))}
           editable={monday >= thisMonday}

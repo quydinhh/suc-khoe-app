@@ -1,5 +1,6 @@
 import type { Session } from "@/lib/plan/sessions";
 import type { ExerciseSetLog } from "./coach";
+import type { Cycle } from "./cycle";
 import { EXERCISES, type ExerciseId } from "./exercises";
 import { GUIDES, toRange, type Prescription } from "./guides";
 import { LOADS, type Load } from "./loads";
@@ -40,13 +41,15 @@ export type LoggerContext = {
   /** What is already saved for the day. */
   logged: readonly ExerciseSetLog[];
   level: AdviceLevel | null;
+  cycle: Cycle;
 };
 
 /** Everything the set table of one prescription needs. Pure. */
-export function loggerSetup(item: Prescription, { day, history, logged, level }: LoggerContext): LoggerSetup {
+export function loggerSetup(item: Prescription, { day, history, logged, level, cycle }: LoggerContext): LoggerSetup {
   const main = mainSetsOnly(history);
+  const context = { history: main, day, level, cycle };
   const options = exerciseChoices(item).map((id): LoggerOption => {
-    const suggestion = suggestFor(item, id, main, day, level);
+    const suggestion = suggestFor(item, id, context);
     const last = main.find((log) => log.exercise === id);
     const saved = logged.find((log) => log.exercise === id);
     const load = LOADS[id];
@@ -66,7 +69,7 @@ export function loggerSetup(item: Prescription, { day, history, logged, level }:
   });
   const started = options.find((option) => option.saved)?.id;
   const [shortest, longest] = toRange(item.rest ?? DEFAULT_REST);
-  return { options, initial: started ?? usualChoice(item, main), rest: [shortest, longest] };
+  return { options, initial: started ?? usualChoice(item, context), rest: [shortest, longest] };
 }
 
 /** Every exercise a session's guide can log, extras and alternatives included. */

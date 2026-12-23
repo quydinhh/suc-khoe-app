@@ -6,6 +6,7 @@ import { getCheckin, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { addDays } from "@/lib/dates";
 import { getPlanDay, listPlanDays } from "@/lib/plan/week";
+import { CYCLE_WEEKS, stageOf } from "@/lib/training/cycle";
 import { sendToDevices } from "@/lib/push/store";
 import { now } from "@/lib/today";
 import type { AnalysisInput } from "./form";
@@ -43,7 +44,7 @@ export async function trainingSnapshot() {
   // Comes first: it may create this week's plan, which the other reads rely on.
   const plan = await getPlanDay(day, day);
   const checkin = await getCheckin(day);
-  const [{ notes, advice, lifts, activities, logs }, days, checkins, earlier] = await Promise.all([
+  const [{ cycle, notes, advice, lifts, activities, logs }, days, checkins, earlier] = await Promise.all([
     coachToday(plan, checkin),
     listPlanDays(addDays(day, -PLAN_DAYS_BACK), addDays(day, PLAN_DAYS_AHEAD)),
     listCheckinsSince(addDays(day, -CHECKIN_DAYS)),
@@ -58,6 +59,7 @@ export async function trainingSnapshot() {
   return {
     day,
     time,
+    cycle: { name: stageOf(cycle).name, number: cycle.number, week: cycle.week, weeks: CYCLE_WEEKS, light: cycle.light },
     plan: days.map(plannedDay),
     checkins: checkins.map(compact),
     activities: activities.filter((activity) => activity.day >= since).map(compact),

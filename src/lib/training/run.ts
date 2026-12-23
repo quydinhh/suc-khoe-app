@@ -40,28 +40,46 @@ const FAST_LIMITS = [8, 18] as const;
 const WALK = 5.5;
 /** Four minutes cannot be held at the speed of a 30-second burst. */
 const LONG_SHARE = 0.9;
-export const HILL_INCLINE = 6;
-/**
- * By the ACSM running equation a 6% incline costs as much oxygen as running
- * 1 + 4.5 × 0.06 = 1.27 times as fast on the flat, which leaves 79% of the
- * speed. A little less, because a climb lasts twice as long as a burst.
- */
-const HILL_SHARE = 0.75;
+/** A climb lasts twice as long as a burst, so it is a little easier. */
+const HILL_SHARE = 0.95;
+/** Climbs start at the first incline and get no steeper than the second, in percent. */
+const INCLINES = [6, 12] as const;
+const INCLINE_STEP = 2;
+/** Below this a climb is a walk, so the hill stays less steep until the owner is faster. */
+const SLOWEST_CLIMB = 7;
 /** Walking up at the usual speed would be no rest. */
 const HILL_WALK = 4;
 
 export const roundHalf = (value: number) => Math.round(value / SPEED_STEP) * SPEED_STEP;
 
+const withinLimits = (burst: number) => Math.min(FAST_LIMITS[1], Math.max(FAST_LIMITS[0], burst));
+
+/**
+ * By the ACSM running equation an incline costs as much oxygen as running
+ * 1 + 4.5 × grade times as fast on the flat: 1.27 times at 6%.
+ */
+function climbSpeed(burst: number, incline: number): number {
+  return Math.max(6.5, roundHalf((withinLimits(burst) * HILL_SHARE) / (1 + 0.045 * incline)));
+}
+
+/** The incline of the hill run: steeper with every training cycle, as long as it can still be run. */
+export function inclineFor(cycle: number, burst: number): number {
+  const [mildest, steepest] = INCLINES;
+  let incline = Math.min(steepest, mildest + (cycle - 1) * INCLINE_STEP);
+  while (incline > mildest && climbSpeed(burst, incline) < SLOWEST_CLIMB) incline -= INCLINE_STEP;
+  return incline;
+}
+
 /** Every speed of a run, from the speed of a 30-second burst. */
-export function speedsFor(kind: RunKind, burst: number): Speeds {
-  const fast = Math.min(FAST_LIMITS[1], Math.max(FAST_LIMITS[0], burst));
+export function speedsFor(kind: RunKind, burst: number, incline: number): Speeds {
+  const fast = withinLimits(burst);
   const flat: Speeds = {
     fast: roundHalf(kind === "long" ? fast * LONG_SHARE : fast),
     steady: roundHalf(fast * 0.78),
     jog: Math.max(6, roundHalf(fast * 0.65)),
     walk: WALK,
   };
-  return kind === "hill" ? { ...flat, fast: Math.max(6.5, roundHalf(fast * HILL_SHARE)), walk: HILL_WALK } : flat;
+  return kind === "hill" ? { ...flat, fast: climbSpeed(burst, incline), walk: HILL_WALK } : flat;
 }
 
 const WARM_UP: Stage = {
@@ -101,15 +119,26 @@ export function isShortRun(level: AdviceLevel | null): boolean {
   return level === "reduced" || level === "recover";
 }
 
-export function stagesFor(kind: RunKind, short: boolean): Stage[] {
+/** How much of a run to do. */
+export type RunSize = {
+  /** About half of it. */
+  short: boolean;
+  /** Rounds added to each half. Two of them make one more long interval. */
+  extra: number;
+  /** Incline of the climbs in percent. */
+  incline: number;
+};
+
+export function stagesFor(kind: RunKind, { short, extra, incline }: RunSize): Stage[] {
   if (kind === "long") {
     const parts: Part[] = [
       { pace: "fast", seconds: 240 },
       { pace: "jog", seconds: 180 },
     ];
-    return [WARM_UP, { title: "Quãng dài", rounds: short ? 2 : 4, incline: 0, parts }, COOL_DOWN];
+    return [WARM_UP, { title: "Quãng dài", rounds: short ? 2 : 4 + Math.floor(extra / 2), incline: 0, parts }, COOL_DOWN];
   }
-  const half = kind === "hill" ? { rounds: 6, incline: HILL_INCLINE, parts: CLIMB } : { rounds: 6, incline: 0, parts: HALF };
+  const rounds = 6 + (short ? 0 : extra);
+  const half = kind === "hill" ? { rounds, incline, parts: CLIMB } : { rounds, incline: 0, parts: HALF };
   return [
     kind === "hill" ? HILL_WARM_UP : WARM_UP,
     { title: "Hiệp 1", ...half },

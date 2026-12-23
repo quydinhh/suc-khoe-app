@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { addDays, weekStart } from "@/lib/dates";
 import { SESSIONS } from "@/lib/plan/sessions";
-import { EXERCISE_IDS } from "./exercises";
+import { cycleOn, type Cycle } from "./cycle";
+import { EXERCISE_IDS, type ExerciseId } from "./exercises";
 import { formatRest, formatTarget, mainPrescriptions, type Target } from "./guides";
 import { LOADS } from "./loads";
 import { loggableExercises, loggerSetup } from "./logger-options";
-import { liftTargets, usualChoice } from "./next";
+import { liftTargets, suggestFor, usualChoice } from "./next";
 import { estimatedMax, formatSets, mainSetsOnly, restsTaken, suggestNext, tonnage, warmupSets, type LoggedSet, type SetLog } from "./progression";
 import type { AdviceLevel } from "./readiness";
 
 const DAY = "2026-11-20";
+/** The first week of training. */
+const CYCLE = cycleOn(DAY, weekStart(DAY));
 const SQUAT: Target = { sets: 3, amount: [6, 8] };
 
 const sets = (kg: number | null, ...amounts: number[]): LoggedSet[] => amounts.map((amount) => ({ kg, amount, at: null }));
@@ -94,7 +98,7 @@ describe("warm-up sets", () => {
   it("are proposed again and do not change the suggestion", () => {
     const item = mainPrescriptions("strength_a")[0];
     const last = { ...log("2026-11-16", [warmup(20, 12), ...sets(65, 8, 8, 8)]), exercise: item.exercise, session: "strength_a" as const };
-    const [option] = loggerSetup(item, { day: DAY, history: [last], logged: [], level: null }).options;
+    const [option] = loggerSetup(item, { day: DAY, history: [last], logged: [], level: null, cycle: CYCLE }).options;
     expect(option).toMatchObject({ warmsUp: true, kg: 70, sets: 3, suggested: "70 kg (mỗi bên 25 kg), 3 hiệp × 6 lần" });
     expect(option.last).toBe(formatSets(sets(65, 8, 8, 8)));
   });
@@ -119,6 +123,50 @@ describe("set numbers", () => {
   });
 });
 
+describe("a training cycle", () => {
+  const [squat, , , pulldown] = mainPrescriptions("strength_a");
+  /** The cycle on `DAY` when that is in the given week of training. */
+  const at = (weeks: number): Cycle => cycleOn(DAY, addDays(weekStart(DAY), -7 * (weeks - 1)));
+  const done = (exercise: ExerciseId, day: string, kg: number, ...amounts: number[]) => ({ ...log(day, sets(kg, ...amounts)), exercise, session: "strength_a" as const });
+
+  it("works out the weight for a new rep range from the last one", () => {
+    const history = [done("back-squat", "2026-11-06", 100, 8, 8, 8)];
+    const strength = mainPrescriptions("strength_a", at(6))[0];
+    expect(strength.target).toMatchObject({ sets: 4, amount: [4, 6] });
+    expect(suggestFor(strength, "back-squat", { history, day: DAY, level: null, cycle: at(6) })).toMatchObject({ kind: "increase", kg: 105, sets: 4, amount: 4 });
+
+    const volume = mainPrescriptions("strength_a", at(11))[0];
+    const heavy = [done("back-squat", "2026-11-06", 110, 6, 6, 6, 6)];
+    expect(suggestFor(volume, "back-squat", { history: heavy, day: DAY, level: null, cycle: at(11) })).toMatchObject({ kind: "back_off", kg: 97.5, amount: 8 });
+  });
+
+  it("goes on as usual within a cycle", () => {
+    const history = [done("back-squat", "2026-11-16", 100, 8, 8, 8)];
+    expect(suggestFor(squat, "back-squat", { history, day: DAY, level: null, cycle: at(2) })).toMatchObject({ kind: "increase", kg: 105, amount: 6 });
+  });
+
+  it("keeps the weight and halves the sets in a light week, then goes on from the week before", () => {
+    const light = at(5);
+    const [item] = mainPrescriptions("strength_a", light);
+    const history = [done("back-squat", "2026-11-13", 100, 8, 8, 8)];
+    expect(suggestFor(item, "back-squat", { history, day: DAY, level: null, cycle: light })).toMatchObject({ kind: "lighter", kg: 100, sets: 2, amount: 6 });
+
+    // Two sets last week were the plan, not a setback.
+    const after = [done("back-squat", "2026-11-13", 100, 6, 6), done("back-squat", "2026-11-06", 100, 8, 8, 8)];
+    const [next] = mainPrescriptions("strength_a", at(6));
+    expect(suggestFor(next, "back-squat", { history: after, day: DAY, level: null, cycle: at(6) })).toMatchObject({ kg: 105, sets: 4 });
+  });
+
+  it("brings in the next accessory, unless another was picked in this cycle", () => {
+    const second = at(7);
+    const item = mainPrescriptions("strength_a", second)[3];
+    expect(pulldown.exercise).toBe("lat-pulldown");
+    expect(item).toMatchObject({ exercise: "close-grip-pulldown", alternatives: [{ exercise: "lat-pulldown" }, { exercise: "pull-up" }] });
+    expect(usualChoice(item, { history: [done("lat-pulldown", "2026-11-06", 50, 10)], cycle: second })).toBe("close-grip-pulldown");
+    expect(usualChoice(item, { history: [done("pull-up", "2026-11-13", 0, 8)], cycle: second })).toBe("pull-up");
+  });
+});
+
 describe("targets", () => {
   it("writes targets and rests", () => {
     expect(formatTarget(SQUAT)).toBe("3 × 6–8");
@@ -135,14 +183,14 @@ describe("targets", () => {
   it("lists the lifts done before with the variant used last", () => {
     const history = [{ ...log("2026-11-16", sets(100, 8, 8, 8)), exercise: "leg-press", session: "strength_a" }] as const;
     const [first] = mainPrescriptions("strength_a");
-    expect(usualChoice(first, history)).toBe("leg-press");
-    expect(liftTargets("strength_a", history, DAY, "full")).toMatchObject([{ exercise: "leg-press", suggestion: { kg: 110 } }]);
+    expect(usualChoice(first, { history, cycle: CYCLE })).toBe("leg-press");
+    expect(liftTargets("strength_a", { history, day: DAY, level: "full", cycle: CYCLE })).toMatchObject([{ exercise: "leg-press", suggestion: { kg: 110 } }]);
   });
 
   it("opens on the variant already logged today", () => {
     const [first] = mainPrescriptions("strength_a");
     const logged = [{ ...log(DAY, sets(50, 6)), exercise: "front-squat", session: "strength_a" }] as const;
-    const setup = loggerSetup(first, { day: DAY, history: [], logged, level: null });
+    const setup = loggerSetup(first, { day: DAY, history: [], logged, level: null, cycle: CYCLE });
     expect(setup).toMatchObject({ initial: "front-squat", rest: [120, 180] });
     expect(setup.options.map((option) => option.id)).toEqual(["back-squat", "front-squat", "leg-press"]);
   });

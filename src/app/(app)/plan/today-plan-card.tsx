@@ -13,7 +13,8 @@ import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import type { RunPlan } from "@/lib/training/conditioning";
 import { EXERCISES, type ExerciseId } from "@/lib/training/exercises";
-import { formatMinutes, formatTarget, GUIDES, mainPrescriptions } from "@/lib/training/guides";
+import type { Cycle } from "@/lib/training/cycle";
+import { formatMinutes, formatTarget, guideFor, mainPrescriptions } from "@/lib/training/guides";
 import { exerciseChoices } from "@/lib/training/next";
 import { formatKg } from "@/lib/training/progression";
 import type { Advice, Feeling } from "@/lib/training/readiness";
@@ -37,6 +38,7 @@ export type TodayLift = { exercise: ExerciseId; kg: number | null; sets: number;
 /** Today's session with its guide and the two things done most often: calling the day off and marking it finished. */
 export function TodayPlanCard({
   plan,
+  cycle,
   advice,
   feeling,
   lifts,
@@ -44,6 +46,7 @@ export function TodayPlanCard({
   results,
 }: {
   plan: TodayPlan;
+  cycle: Cycle;
   advice: Advice | null;
   feeling: Feeling | null;
   lifts: readonly TodayLift[];
@@ -52,8 +55,8 @@ export function TodayPlanCard({
   results: readonly ResultLine[];
 }) {
   const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
-  const guide = GUIDES[plan.session];
-  const items = plan.busy ? [] : mainPrescriptions(plan.session);
+  const guide = guideFor(plan.session, cycle);
+  const items = plan.busy ? [] : mainPrescriptions(plan.session, cycle);
   const strength = isStrength(plan.session);
   const trains = plan.session !== "rest" && !plan.busy && !plan.done;
   const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";

@@ -49,7 +49,7 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const [{ days, notes, advice, lifts, activities, logs }, analysis] = await Promise.all([coachToday(plan, checkin), getAnalysis(day)]);
+  const [{ days, cycle, notes, advice, lifts, activities, logs }, analysis] = await Promise.all([coachToday(plan, checkin), getAnalysis(day)]);
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
@@ -98,10 +98,11 @@ async function TodayContent() {
             done: plan.done,
             tomorrow: tomorrow?.session ?? null,
           }}
+          cycle={cycle}
           advice={advice}
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
-          run={cardio && cardio !== "football" ? planFor(cardio, activities, advice?.level) : null}
+          run={cardio && cardio !== "football" ? planFor(cardio, activities, cycle, advice?.level) : null}
           results={results}
         />
       ) : null}

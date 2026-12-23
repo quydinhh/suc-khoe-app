@@ -1,6 +1,7 @@
 import type { Session } from "@/lib/plan/sessions";
+import { isLightDay, type Cycle } from "./cycle";
 import type { ExerciseId } from "./exercises";
-import { mainPrescriptions, type Prescription } from "./guides";
+import { mainPrescriptions, targetFor, type Prescription } from "./guides";
 import { LOADS, platesPerSide } from "./loads";
 import { formatKg, suggestNext, type SetLog, type Suggestion } from "./progression";
 import type { AdviceLevel } from "./readiness";
@@ -12,33 +13,43 @@ export function exerciseChoices(item: Prescription): ExerciseId[] {
   return [item.exercise, ...(item.alternatives ?? []).map((alternative) => alternative.exercise)];
 }
 
-/** `history` holds days before `day`, newest first. */
-export function suggestFor(item: Prescription, exercise: ExerciseId, history: History, day: string, level: AdviceLevel | null): Suggestion {
-  // An alternative of another kind (a machine for a hold) cannot share the target, so it gets a plain one.
-  const load = LOADS[exercise];
-  const timed = item.target.unit === "seconds";
-  const target =
-    timed === (load.kind === "hold")
-      ? item.target
-      : timed
-        ? { sets: item.target.sets, amount: [10, 12] as const }
-        : { sets: item.target.sets, amount: [20, 30] as const, unit: "seconds" as const };
-  return suggestNext({ target, load, history: history.filter((log) => log.exercise === exercise), day, level });
+export type SuggestionContext = {
+  /** Days before `day`, newest first. */
+  history: History;
+  day: string;
+  level: AdviceLevel | null;
+  /** The cycle `day` falls in. */
+  cycle: Cycle;
+};
+
+export function suggestFor(item: Prescription, exercise: ExerciseId, { history, day, level, cycle }: SuggestionContext): Suggestion {
+  const logs = history.filter((log) => log.exercise === exercise);
+  const building = logs.filter((log) => !isLightDay(log.day, cycle));
+  const relevant = building.length > 0 ? building : logs;
+  const changed = item.main && relevant.length > 0 && relevant[0].day < cycle.start;
+  return suggestNext({
+    target: targetFor(exercise, item.target),
+    load: LOADS[exercise],
+    history: relevant,
+    day,
+    level,
+    phase: cycle.light ? "light" : changed ? "new" : null,
+  });
 }
 
-/** The variant done last time, or the prescribed exercise when it is new. */
-export function usualChoice(item: Prescription, history: History): ExerciseId {
+/** The variant done last time, or the prescribed exercise when it is new. An exercise that takes turns starts fresh every cycle. */
+export function usualChoice(item: Prescription, { history, cycle }: Pick<SuggestionContext, "history" | "cycle">): ExerciseId {
   const choices = exerciseChoices(item);
-  return history.find((log) => choices.includes(log.exercise))?.exercise ?? item.exercise;
+  return history.find((log) => choices.includes(log.exercise) && (!item.rotation || log.day >= cycle.start))?.exercise ?? item.exercise;
 }
 
 export type LiftTarget = { exercise: ExerciseId; suggestion: Suggestion };
 
 /** What to load for the main lifts of a session. Lifts without a history are left out. */
-export function liftTargets(session: Session, history: History, day: string, level: AdviceLevel | null): LiftTarget[] {
-  return mainPrescriptions(session).flatMap((item) => {
-    const exercise = usualChoice(item, history);
-    const suggestion = suggestFor(item, exercise, history, day, level);
+export function liftTargets(session: Session, context: SuggestionContext): LiftTarget[] {
+  return mainPrescriptions(session, context.cycle).flatMap((item) => {
+    const exercise = usualChoice(item, context);
+    const suggestion = suggestFor(item, exercise, context);
     return suggestion.kind === "first" ? [] : [{ exercise, suggestion }];
   });
 }
