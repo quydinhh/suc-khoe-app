@@ -6,7 +6,9 @@ import type { DailyCheckin } from "@/db/schema";
 import { listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
+import { getPlanDay } from "@/lib/plan/week";
 import { today } from "@/lib/today";
+import { TodayPlanCard } from "./plan/today-plan-card";
 
 export const metadata: Metadata = { title: "Hôm nay" };
 
@@ -26,13 +28,32 @@ export default function TodayPage() {
 async function TodayContent() {
   await requireOwner();
   const day = today();
-  const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
+  // The two plan reads run one after the other: the first may create this week's plan.
+  const [checkins, [plan, tomorrow]] = await Promise.all([
+    listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1))),
+    getPlanDay(day, day).then(async (current) => [current, await getPlanDay(addDays(day, 1), day)] as const),
+  ]);
   const todayCheckin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
 
   return (
     <>
       <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
+
+      {plan ? (
+        // Keyed by date so yesterday's status message is gone the next morning.
+        <TodayPlanCard
+          key={day}
+          plan={{
+            day,
+            session: plan.session,
+            coach: plan.coach,
+            busy: plan.busy,
+            done: plan.done,
+            tomorrow: tomorrow?.session ?? null,
+          }}
+        />
+      ) : null}
 
       <Card className="flex flex-col gap-4">
         <div className="flex items-center justify-between">

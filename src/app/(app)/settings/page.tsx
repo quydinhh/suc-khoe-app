@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
+import { requireOwner } from "@/lib/dal";
+import { getPlanSettings } from "@/lib/plan/week";
+import { PlanDefaultsForm } from "./plan-defaults-form";
 
 export const metadata: Metadata = { title: "Cài đặt" };
 
@@ -8,6 +12,13 @@ export default function SettingsPage() {
   return (
     <>
       <h1 className="text-2xl font-bold">Cài đặt</h1>
+
+      <Card className="flex flex-col gap-4">
+        <h2 className="font-semibold">Lịch tuần mặc định</h2>
+        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-xl bg-background" />}>
+          <PlanDefaults />
+        </Suspense>
+      </Card>
 
       <Card className="flex flex-col gap-2">
         <h2 className="font-semibold">Cài lên màn hình chính iPhone</h2>
@@ -28,4 +39,10 @@ export default function SettingsPage() {
       </Card>
     </>
   );
+}
+
+async function PlanDefaults() {
+  await requireOwner();
+  const defaults = await getPlanSettings();
+  return <PlanDefaultsForm defaults={defaults} />;
 }

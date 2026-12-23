@@ -4,16 +4,11 @@ import { db } from "@/db";
 import { planDays, planSettings, type PlanDay } from "@/db/schema";
 import { addDays, weekStart } from "@/lib/dates";
 import { DAYS_IN_WEEK, planWeek, weekNotes, type PlanDayInput, type PlanNote } from "./planner";
-import type { CoachDayMode, Session } from "./sessions";
+import type { PlanDefaults } from "./form";
+import type { Session } from "./sessions";
 
 /** How many weeks ahead of the current one can be planned and edited. */
 export const WEEKS_AHEAD = 3;
-
-export type PlanSettingsValues = {
-  defaultFootballDays: number[];
-  defaultCoachDays: number[];
-  coachDayMode: CoachDayMode;
-};
 
 export type WeekPlan = { monday: string; days: PlanDay[]; notes: PlanNote[] };
 
@@ -26,13 +21,13 @@ type Database = ReturnType<typeof db>;
 type Executor = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 /** The owner's usual week until they change it in settings: matches on Tuesday and Thursday. */
-const DEFAULT_SETTINGS: PlanSettingsValues = {
+const DEFAULT_SETTINGS: PlanDefaults = {
   defaultFootballDays: [1, 3],
   defaultCoachDays: [],
   coachDayMode: "normal",
 };
 
-export async function getPlanSettings(executor: Executor = db()): Promise<PlanSettingsValues> {
+export async function getPlanSettings(executor: Executor = db()): Promise<PlanDefaults> {
   const [row] = await executor.select().from(planSettings).limit(1);
   if (!row) return DEFAULT_SETTINGS;
   return {
@@ -86,7 +81,7 @@ function toPlannerDay(row: PlanDay, today: string): PlanDayInput {
   return { ...flags, locked: null };
 }
 
-async function createWeek(executor: Executor, monday: string, settings: PlanSettingsValues): Promise<void> {
+async function createWeek(executor: Executor, monday: string, settings: PlanDefaults): Promise<void> {
   const days: PlanDayInput[] = Array.from({ length: DAYS_IN_WEEK }, (_, index) => ({
     football: settings.defaultFootballDays.includes(index),
     coach: settings.defaultCoachDays.includes(index),
@@ -116,7 +111,7 @@ async function replanWeek(
   executor: Executor,
   monday: string,
   today: string,
-  settings: PlanSettingsValues,
+  settings: PlanDefaults,
 ): Promise<Replan | null> {
   const rows = await selectWeek(executor, monday);
   if (rows.length !== DAYS_IN_WEEK) return null;
@@ -214,7 +209,7 @@ export async function setCoachDays(monday: string, weekdays: readonly number[], 
 }
 
 /** Saves the defaults for new weeks and re-plans stored weeks, since the coaching rule may have changed. */
-export async function savePlanSettings(values: PlanSettingsValues, today: string): Promise<void> {
+export async function savePlanSettings(values: PlanDefaults, today: string): Promise<void> {
   await db().transaction(async (tx) => {
     await tx
       .insert(planSettings)

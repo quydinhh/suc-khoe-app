@@ -1,4 +1,4 @@
-import { isHighIntensity, isStrength, type CoachDayMode, type Session } from "./sessions";
+import { FREE_SESSIONS, isHighIntensity, isStrength, type CoachDayMode, type Session } from "./sessions";
 
 export const DAYS_IN_WEEK = 7;
 
@@ -55,8 +55,6 @@ const COST = {
 /** More than this many hard days in a row costs extra. */
 const MAX_HARD_STREAK = 3;
 
-const FREE_CHOICES: readonly Session[] = ["strength_a", "strength_b", "match_sim", "zone2", "rest"];
-
 /** What a day may hold, and whether the planner is the one choosing it. */
 function choicesFor(day: PlanDayInput, mode: CoachDayMode): { options: readonly Session[]; forced: boolean } {
   if (day.busy) return { options: ["rest"], forced: true };
@@ -64,7 +62,7 @@ function choicesFor(day: PlanDayInput, mode: CoachDayMode): { options: readonly 
   if (day.football) return { options: ["football"], forced: true };
   if (day.coach && mode === "none") return { options: ["rest"], forced: true };
   if (day.coach && mode === "light") return { options: ["zone2", "rest"], forced: false };
-  return { options: FREE_CHOICES, forced: false };
+  return { options: FREE_SESSIONS, forced: false };
 }
 
 function templateSlot(session: Session): (typeof TEMPLATE)[number] {

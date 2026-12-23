@@ -58,3 +58,8 @@ export function weekStart(day: string): string {
 export function formatDayShortVi(day: string): string {
   return formatDayVi(day).replace(",", "");
 }
+
+/** "23/12" for a YYYY-MM-DD day. */
+export function formatDayMonth(day: string): string {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+}

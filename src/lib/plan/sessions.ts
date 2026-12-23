@@ -2,12 +2,23 @@
 export const SESSIONS = ["strength_a", "strength_b", "football", "match_sim", "zone2", "rest"] as const;
 export type Session = (typeof SESSIONS)[number];
 
+/**
+ * Sessions that can go on any open day. A match is not one of them: it is
+ * booked on a day, not chosen for it.
+ */
+export const FREE_SESSIONS = ["strength_a", "strength_b", "match_sim", "zone2", "rest"] as const satisfies readonly Session[];
+export type FreeSession = (typeof FREE_SESSIONS)[number];
+
 /** How a coaching day affects the owner's own training. */
 export const COACH_DAY_MODES = ["normal", "light", "none"] as const;
 export type CoachDayMode = (typeof COACH_DAY_MODES)[number];
 
 export function isSession(value: unknown): value is Session {
   return typeof value === "string" && (SESSIONS as readonly string[]).includes(value);
+}
+
+export function isFreeSession(value: unknown): value is FreeSession {
+  return typeof value === "string" && (FREE_SESSIONS as readonly string[]).includes(value);
 }
 
 export function isCoachDayMode(value: unknown): value is CoachDayMode {
