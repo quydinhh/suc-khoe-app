@@ -39,10 +39,10 @@ export const COACH_DAY_MODE_LABEL: Record<CoachDayMode, string> = {
 };
 
 /** High-intensity work: a match or the run that replaces one. */
-export function isHighIntensity(session: Session): boolean {
+export function isHighIntensity(session: Session): session is "football" | "match_sim" {
   return session === "football" || session === "match_sim";
 }
 
-export function isStrength(session: Session): boolean {
+export function isStrength(session: Session): session is "strength_a" | "strength_b" {
   return session === "strength_a" || session === "strength_b";
 }
