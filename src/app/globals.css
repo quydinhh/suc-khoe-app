@@ -15,6 +15,11 @@
   --strength: #2f56c8;
   --intense: #b8480c;
   --easy: #0f7a55;
+  /* Speeds of a treadmill run. The same in both themes, and dark enough for white text on top. */
+  --pace-fast: #c2410c;
+  --pace-steady: #7c3aed;
+  --pace-jog: #2f6db5;
+  --pace-walk: #0f7a55;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -45,6 +50,10 @@
   --color-strength: var(--strength);
   --color-intense: var(--intense);
   --color-easy: var(--easy);
+  --color-pace-fast: var(--pace-fast);
+  --color-pace-steady: var(--pace-steady);
+  --color-pace-jog: var(--pace-jog);
+  --color-pace-walk: var(--pace-walk);
   /* System fonts: native look on iPhone and full Vietnamese diacritics. */
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

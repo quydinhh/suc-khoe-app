@@ -50,6 +50,8 @@ const TITLE: Record<AdviceLevel, string> = {
   recover: "Ưu tiên hồi phục",
 };
 
+const STEADY_TITLE = { easy: TITLE.full, intense: "Tập như lịch, giữ sức một chút" };
+
 const STRENGTH: Record<AdviceLevel, string> = {
   full: "Làm đủ giáo án ở RPE 7–8, theo mức tạ đề xuất ở từng bài.",
   steady: "Làm đủ giáo án, giữ mức tạ của lần trước và dừng ở RPE 7.",
@@ -65,9 +67,9 @@ const FOOTBALL: Record<AdviceLevel, string> = {
 };
 
 const MATCH_SIM: Record<AdviceLevel, string> = {
-  full: "Chạy đủ hai hiệp, đoạn nhanh ở RPE 8.",
-  steady: "Chạy đủ hai hiệp, đoạn nhanh ở RPE 7.",
-  reduced: "Chỉ chạy một hiệp rồi thả lỏng.",
+  full: "Chạy đủ bài theo tốc độ app đề xuất.",
+  steady: "Chạy đủ bài, app đã giảm tốc độ đi 0,5 km/h.",
+  reduced: "App đã rút bài còn một nửa và giảm 1 km/h.",
   recover: "Đổi hôm nay sang Zone 2 nhẹ hoặc nghỉ.",
 };
 
@@ -86,6 +88,7 @@ export function trainingAdvice(session: Session, state: MorningState): Advice | 
   const tone = GUIDES[session].tone;
   const text =
     tone === "strength" ? STRENGTH[level] : session === "football" ? FOOTBALL[level] : session === "match_sim" ? MATCH_SIM[level] : EASY[level];
-  const title = tone === "easy" && level === "steady" ? TITLE.full : TITLE[level];
+  // Only lifting has weights to hold back.
+  const title = level === "steady" && tone !== "strength" ? STEADY_TITLE[tone === "easy" ? "easy" : "intense"] : TITLE[level];
   return { level, title, text, offerEasy: level === "recover" && (tone === "strength" || session === "match_sim") };
 }

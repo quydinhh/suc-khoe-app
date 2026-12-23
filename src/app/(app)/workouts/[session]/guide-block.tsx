@@ -3,7 +3,7 @@ import { Chevron, Cues, ExerciseFrames, ExerciseRow, MuscleChips } from "@/compo
 import { TONE_CLASS } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { EXERCISES } from "@/lib/training/exercises";
-import { formatRest, formatTarget, type Block, type Interval, type Prescription, type Tone } from "@/lib/training/guides";
+import { formatRest, formatTarget, type Block, type Prescription, type Tone } from "@/lib/training/guides";
 import { loggerSetup, type LoggerContext } from "@/lib/training/logger-options";
 import type { SetsInput } from "./actions";
 import { SetLogger } from "./set-logger";
@@ -11,7 +11,7 @@ import { SetLogger } from "./set-logger";
 /** Given when the session can be logged: a strength session today or on an earlier day. */
 export type Logging = LoggerContext & { session: SetsInput["session"]; live: boolean };
 
-/** One part of a session: a checklist of steps, a set of exercises or an interval run. */
+/** One part of a session: a checklist of steps or a set of exercises. */
 export function GuideBlock({ block, tone, logging }: { block: Block; tone: Tone; logging: Logging | null }) {
   if (block.kind === "exercises") {
     // The main lifts get full cards. Extras stay folded so they do not bury the program.
@@ -47,21 +47,17 @@ export function GuideBlock({ block, tone, logging }: { block: Block; tone: Tone;
   return (
     <Card className="flex flex-col gap-3">
       <BlockHeading block={block} />
-      {block.kind === "steps" ? (
-        <ul className="divide-y divide-border">
-          {block.steps.map((step) => (
-            <li key={step.name} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-              <span>
-                <span className="font-medium">{step.name}</span>
-                {step.detail ? <span className="block text-muted">{step.detail}</span> : null}
-              </span>
-              <span className="max-w-[45%] shrink-0 text-right text-muted">{step.dose}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <IntervalProfile rounds={block.rounds} intervals={block.intervals} tone={tone} />
-      )}
+      <ul className="divide-y divide-border">
+        {block.steps.map((step) => (
+          <li key={step.name} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+            <span>
+              <span className="font-medium">{step.name}</span>
+              {step.detail ? <span className="block text-muted">{step.detail}</span> : null}
+            </span>
+            <span className="max-w-[45%] shrink-0 text-right text-muted">{step.dose}</span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -154,37 +150,5 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
       </summary>
       {children}
     </details>
-  );
-}
-
-/** The run drawn as bars: width is time, height is effort. */
-function IntervalProfile({ rounds, intervals, tone }: { rounds: number; intervals: readonly Interval[]; tone: Tone }) {
-  const color = TONE_CLASS[tone];
-  return (
-    <>
-      <div role="img" aria-label={`${rounds} vòng, mỗi vòng gồm ${intervals.map((i) => `${i.name} ${formatRest(i.seconds)}`).join(", ")}`} className="flex h-20 items-end gap-1">
-        {Array.from({ length: rounds }, (_, round) => (
-          <div key={round} className="flex h-full flex-1 items-end gap-px">
-            {intervals.map((interval) => (
-              <span
-                key={interval.name}
-                className={`rounded-t-sm ${color.bar}`}
-                style={{ flexGrow: interval.seconds, height: `${interval.effort * 10}%`, opacity: 0.25 + interval.effort * 0.09 }}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      <ul className="grid grid-cols-3 gap-2 text-sm">
-        {intervals.map((interval) => (
-          <li key={interval.name}>
-            <span className="block font-semibold">{interval.name}</span>
-            <span className="text-muted">
-              {formatRest(interval.seconds)}, RPE {interval.effort}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

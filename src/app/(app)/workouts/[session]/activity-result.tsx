@@ -5,7 +5,9 @@ import { RunTargets } from "@/components/run-targets";
 import { Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
-import { planFor, reviewWorkout } from "@/lib/training/conditioning";
+import { planFor, planSimulation, reviewWorkout } from "@/lib/training/conditioning";
+import type { AdviceLevel } from "@/lib/training/readiness";
+import { RunPlanCard } from "./run-plan-card";
 
 const STATS: readonly ActivityKey[] = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "topSpeed", "aerobicEffect", "anaerobicEffect", "recoveryHours"];
 
@@ -15,6 +17,7 @@ export function ActivitySection({
   session,
   workouts,
   today,
+  level,
 }: {
   /** Null for the guide without a date. */
   day: string | null;
@@ -22,13 +25,19 @@ export function ActivitySection({
   /** Up to and including `day`, newest first. */
   workouts: readonly Activity[];
   today: string;
+  /** This morning's advice, when `day` is today. */
+  level: AdviceLevel | null;
 }) {
   const saved = workouts.find((workout) => workout.day === day && workout.session === session);
-  const plan = planFor(session, workouts);
+  const plan = session === "match_sim" ? null : planFor(session, workouts);
+  // Speeds come first before a run and last after it.
+  const simulation = session === "match_sim" ? planSimulation(workouts, saved ? null : level) : null;
+  const run = simulation ? <RunPlanCard key={simulation.kind} simulation={simulation} done={saved !== undefined} day={day ?? today} today={today} /> : null;
   const edit = `/activity?session=${session}&day=${day}`;
 
   return (
     <>
+      {saved ? null : run}
       {saved ? (
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
@@ -53,6 +62,8 @@ export function ActivitySection({
           </Link>
         </Card>
       ) : null}
+
+      {saved ? run : null}
 
       {plan ? (
         <Card className="flex flex-col gap-3">

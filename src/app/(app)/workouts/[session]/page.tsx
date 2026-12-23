@@ -90,7 +90,7 @@ async function Workout({ params, searchParams }: Props) {
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
-      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} /> : null}
+      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} level={advice?.level ?? null} /> : null}
 
       {day === null && session !== "rest" ? (
         <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface font-semibold text-accent">

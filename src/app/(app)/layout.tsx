@@ -1,5 +1,6 @@
 import { BottomNav } from "@/components/bottom-nav";
 import { RestTimerBar } from "@/components/rest-timer-bar";
+import { RunScreen } from "@/components/run-screen";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -9,6 +10,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       </main>
       <RestTimerBar />
       <BottomNav />
+      <RunScreen />
     </>
   );
 }

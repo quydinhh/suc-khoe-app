@@ -91,7 +91,7 @@ async function TodayContent() {
           }}
           advice={advice}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
-          run={cardio && cardio !== "football" ? planFor(cardio, activities) : null}
+          run={cardio && cardio !== "football" ? planFor(cardio, activities, advice?.level) : null}
           results={results}
         />
       ) : null}

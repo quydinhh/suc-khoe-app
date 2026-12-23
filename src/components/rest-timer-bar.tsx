@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { beep, extendRest, isOver, stopRest, useRest, type Rest } from "@/lib/rest-timer";
+import { extendRest, isOver, stopRest, useRest, type Rest } from "@/lib/rest-timer";
+import { beep } from "@/lib/sound";
+import { clock } from "@/lib/training/run";
+import { useKeepAwake } from "@/lib/use-keep-awake";
 
 /** The running rest above the tab bar, on every screen. */
 export function RestTimerBar() {
@@ -17,10 +20,6 @@ export function RestTimerBar() {
   );
 }
 
-function clock(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 function Countdown({ rest }: { rest: Rest }) {
   const [now, setNow] = useState(() => Date.now());
   const [beeped, setBeeped] = useState(() => Date.now() >= rest.endsAt);
@@ -32,7 +31,7 @@ function Countdown({ rest }: { rest: Rest }) {
       setBeeped(true);
       // Coming back to the app long after the end is no reason to beep.
       if (instant - rest.endsAt < 5000) {
-        beep();
+        beep("done");
         navigator.vibrate?.([200, 100, 200]);
       }
     }
@@ -88,30 +87,4 @@ function TimerButton({ onClick, children }: { onClick: () => void; children: str
       {children}
     </button>
   );
-}
-
-/** Keeps the screen on while resting: a locked phone cannot beep. */
-function useKeepAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    let active = true;
-    async function acquire() {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const sentinel = await navigator.wakeLock?.request("screen");
-        if (active) lock = sentinel ?? null;
-        else void sentinel?.release();
-      } catch {
-        // Refused in low power mode, for example. The countdown works without it.
-      }
-    }
-    void acquire();
-    // The browser drops the lock whenever the app goes to the background.
-    document.addEventListener("visibilitychange", acquire);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", acquire);
-      void lock?.release();
-    };
-  }, []);
 }

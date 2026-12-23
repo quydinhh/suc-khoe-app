@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
 import { dailyNotes, recoveryLeft, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
-import { heartBand, peakHr, planFor, reviewWorkout, type Workout } from "./conditioning";
+import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Workout } from "./conditioning";
 import { liftHistories } from "./lifts";
 import { resultLines } from "./results";
 
@@ -40,9 +40,9 @@ describe("workout review", () => {
   });
 
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
-    expect(planFor("match_sim", [MATCH, EASY_RUN])?.targets[0].value).toBe("khoảng 10 km/h");
-    expect(planFor("match_sim", [MATCH, HARD_RUN])?.title).toBe("4 × 4 phút");
-    expect(planFor("match_sim", [])?.targets).toEqual([]);
+    expect(planSimulation([MATCH, EASY_RUN])).toMatchObject({ kind: "bursts", burst: 10 });
+    expect(planSimulation([MATCH, HARD_RUN]).kind).toBe("long");
+    expect(planFor("match_sim", [MATCH, EASY_RUN])?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
   });
 
   it("takes easy running and match targets from the peak", () => {

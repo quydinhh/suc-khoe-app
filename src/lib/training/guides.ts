@@ -32,13 +32,9 @@ export type Prescription = {
   alternatives?: readonly Alternative[];
 };
 
-/** One stretch of an interval run. Effort is RPE on a 1–10 scale. */
-export type Interval = { name: string; seconds: number; effort: number };
-
 export type Block =
   | { kind: "steps"; title: string; meta?: string; note?: string; steps: readonly Step[] }
-  | { kind: "exercises"; title: string; meta?: string; note?: string; items: readonly Prescription[] }
-  | { kind: "intervals"; title: string; meta?: string; note?: string; rounds: number; intervals: readonly Interval[] };
+  | { kind: "exercises"; title: string; meta?: string; note?: string; items: readonly Prescription[] };
 
 export type Source = { text: string; url: string };
 
@@ -366,51 +362,11 @@ export const GUIDES: Record<Session, SessionGuide> = {
   match_sim: {
     tone: "intense",
     load: 3,
-    minutes: [40, 45],
-    effort: "RPE 8 ở đoạn nhanh",
+    minutes: [40, 50],
+    effort: "Nặng, thở gấp ở đoạn nhanh",
     goal: "Thay cho trận đấu: chạy nhanh ngắn, hồi chưa hết rồi chạy tiếp, giống nhịp sân 5.",
     focus: ["Sức bền tốc độ", "Hồi phục nhanh"],
     blocks: [
-      {
-        kind: "steps",
-        title: "Khởi động",
-        meta: "8 phút",
-        steps: [
-          { name: "Đi bộ nhanh rồi chạy nhẹ", dose: "6 phút", detail: "Đặt máy ở độ dốc 1%." },
-          { name: "Chạy tăng tốc", dose: "3 × 15 giây", detail: "Nghỉ 30 giây giữa các lần." },
-        ],
-      },
-      {
-        kind: "intervals",
-        title: "Hai hiệp đấu",
-        meta: "2 × 12 phút",
-        note: "Mỗi hiệp chạy 6 vòng, nghỉ 3 phút giữa hai hiệp. Máy tăng tốc chậm thì nâng độ dốc lên 4–6% ở đoạn nhanh.",
-        rounds: 6,
-        intervals: [
-          { name: "Nhanh", seconds: 30, effort: 8 },
-          { name: "Vừa", seconds: 45, effort: 6 },
-          { name: "Đi bộ", seconds: 45, effort: 3 },
-        ],
-      },
-      {
-        kind: "intervals",
-        title: "Bài đổi: 4 × 4 phút",
-        meta: "25 phút",
-        note: "Dùng xen kẽ với hai hiệp đấu ở trên, mỗi buổi chỉ chọn một bài. Từ phút thứ hai của mỗi quãng, nhịp tim nên ở 90–95% mức cao nhất.",
-        rounds: 4,
-        intervals: [
-          { name: "Nhanh", seconds: 240, effort: 9 },
-          { name: "Chạy chậm", seconds: 180, effort: 4 },
-        ],
-      },
-      {
-        kind: "steps",
-        title: "Tăng dần",
-        steps: [
-          { name: "Hoàn thành đủ và còn sức", dose: "tuần sau thêm 1 vòng mỗi hiệp" },
-          { name: "Đoạn nhanh cuối bị hụt", dose: "giữ nguyên hoặc giảm tốc độ một nấc" },
-        ],
-      },
       {
         kind: "exercises",
         title: "Bổ trợ sau khi chạy",
@@ -422,12 +378,9 @@ export const GUIDES: Record<Session, SessionGuide> = {
       },
       {
         kind: "steps",
-        title: "Thả lỏng",
-        meta: "5 phút",
-        steps: [
-          { name: "Đi bộ", dose: "3 phút" },
-          { name: "Giãn bắp chân, đùi sau", dose: "45 giây mỗi bên" },
-        ],
+        title: "Giãn cơ",
+        meta: "3 phút",
+        steps: [{ name: "Bắp chân, đùi sau", dose: "45 giây mỗi bên" }],
       },
     ],
     sources: [

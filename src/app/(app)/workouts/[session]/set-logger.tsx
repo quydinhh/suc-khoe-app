@@ -5,7 +5,8 @@ import type { ExerciseId } from "@/lib/training/exercises";
 import type { LoggerOption, LoggerSetup } from "@/lib/training/logger-options";
 import { platesPerSide } from "@/lib/training/loads";
 import { formatKg, MAX_SETS, restsTaken, warmupSets } from "@/lib/training/progression";
-import { startRest, stopRest, unlockSound } from "@/lib/rest-timer";
+import { startRest, stopRest } from "@/lib/rest-timer";
+import { unlockSound } from "@/lib/sound";
 import { saveSets, type SetsInput } from "./actions";
 
 /** A row of the set table. `done` rows are saved; the others are only proposals. */

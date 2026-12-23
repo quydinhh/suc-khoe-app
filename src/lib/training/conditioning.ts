@@ -1,5 +1,19 @@
 import type { ActivityMetrics, CardioSession } from "@/lib/activity-form";
-import { formatNumberVi } from "@/lib/activity-form";
+import type { AdviceLevel } from "./readiness";
+import {
+  DEFAULT_FAST,
+  formatSpeed,
+  isShortRun,
+  PACES,
+  PACE_TEXT,
+  roundHalf,
+  RUN_TITLE,
+  speedsFor,
+  stagesFor,
+  timeline,
+  totalSeconds,
+  type RunKind,
+} from "./run";
 
 export type Workout = ActivityMetrics & { day: string; session: CardioSession; startTime: string | null; effort: number | null };
 
@@ -13,6 +27,10 @@ export const EASY_BAND = [0.6, 0.75] as const;
 export const INTERVAL_BAND = [0.9, 0.95] as const;
 /** Where the heart rate should end up in a run that replaces a match. */
 export const MATCH_BAND = [MATCH_SHARE, 0.95] as const;
+export const PULSE_LABEL: Record<RunKind, string> = {
+  bursts: "Nhịp tim cuối mỗi hiệp",
+  long: "Nhịp tim từ phút thứ 2",
+};
 /** Minutes at or above the lactate threshold that make a run count as match-like. */
 const MATCH_LIKE_MINUTES = 12;
 
@@ -106,48 +124,75 @@ export type RunPlan = {
   targets: { label: string; value: string }[];
 };
 
-const roundHalf = (value: number) => Math.round(value * 2) / 2;
+/** The next treadmill run in place of a match. */
+export type Simulation = {
+  kind: RunKind;
+  /** Speed of a 30-second burst in km/h. Every other speed follows from it. */
+  burst: number;
+  /** Cut in half because of a poor morning. */
+  short: boolean;
+  reason: string;
+  /** Heart rate to end up at, per kind of run. Null without a match or hard run to go by. */
+  pulse: Record<RunKind, string> | null;
+};
+
+/** How much slower to run than on a good day, in km/h. */
+const EASING: Record<AdviceLevel, number> = { full: 0, steady: 0.5, reduced: 1, recover: 1 };
+const EASING_TEXT: Record<AdviceLevel, string> = {
+  full: "",
+  steady: " Hôm nay giảm 0,5 km/h vì cơ thể ở mức trung bình.",
+  reduced: " Hôm nay cơ thể chưa sẵn sàng: rút ngắn bài và giảm 1 km/h.",
+  recover: " Hôm nay nên nghỉ. Nếu vẫn chạy thì dùng bài ngắn này.",
+};
 
 /**
- * The next treadmill run in place of a match. It alternates between short
- * bursts and four-minute intervals, and the bursts get faster until a run is
- * as hard on the heart as a match. `workouts` are newest first.
+ * Alternates between short bursts and four-minute intervals once a run is as
+ * hard on the heart as a match, and gets faster until then. `workouts` are
+ * newest first, `level` is this morning's advice for a run today.
  */
-export function planSimulation(workouts: readonly Workout[]): RunPlan {
+export function planSimulation(workouts: readonly Workout[], level: AdviceLevel | null = null): Simulation {
   const peak = peakHr(workouts);
   const runs = workouts.filter((w) => w.session === "match_sim");
   const last = runs[0];
-  const pulse = peak === null ? null : heartBand(peak, MATCH_BAND);
-
   const lastWasHard = last ? isMatchLike(last, peak, hardMinutes(last)) : false;
-  if (last && lastWasHard && runs.length % 2 === 1) {
-    const band = peak === null ? null : heartBand(peak, INTERVAL_BAND);
-    return {
-      title: "4 × 4 phút",
-      text: "Lần trước biến tốc đã đủ nặng, lần này đổi sang quãng dài để nâng sức bền. Mỗi quãng 4 phút, đi bộ hoặc chạy chậm 3 phút giữa các quãng.",
-      targets: [
-        ...(band ? [{ label: "Nhịp tim từ phút thứ 2", value: `${band[0]}–${band[1]}` }] : []),
-        { label: "Độ dốc", value: "1–3%" },
-      ],
-    };
-  }
-
-  const speed = last?.topSpeed ? roundHalf(last.topSpeed + (lastWasHard ? 0.5 : 1)) : null;
   const strained = (last?.effort ?? 0) >= 10;
-  const text = !last
-    ? "Chọn tốc độ mà cuối đoạn nhanh chỉ nói được vài từ. Chạy xong gửi ảnh, lần sau app chỉnh tốc độ cho bạn."
-    : strained
-      ? "Lần trước bạn đã kiệt sức, nên giữ tốc độ cũ và chạy cho đủ vòng."
-      : lastWasHard
-        ? "Lần trước đủ nặng. Tăng nhẹ tốc độ đoạn nhanh, hoặc giữ tốc độ và thêm một vòng mỗi hiệp."
-        : "Lần trước còn nhẹ so với trận thật, nên đoạn nhanh cần nhanh hơn. Máy tăng tốc chậm thì nâng độ dốc lên 4–6%.";
-  const fast = strained && last?.topSpeed ? roundHalf(last.topSpeed) : speed;
+  const kind = lastWasHard && runs.length % 2 === 1 ? "long" : "bursts";
+
+  // Four-minute intervals are slower, so the run before still counts.
+  const best = Math.max(0, ...runs.slice(0, 2).map((w) => w.topSpeed ?? 0));
+  const step = strained ? 0 : lastWasHard ? 0.5 : 1;
+  const planned = best > 0 ? roundHalf(best + step) : DEFAULT_FAST;
+
+  const reason =
+    best === 0
+      ? "Tốc độ khởi điểm. Gửi ảnh buổi chạy để app chỉnh theo sức bạn."
+      : strained
+        ? "Lần trước kiệt sức, nên giữ tốc độ cũ."
+        : kind === "long"
+          ? "Lần trước đã đủ nặng, lần này đổi sang quãng dài."
+          : lastWasHard
+            ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h."
+            : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
+
   return {
-    title: "Biến tốc 2 hiệp × 6 vòng",
-    text,
+    kind,
+    burst: planned - (level ? EASING[level] : 0),
+    short: isShortRun(level),
+    reason: reason + (level ? EASING_TEXT[level] : ""),
+    pulse: peak === null ? null : { bursts: heartBand(peak, MATCH_BAND).join("–"), long: heartBand(peak, INTERVAL_BAND).join("–") },
+  };
+}
+
+function simulationPlan({ kind, burst, short, reason, pulse }: Simulation): RunPlan {
+  const speeds = speedsFor(kind, burst);
+  const segments = timeline(stagesFor(kind, short));
+  const used = PACES.filter((pace) => segments.some((segment) => segment.pace === pace));
+  return {
+    title: `${RUN_TITLE[kind]}, ${Math.round(totalSeconds(segments) / 60)} phút`,
+    text: reason,
     targets: [
-      ...(fast ? [{ label: "Đoạn nhanh 30 giây", value: `khoảng ${formatNumberVi(fast)} km/h` }] : []),
-      ...(pulse ? [{ label: "Nhịp tim cuối mỗi hiệp", value: `${pulse[0]}–${pulse[1]}` }] : []),
+      ...used.map((pace) => ({ label: PACE_TEXT[pace].name, value: `${formatSpeed(speeds[pace])} km/h` })),
+      ...(pulse ? [{ label: PULSE_LABEL[kind], value: pulse[kind] }] : []),
     ],
   };
 }
@@ -181,7 +226,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
 }
 
 /** The numbers that belong to a session's next run or, for a match, to the runs around it. `workouts` are newest first. */
-export function planFor(session: CardioSession, workouts: readonly Workout[]): RunPlan | null {
+export function planFor(session: CardioSession, workouts: readonly Workout[], level: AdviceLevel | null = null): RunPlan | null {
   if (session === "football") return planFromMatch(workouts);
-  return session === "match_sim" ? planSimulation(workouts) : planEasy(workouts);
+  return session === "match_sim" ? simulationPlan(planSimulation(workouts, level)) : planEasy(workouts);
 }
