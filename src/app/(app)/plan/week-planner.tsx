@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
-import { ResultList } from "@/components/result-list";
+import { SessionResultView } from "@/components/session-result";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
@@ -12,7 +12,7 @@ import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
-import type { ResultLine } from "@/lib/training/results";
+import type { SessionResult } from "@/lib/training/results";
 import { planAction } from "./actions";
 import { WeekOverview } from "./week-overview";
 
@@ -28,7 +28,7 @@ export type PlannerDay = {
   /** Today or earlier: a session on it can be marked finished. */
   reached: boolean;
   /** What was lifted or run. */
-  results: ResultLine[];
+  result: SessionResult | null;
 };
 
 const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -178,8 +178,8 @@ function DayCard({
           </span>
         ) : null}
 
-        {day.results.length > 0 ? (
-          <ResultList lines={day.results} />
+        {day.result ? (
+          <SessionResultView result={day.result} />
         ) : exercises.length > 0 ? (
           <span className="grid grid-cols-5 gap-2">
             {exercises.slice(0, PREVIEW).map((id) => (
@@ -216,8 +216,8 @@ function DayCard({
   );
 }
 
-function recordLabel({ session, results }: PlannerDay): string {
-  if (results.length > 0) return "Xem và sửa";
+function recordLabel({ session, result }: PlannerDay): string {
+  if (result) return "Xem và sửa";
   if (isStrength(session)) return "Ghi số kí, số lần";
   return session === "football" ? "Gửi ảnh trận đấu" : "Gửi ảnh buổi chạy";
 }

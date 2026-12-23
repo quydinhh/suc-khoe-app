@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { ExerciseThumb } from "@/components/exercise";
-import { ResultList } from "@/components/result-list";
+import { SessionResultView } from "@/components/session-result";
 import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
@@ -18,7 +18,7 @@ import { formatMinutes, formatTarget, guideFor, mainPrescriptions } from "@/lib/
 import { exerciseChoices } from "@/lib/training/next";
 import { formatKg } from "@/lib/training/progression";
 import type { Advice, Feeling } from "@/lib/training/readiness";
-import type { ResultLine } from "@/lib/training/results";
+import type { SessionResult } from "@/lib/training/results";
 import { planAction } from "./actions";
 import { FeelingButtons } from "./feeling-buttons";
 
@@ -43,7 +43,7 @@ export function TodayPlanCard({
   feeling,
   lifts,
   run,
-  results,
+  result,
 }: {
   plan: TodayPlan;
   cycle: Cycle;
@@ -52,14 +52,14 @@ export function TodayPlanCard({
   lifts: readonly TodayLift[];
   run: RunPlan | null;
   /** What has been recorded of the session so far. */
-  results: readonly ResultLine[];
+  result: SessionResult | null;
 }) {
   const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
   const guide = guideFor(plan.session, cycle);
   const items = plan.busy ? [] : mainPrescriptions(plan.session, cycle);
   const strength = isStrength(plan.session);
   const trains = plan.session !== "rest" && !plan.busy && !plan.done;
-  const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : results.length > 0 ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";
+  const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : result ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";
 
   return (
     <Card className="flex flex-col gap-4">
@@ -83,10 +83,10 @@ export function TodayPlanCard({
       </div>
 
       {advice ? <AdviceNote advice={advice} /> : null}
-      {trains && results.length === 0 ? <FeelingButtons feeling={feeling} /> : null}
+      {trains && !result ? <FeelingButtons feeling={feeling} /> : null}
 
-      {results.length > 0 ? (
-        <ResultList lines={results} />
+      {result ? (
+        <SessionResultView result={result} />
       ) : items.length > 0 ? (
         <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1" aria-label="Bài tập trong buổi">
           {items.map((item) => {

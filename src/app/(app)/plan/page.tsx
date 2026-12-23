@@ -9,7 +9,7 @@ import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, lastEditableMonday } from "@/lib/plan/week";
 import { today } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
-import { resultLines } from "@/lib/training/results";
+import { sessionResult } from "@/lib/training/results";
 import { CycleCard } from "./cycle-card";
 import { WeekPlanner, type PlannerDay } from "./week-planner";
 
@@ -61,7 +61,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
     done: row.done,
     isToday: row.day === now,
     reached: row.day <= now,
-    results: resultLines(row, logs, activities),
+    result: sessionResult(row, logs, activities),
   }));
 
   return (

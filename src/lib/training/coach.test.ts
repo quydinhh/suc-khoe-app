@@ -4,7 +4,7 @@ import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type Co
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
-import { resultLines } from "./results";
+import { sessionResult } from "./results";
 
 const EMPTY = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, null])) as ActivityMetrics;
 
@@ -98,11 +98,18 @@ describe("week numbers", () => {
 
   it("shows results in program order and lifts from old to new", () => {
     const plank: ExerciseSetLog = { day: "2026-11-16", exercise: "plank", session: "strength_a", rir: null, sets: [{ kg: null, amount: 45, at: null }] };
-    expect(resultLines(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual([
-      { label: "Barbell Back Squat", value: "60\u00a0kg\u00a0×\u00a08, 8" },
-      { label: "Plank", value: "45 giây" },
-    ]);
-    expect(resultLines(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual([{ label: null, value: "6,5 km · 60 phút · nhịp tim 160" }]);
+    expect(sessionResult(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual({
+      kind: "lifts",
+      lifts: [
+        { exercise: "back-squat", held: false, sets: [{ kg: 60, amount: 8 }, { kg: 60, amount: 8 }] },
+        { exercise: "plank", held: true, sets: [{ kg: null, amount: 45 }] },
+      ],
+    });
+    expect(sessionResult(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual({
+      kind: "activity",
+      stats: [{ value: "6,5", unit: "km" }, { value: "60", unit: "phút" }, { value: "160", unit: "nhịp/phút" }],
+    });
+    expect(sessionResult(DAYS[0], [], [])).toBeNull();
     const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
     expect(lift).toMatchObject({ basis: "max", trend: [70, 76] });
   });

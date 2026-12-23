@@ -16,7 +16,7 @@ import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
 import { getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
-import { resultLines } from "@/lib/training/results";
+import { sessionResult } from "@/lib/training/results";
 import { today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
@@ -55,7 +55,7 @@ async function TodayContent() {
   const unresolved =
     yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && isEditableDay(yesterday.day, day) ? yesterday : null;
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
-  const results = plan ? resultLines(plan, logs, activities) : [];
+  const result = plan ? sessionResult(plan, logs, activities) : null;
   const metrics = checkin ? metricsOf(checkin) : [];
 
   return (
@@ -65,7 +65,7 @@ async function TodayContent() {
       <QuickUpdate
         today={day}
         needsNumbers={!hasWatchNumbers(checkin)}
-        workout={cardio && results.length === 0 ? cardio : null}
+        workout={cardio && !result ? cardio : null}
       />
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
@@ -103,7 +103,7 @@ async function TodayContent() {
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
           run={cardio && cardio !== "football" ? planFor(cardio, activities, cycle, advice?.level) : null}
-          results={results}
+          result={result}
         />
       ) : null}
 
