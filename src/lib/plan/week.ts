@@ -207,6 +207,26 @@ export async function updateDay(day: string, patch: DayPatch, today: string): Pr
   });
 }
 
+/**
+ * Does the session of a later day today instead and re-plans around it. The
+ * later day is open again, so the planner may give it anything, including the
+ * same session when its week is still short of it.
+ */
+export async function bringForward(session: Session, from: string, today: string): Promise<void> {
+  await getWeek(weekStart(from), today);
+  await db().transaction(async (tx) => {
+    await tx
+      .update(planDays)
+      .set({ manual: false, updatedAt: sql`now()` })
+      .where(and(eq(planDays.day, from), eq(planDays.session, session)));
+    await tx
+      .update(planDays)
+      .set({ busy: false, manual: true, session, updatedAt: sql`now()` })
+      .where(eq(planDays.day, today));
+    await replanFrom(tx, weekStart(today), today);
+  });
+}
+
 /** The session to suggest when the owner wants to train on a day the plan leaves free. */
 export async function suggestTraining(day: string, today: string): Promise<Session> {
   const monday = weekStart(day);

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { Chevron } from "@/components/exercise";
 import { PACE_COLOR } from "@/components/pace";
@@ -58,19 +57,11 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
         <p className="text-sm text-muted">{kind === simulation.kind ? simulation.reason : RUN_TEXT[kind].aim}</p>
       </div>
 
-      {done || day < today ? null : day === today ? (
+      {!done && day === today ? (
         <PrimaryButton type="button" onClick={start}>
           Bắt đầu chạy
         </PrimaryButton>
-      ) : (
-        // Today's page fits the speeds to how today is going.
-        <Link
-          href={`/workouts/match_sim?day=${today}`}
-          className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
-        >
-          Chạy luôn hôm nay
-        </Link>
-      )}
+      ) : null}
 
       <details ref={others} className="group/others -my-2 rounded-xl">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">

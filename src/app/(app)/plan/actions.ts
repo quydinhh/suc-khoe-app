@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/dal";
-import { formatDayShortVi, weekdayIndex } from "@/lib/dates";
+import { formatDayShortVi, isIsoDay, weekdayIndex } from "@/lib/dates";
 import { describeChanges } from "@/lib/plan/changes";
 import { parsePlanDefaults, parsePlanOp, type PlanOp } from "@/lib/plan/form";
-import { SESSION_LABEL } from "@/lib/plan/sessions";
+import { isFreeSession, SESSION_LABEL } from "@/lib/plan/sessions";
 import {
+  bringForward,
   getPlanDay,
   isEditableDay,
   savePlanSettings,
@@ -100,6 +102,24 @@ export async function planAction(_prev: PlanActionState, formData: FormData): Pr
 
   if (result.errors.length === 0) refreshPlanViews();
   return result;
+}
+
+/** Trains a later day's session today, then opens it. Returns only when that is not possible. */
+export async function trainEarly(_prev: { error: string | null }, formData: FormData): Promise<{ error: string | null }> {
+  await requireOwner();
+  const session = formData.get("session");
+  const from = formData.get("from");
+  const now = today();
+  if (!isFreeSession(session) || session === "rest" || typeof from !== "string" || !isIsoDay(from) || from <= now || !isEditableDay(from, now)) {
+    return { error: "Không đổi được buổi này. Tải lại trang rồi thử lại." };
+  }
+  const row = await getPlanDay(now, now);
+  if (row?.done) return { error: `Hôm nay đã tập ${SESSION_LABEL[row.session]} rồi.` };
+  if (row?.football) return { error: "Hôm nay có trận đá banh. Bỏ trận trong Lịch tuần trước." };
+
+  await bringForward(session, from, now);
+  refreshPlanViews();
+  redirect(`/workouts/${session}?day=${now}&from=${from}`);
 }
 
 export type PlanDefaultsState = { saved: boolean; errors: string[] };

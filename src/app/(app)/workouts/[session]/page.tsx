@@ -7,9 +7,9 @@ import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
 import { isCardioSession } from "@/lib/activity-form";
 import { getCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
-import { addDays, formatDayVi, isIsoDay } from "@/lib/dates";
-import { isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
-import { listPlanDays } from "@/lib/plan/week";
+import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
+import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
+import { isEditableDay, listPlanDays } from "@/lib/plan/week";
 import { listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
 import { GUIDES, formatMinutes } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
@@ -18,6 +18,7 @@ import { today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
 import { SetEntries } from "./set-logger";
+import { TrainEarly } from "./train-early";
 
 export const metadata: Metadata = { title: "Buổi tập" };
 
@@ -41,14 +42,28 @@ async function adviceFor(session: Session, day: string): Promise<Advice | null> 
   return trainingAdvice(session, morningState(day, checkin, days));
 }
 
+/** What the plan has put on the day this session was brought forward from. */
+async function movedNote(session: Session, from: string): Promise<string | null> {
+  const [row] = await listPlanDays(from, from);
+  if (!row) return null;
+  const label = formatDayShortVi(from);
+  return row.session === session
+    ? `Đã xếp lại lịch. ${label} vẫn là ${SESSION_LABEL[session]} để tuần đó đủ buổi.`
+    : `Đã xếp lại lịch. ${label} giờ là ${row.session === "rest" ? "ngày nghỉ" : SESSION_LABEL[row.session]}.`;
+}
+
+const dayParam = (value: string | string[] | undefined) => (typeof value === "string" && isIsoDay(value) ? value : null);
+
 async function Workout({ params, searchParams }: Props) {
   await requireOwner();
   const { session } = await params;
   if (!isSession(session)) notFound();
 
   const now = today();
-  const requested = (await searchParams).day;
-  const day = typeof requested === "string" && isIsoDay(requested) ? requested : null;
+  const query = await searchParams;
+  const day = dayParam(query.day);
+  const from = dayParam(query.from);
+  const moved = day === now && from !== null ? await movedNote(session, from) : null;
   const advice = day === now ? await adviceFor(session, now) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null) : null;
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
@@ -75,6 +90,14 @@ async function Workout({ params, searchParams }: Props) {
           ) : null}
         </div>
       </header>
+
+      {moved ? (
+        <p role="status" className="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-sm">
+          {moved}
+        </p>
+      ) : null}
+
+      {day !== null && day > now && isEditableDay(day, now) && isFreeSession(session) && session !== "rest" ? <TrainEarly session={session} from={day} /> : null}
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
