@@ -43,6 +43,13 @@
       "when": 1798011446711,
       "tag": "0005_training_log",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798019961432,
+      "tag": "0006_analyses",
+      "breakpoints": true
     }
   ]
 }

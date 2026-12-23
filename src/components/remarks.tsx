@@ -1,7 +1,7 @@
-import type { Remark } from "@/lib/training/conditioning";
+type Tone = "good" | "watch" | "act";
 
-/** What the coach makes of one session. The mark's shape tells warnings apart, not only its color. */
-export function Remarks({ remarks }: { remarks: readonly Remark[] }) {
+/** What the coach makes of one session or day. The mark's shape tells warnings apart, not only its color. */
+export function Remarks({ remarks }: { remarks: readonly { tone: Tone; text: string }[] }) {
   return (
     <ul className="flex flex-col gap-2 text-sm">
       {remarks.map((remark) => (
@@ -18,9 +18,9 @@ const MARK = {
   good: { color: "text-easy", label: "Tốt", path: "m5 12.5 4.5 4.5L19 7.5" },
   watch: { color: "text-intense", label: "Lưu ý", path: "M12 4 3 19.5h18zM12 10v4.5M12 17.2v.1" },
   act: { color: "text-accent", label: "Cần làm", path: "M5 12h13M12.5 6.5 18 12l-5.5 5.5" },
-} as const;
+} as const satisfies Record<Tone, object>;
 
-export function NoteMark({ tone }: { tone: keyof typeof MARK }) {
+export function NoteMark({ tone }: { tone: Tone }) {
   const { color, label, path } = MARK[tone];
   return (
     <svg

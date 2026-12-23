@@ -14,6 +14,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import type { CardioSession } from "@/lib/activity-form";
+import type { AnalysisPoint } from "@/lib/analysis/form";
 import type { CoachDayMode, Session } from "@/lib/plan/sessions";
 import type { ReminderKind } from "@/lib/push/reminders";
 import type { ExerciseId } from "@/lib/training/exercises";
@@ -257,5 +258,15 @@ export const sentReminders = pgTable(
   (t) => [primaryKey({ columns: [t.day, t.kind] })],
 );
 
+/** What Claude made of the numbers, at most one per day. Written through /api/coach. */
+export const analyses = pgTable("analyses", {
+  day: date("day", { mode: "string" }).primaryKey(),
+  headline: text("headline").notNull(),
+  points: jsonb("points").$type<AnalysisPoint[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Analysis = typeof analyses.$inferSelect;
 export type ExerciseLog = typeof exerciseLogs.$inferSelect;
 export type Activity = typeof activities.$inferSelect;

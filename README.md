@@ -88,6 +88,15 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 - Cặp khóa VAPID do app tự sinh ở lần dùng đầu và lưu trong bảng `app_state`.
 - iPhone chỉ nhận thông báo khi app được mở từ Màn hình chính (iOS 16.4 trở lên) và người dùng tự bấm "Bật thông báo".
 
+## Claude phân tích
+
+App không gọi AI. Claude chạy bên ngoài theo lịch, bằng gói của chủ app, và dùng `/api/coach`:
+
+- `GET /api/coach` trả số liệu các tuần gần nhất, lịch tập và đề xuất của app cho hôm nay.
+- `PUT /api/coach` nhận `{ "headline": "…", "points": [{ "tone": "good" | "watch" | "act", "text": "…" }] }`, tối đa 3 ý. Bản phân tích hiện ở trang Hôm nay, bản đầu tiên trong ngày được gửi kèm thông báo.
+
+Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy mã trong Cài đặt, mục "Claude phân tích".
+
 ## Lệnh
 
 | Lệnh | Việc |
@@ -109,6 +118,7 @@ src/
     login/, setup/  Đăng nhập và thiết lập mật khẩu lần đầu
     api/health/     Health check (không chạm database)
     api/reminders/  Gửi các thông báo tới giờ
+    api/coach/      Số liệu cho Claude đọc và nơi nhận bản phân tích
     manifest.ts     Web app manifest (PWA)
   components/       UI dùng chung
   db/               Drizzle schema và kết nối
@@ -131,6 +141,7 @@ scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có 
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
 - Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 30 lần mỗi 15 phút tính chung. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
 
+- `/api/coach` chỉ nhận mã kết nối tạo trong Cài đặt. Database chỉ giữ SHA-256 của mã, nên mã hiện đúng một lần.
 - `/api/reminders` không cần đăng nhập: nó không nhận dữ liệu, không trả thông tin gì và gửi mỗi lời nhắc một lần mỗi ngày. Địa chỉ thiết bị nhận thông báo chỉ được chấp nhận nếu thuộc dịch vụ push của Apple, Google, Mozilla hoặc Microsoft.
 
 ## Deploy (Vercel + Neon)

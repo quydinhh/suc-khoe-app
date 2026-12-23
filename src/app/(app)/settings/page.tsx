@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card } from "@/components/ui";
+import { hasAnalysisKey } from "@/lib/analysis/key";
 import { logout } from "@/lib/auth-actions";
 import { requireOwner } from "@/lib/dal";
 import { getPlanSettings } from "@/lib/plan/week";
 import { getReminderHours } from "@/lib/push/store";
+import { AnalysisKey } from "./analysis-key";
 import { PlanDefaultsForm } from "./plan-defaults-form";
 import { ReminderSettings } from "./reminder-settings";
 
@@ -30,6 +32,13 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="flex flex-col gap-3">
+        <h2 className="font-semibold">Claude phân tích</h2>
+        <Suspense fallback={<div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-background" />}>
+          <ClaudeConnection />
+        </Suspense>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
         <h2 className="font-semibold">Tài khoản</h2>
         <form action={logout}>
           <button type="submit" className="h-12 w-full rounded-xl border border-border font-semibold text-danger active:opacity-80">
@@ -50,4 +59,9 @@ async function PlanDefaults() {
   await requireOwner();
   const defaults = await getPlanSettings();
   return <PlanDefaultsForm defaults={defaults} />;
+}
+
+async function ClaudeConnection() {
+  await requireOwner();
+  return <AnalysisKey connected={await hasAnalysisKey()} />;
 }

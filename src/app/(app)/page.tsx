@@ -3,10 +3,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CoachNotes } from "@/components/coach-notes";
 import { ReminderPrompt } from "@/components/reminder-prompt";
+import { Remarks } from "@/components/remarks";
 import { Chevron } from "@/components/exercise";
 import { Card } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
 import { isCardioSession } from "@/lib/activity-form";
+import { getAnalysis } from "@/lib/analysis/store";
 import { hasWatchNumbers, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { requireOwner } from "@/lib/dal";
@@ -47,7 +49,7 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const { days, notes, advice, lifts, activities, logs } = await coachToday(plan, checkin);
+  const [{ days, notes, advice, lifts, activities, logs }, analysis] = await Promise.all([coachToday(plan, checkin), getAnalysis(day)]);
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
@@ -71,7 +73,16 @@ async function TodayContent() {
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
-      {notes.length > 0 ? (
+      {analysis ? (
+        <Card className="flex flex-col gap-3">
+          <div>
+            <p className="text-xs font-medium text-accent">Claude nhận xét</p>
+            <h2 className="font-semibold">{analysis.headline}</h2>
+          </div>
+          <Remarks remarks={analysis.points} />
+        </Card>
+      ) : notes.length > 0 ? (
+        // Claude has seen these notes, so its analysis replaces them.
         <Card>
           <h2 className="font-semibold">Huấn luyện viên nhắc</h2>
           <CoachNotes notes={notes.slice(0, MAX_NOTES)} />
