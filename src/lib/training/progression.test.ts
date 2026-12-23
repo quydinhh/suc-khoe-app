@@ -32,6 +32,12 @@ describe("suggestNext", () => {
     expect(squat([log("2026-11-16", [...sets(40, 5), ...sets(60, 8, 8, 8)])])).toMatchObject({ kind: "increase", kg: 65 });
   });
 
+  it("wants every set at the heaviest weight before adding more", () => {
+    const next = squat([log("2026-11-16", [...sets(42.5, 11), ...sets(52.5, 11), ...sets(62.5, 11)])]);
+    expect(next).toMatchObject({ kind: "more", kg: 62.5, sets: 3, amount: 8 });
+    expect(next.reason).toContain("mới có 1 hiệp ở mức nặng nhất");
+  });
+
   it("holds the weight when the last set was all out", () => {
     expect(squat([log("2026-11-16", sets(60, 8, 8, 8), 0)])).toMatchObject({ kind: "repeat", kg: 60 });
   });
@@ -71,8 +77,8 @@ describe("suggestNext", () => {
 
 describe("set numbers", () => {
   it("writes sets compactly", () => {
-    expect(formatSets(sets(62.5, 8, 8, 7))).toBe("62,5 kg × 8, 8, 7");
-    expect(formatSets([...sets(50, 8), ...sets(60, 6, 6)])).toBe("50 kg × 8 · 60 kg × 6, 6");
+    expect(formatSets(sets(62.5, 8, 8, 7))).toBe("62,5\u00a0kg\u00a0×\u00a08, 8, 7");
+    expect(formatSets([...sets(50, 8), ...sets(60, 6, 6)])).toBe("50\u00a0kg\u00a0×\u00a08\u00a0· 60\u00a0kg\u00a0×\u00a06, 6");
     expect(formatSets(sets(null, 30, 30), "seconds")).toBe("30, 30 giây");
   });
 

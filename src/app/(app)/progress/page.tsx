@@ -17,6 +17,7 @@ import { listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
+import { workingSets } from "@/lib/training/progression";
 import { formatActivity, formatLog } from "@/lib/training/results";
 
 export const metadata: Metadata = { title: "Tiến bộ" };
@@ -114,29 +115,29 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
 function Lift({ lift }: { lift: LiftHistory }) {
   const newest = [...lift.logs].reverse();
   const change = lift.trend[lift.trend.length - 1] - lift.trend[0];
-  const max = lift.unit === "kg" ? lift.trend[lift.trend.length - 1] : null;
+  const best = lift.basis === "amount" ? null : lift.trend[lift.trend.length - 1];
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
         <ExerciseThumb id={lift.exercise} className="h-12 w-12" />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{EXERCISES[lift.exercise].name}</span>
-          <span className="block text-sm text-muted">{formatLog(newest[0])}</span>
+          <span className="block text-sm text-muted">{formatLog({ ...newest[0], sets: workingSets(newest[0].sets) })}</span>
         </span>
         <Sparkline values={lift.trend} className="text-strength" />
         <Chevron className="group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 pb-3 text-sm">
-        {max === null ? null : (
+        {best === null ? null : (
           <p>
-            Ước tính nâng được tối đa một lần khoảng {number.format(max)} kg
+            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(best)} kg
             {lift.trend.length > 1 && change !== 0 ? `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg so với lần ghi đầu` : ""}.
           </p>
         )}
         <ul className="divide-y divide-border rounded-xl bg-background px-3">
           {newest.slice(0, SHOWN).map((log) => (
             <li key={log.day} className="flex items-baseline justify-between gap-3 py-2">
-              <span className="text-muted">{formatDayShortVi(log.day)}</span>
+              <span className="shrink-0 text-muted">{formatDayShortVi(log.day)}</span>
               <span className="text-right font-medium tabular-nums">{formatLog(log)}</span>
             </li>
           ))}

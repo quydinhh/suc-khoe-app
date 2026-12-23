@@ -142,6 +142,10 @@ export function suggestNext({
       return { ...base, kind: "repeat", kg, amount: low, reason: `Lần trước có hiệp dưới ${low} ${unit}. Giữ nguyên và làm đủ trước đã.` };
     }
 
+    if (working.length < minSets && least >= high) {
+      return { ...base, sets: maxSets, kind: "more", kg, amount: high, reason: `Lần trước mới có ${working.length} hiệp ở mức nặng nhất. Làm đủ ${minSets} hiệp ở mức này rồi mới tăng.` };
+    }
+
     const amount = Math.min(high, least + (load.kind === "hold" ? 5 : 1));
     const goal = load.kind === "weight" ? "rồi mới tăng tạ" : "rồi mới tăng tiếp";
     return { ...base, sets: maxSets, kind: "more", kg, amount, reason: `Lần trước chưa đủ ${high} ${unit} ở mọi hiệp. Làm đủ ${goal}.` };
@@ -159,7 +163,10 @@ export function tonnage(sets: readonly LoggedSet[]): number {
   return sets.reduce((sum, set) => sum + (set.kg ?? 0) * set.amount, 0);
 }
 
-/** "60 kg × 8, 8, 7", "30, 30 giây" or, with different weights, "50 kg × 8 · 60 kg × 6, 6". */
+/**
+ * "60 kg × 8, 8, 7", "30, 30 giây" or, with different weights, "50 kg × 8 · 60 kg × 6, 6".
+ * Non-breaking spaces keep a weight with its first reps when the line wraps.
+ */
 export function formatSets(sets: readonly LoggedSet[], unit?: "seconds"): string {
   const groups: { kg: number | null; amounts: number[] }[] = [];
   for (const { kg, amount } of sets) {
@@ -170,10 +177,10 @@ export function formatSets(sets: readonly LoggedSet[], unit?: "seconds"): string
   return groups
     .map(({ kg, amounts }) => {
       const list = amounts.join(", ");
-      if (kg !== null) return `${formatKg(kg)} × ${list}`;
+      if (kg !== null) return `${formatKg(kg)} × `.replaceAll(" ", "\u00a0") + list;
       return unit === "seconds" ? `${list} giây` : `${list} lần`;
     })
-    .join(" · ");
+    .join("\u00a0· ");
 }
 
 /** "62,5 kg" */

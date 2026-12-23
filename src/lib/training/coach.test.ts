@@ -101,11 +101,16 @@ describe("week numbers", () => {
   it("shows results in program order and lifts from old to new", () => {
     const plank: ExerciseSetLog = { day: "2026-11-16", exercise: "plank", session: "strength_a", rir: null, sets: [{ kg: null, amount: 45, at: null }] };
     expect(resultLines(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual([
-      { label: "Barbell Back Squat", value: "60 kg × 8, 8" },
+      { label: "Barbell Back Squat", value: "60\u00a0kg\u00a0×\u00a08, 8" },
       { label: "Plank", value: "45 giây" },
     ]);
     expect(resultLines(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual([{ label: null, value: "6,5 km · 60 phút · nhịp tim 160" }]);
     const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
-    expect(lift).toMatchObject({ unit: "kg", trend: [70, 76] });
+    expect(lift).toMatchObject({ basis: "max", trend: [70, 76] });
+  });
+
+  it("does not compare an estimated maximum with a plain weight", () => {
+    const long: ExerciseSetLog = { ...squat("2026-11-09", 47.5), sets: [{ kg: 47.5, amount: 14, at: null }] };
+    expect(liftHistories([squat("2026-11-16", 60), long])[0]).toMatchObject({ basis: "weight", trend: [47.5, 60] });
   });
 });
