@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { DailyCheckin } from "@/db/schema";
-import { isIsoDay } from "@/lib/dates";
+import { formatDurationVi, isIsoDay } from "@/lib/dates";
 
 /** Allowed range per whole-number metric. The same limits guard the form, its parser and the screenshot reader. */
 export const NUMBER_LIMITS = {
@@ -145,6 +145,33 @@ export function parseCheckinForm(formData: FormData): CheckinParseResult {
   const result = checkinFormSchema.safeParse(raw);
   if (result.success) return { ok: true, value: result.data };
   return { ok: false, errors: [...new Set(result.error.issues.map((i) => i.message))] };
+}
+
+/** Minutes by which the numbers of one night may differ: the watch rounds, and leaves out the time awake. */
+const NIGHT_TOLERANCE = 15;
+
+const minuteOfDay = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+
+/** Numbers that are possible on their own but do not fit together. Worth asking about, not wrong for certain. */
+export function checkinDoubts({ sleepMinutes, deepMinutes, lightMinutes, remMinutes, napMinutes, bedTime, wakeTime }: CheckinInput): string[] {
+  if (sleepMinutes === null) return [];
+  const slept = formatDurationVi(sleepMinutes);
+  // Some screens count the nap in, others do not.
+  const nights = [sleepMinutes, sleepMinutes - (napMinutes ?? 0)];
+  const doubts: string[] = [];
+  if (deepMinutes !== null && lightMinutes !== null && remMinutes !== null) {
+    const stages = deepMinutes + lightMinutes + remMinutes;
+    if (nights.every((night) => Math.abs(night - stages) > NIGHT_TOLERANCE)) {
+      doubts.push(`Ngủ sâu, nhẹ và REM cộng lại là ${formatDurationVi(stages)}, còn thời gian ngủ là ${slept}.`);
+    }
+  }
+  if (bedTime !== null && wakeTime !== null) {
+    const inBed = (minuteOfDay(wakeTime) - minuteOfDay(bedTime) + MAX_DAY_MINUTES) % MAX_DAY_MINUTES;
+    if (nights.every((night) => night > inBed + NIGHT_TOLERANCE)) {
+      doubts.push(`Từ ${bedTime} đến ${wakeTime} chỉ có ${formatDurationVi(inBed)}, còn thời gian ngủ là ${slept}.`);
+    }
+  }
+  return doubts;
 }
 
 /** The metrics a watch reports, in the units they are stored in. */

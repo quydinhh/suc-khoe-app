@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState, type ComponentProps, type FormEvent } from "react";
+import { Doubts } from "@/components/doubts";
 import { Chevron } from "@/components/exercise";
 import { Card, Field, FormError, PrimaryButton, TextInput } from "@/components/ui";
 import {
@@ -86,7 +87,7 @@ export function CheckinEditor({
 }
 
 function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDay: string; inbox: Inbox | null }) {
-  const [state, formAction, pending] = useActionState(saveCheckin, { errors: [] });
+  const [state, formAction, pending] = useActionState(saveCheckin, { errors: [], doubts: [] });
   const [values, setValues] = useState<CheckinFormValues>(saved);
   const [marks, setMarks] = useState<Marks>({});
   const [summary, setSummary] = useState<string[]>([]);
@@ -187,7 +188,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
         {/* With everything filled in there is no need to scroll to the end of the form. */}
         {Object.keys(marks).length > 0 ? (
           <PrimaryButton type="submit" form={FORM_ID} disabled={pending}>
-            {pending ? "Đang lưu…" : "Lưu luôn"}
+            {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu luôn"}
           </PrimaryButton>
         ) : null}
       </ScreenshotReader>
@@ -243,8 +244,9 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
         </Field>
 
         <FormError messages={state.errors} />
+        <Doubts messages={state.doubts} />
         <PrimaryButton type="submit" disabled={pending}>
-          {pending ? "Đang lưu…" : "Lưu"}
+          {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu"}
         </PrimaryButton>
       </form>
     </>

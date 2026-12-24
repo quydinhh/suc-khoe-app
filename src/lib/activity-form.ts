@@ -61,7 +61,7 @@ export function limitsAllow(key: ActivityKey, value: number): boolean {
 
 const DISPLAY = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 
-/** "1.240" for reading; inputs use `formatNumberVi`, because a typed point is a decimal point. */
+/** "1.240" for reading; inputs use `formatNumberVi`. */
 export function displayNumber(value: number): string {
   return DISPLAY.format(value);
 }
@@ -70,6 +70,9 @@ export function displayNumber(value: number): string {
 export function formatNumberVi(value: number): string {
   return String(value).replace(".", ",");
 }
+
+/** "1.240" or "1,240". Only whole numbers can be written this way: 6,450 km is a distance. */
+const GROUPED = /^\d{1,3}(?:[.,]\d{3})+$/;
 
 /** A typed number with a decimal comma or point. Empty means "not measured". */
 function optionalNumber(key: ActivityKey) {
@@ -80,9 +83,10 @@ function optionalNumber(key: ActivityKey) {
     .default("")
     .transform((value, ctx) => {
       if (value === "") return null;
-      const parsed = Number(value.replace(",", "."));
-      if (!Number.isFinite(parsed) || !limitsAllow(key, parsed)) {
-        ctx.addIssue({ code: "custom", message: `${label} phải là số từ ${min} đến ${max}.` });
+      const whole = decimals === 0;
+      const parsed = Number(whole && GROUPED.test(value) ? value.replace(/[.,]/g, "") : value.replace(",", "."));
+      if (!Number.isFinite(parsed) || !limitsAllow(key, parsed) || (whole && !Number.isInteger(parsed))) {
+        ctx.addIssue({ code: "custom", message: `${label} phải là số ${whole ? "nguyên " : ""}từ ${min} đến ${max}.` });
         return z.NEVER;
       }
       return Number(parsed.toFixed(decimals));
@@ -122,6 +126,23 @@ export function parseActivityForm(
   const parsed = activityFormSchema.safeParse(entries);
   if (!parsed.success) return { ok: false, errors: [...new Set(parsed.error.issues.map((issue) => issue.message))] };
   return { ok: true, value: parsed.data };
+}
+
+/** The watch rounds every zone to whole minutes. */
+const ZONE_TOLERANCE = 5;
+
+/** Numbers that are possible on their own but do not fit together. Worth asking about, not wrong for certain. */
+export function activityDoubts(activity: ActivityMetrics): string[] {
+  const { durationMinutes, calories, activeCalories, zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes } = activity;
+  const zones = [zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes].reduce<number>((sum, zone) => sum + (zone ?? 0), 0);
+  const doubts: string[] = [];
+  if (durationMinutes !== null && zones > durationMinutes + ZONE_TOLERANCE) {
+    doubts.push(`Các vùng nhịp tim cộng lại là ${zones} phút, dài hơn cả buổi ${durationMinutes} phút.`);
+  }
+  if (calories !== null && activeCalories !== null && activeCalories > calories) {
+    doubts.push(`Calo hoạt động ${displayNumber(activeCalories)} lớn hơn tổng calo ${displayNumber(calories)}.`);
+  }
+  return doubts;
 }
 
 /** Input values for a form that starts out from a saved activity or a screenshot. */

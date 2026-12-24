@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinFormValues, metricsToForm, parseCheckinForm } from "./checkin-form";
+import { checkinDoubts, checkinFormValues, metricsToForm, parseCheckinForm } from "./checkin-form";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -139,6 +139,29 @@ describe("parseCheckinForm", () => {
       ok: false,
       errors: ["Thời gian ngủ không thể quá 24 giờ."],
     });
+  });
+});
+
+describe("checkinDoubts", () => {
+  const doubts = (fields: Record<string, string>) => {
+    const parsed = parseCheckinForm(form({ day: "2026-12-23", ...fields }));
+    return parsed.ok ? checkinDoubts(parsed.value) : null;
+  };
+  const stages = { deepHours: "1", deepMins: "30", lightHours: "4", lightMins: "0", remHours: "1", remMins: "20" };
+
+  it("compares the stages with the whole night, with or without the nap", () => {
+    expect(doubts({ sleepHours: "6", sleepMins: "50", ...stages })).toEqual([]);
+    expect(doubts({ sleepHours: "7", sleepMins: "20", napMins: "30", ...stages })).toEqual([]);
+    expect(doubts({ sleepHours: "8", sleepMins: "50", ...stages })).toEqual([
+      "Ngủ sâu, nhẹ và REM cộng lại là 6 giờ 50 phút, còn thời gian ngủ là 8 giờ 50 phút.",
+    ]);
+    expect(doubts({ sleepHours: "8", deepHours: "1" })).toEqual([]);
+  });
+
+  it("compares the night with the time in bed, also past midnight", () => {
+    expect(doubts({ sleepHours: "6", sleepMins: "30", bedTime: "23:41", wakeTime: "06:30" })).toEqual([]);
+    expect(doubts({ sleepHours: "8", bedTime: "23:41", wakeTime: "05:30" })).toEqual(["Từ 23:41 đến 05:30 chỉ có 5 giờ 49 phút, còn thời gian ngủ là 8 giờ."]);
+    expect(doubts({ sleepHours: "5", bedTime: "00:30", wakeTime: "06:00" })).toEqual([]);
   });
 });
 

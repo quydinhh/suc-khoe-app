@@ -3,20 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { parseCheckinForm } from "@/lib/checkin-form";
+import { checkinDoubts, parseCheckinForm } from "@/lib/checkin-form";
 import { saveFeeling, upsertCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
+import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
 import { FEELINGS, type Feeling } from "@/lib/training/readiness";
 
-export type CheckinFormState = { errors: string[] };
+export type CheckinFormState = { errors: string[]; doubts: string[] };
 
 export async function saveCheckin(_prev: CheckinFormState, formData: FormData): Promise<CheckinFormState> {
   await requireOwner();
 
   const parsed = parseCheckinForm(formData);
-  if (!parsed.ok) return { errors: parsed.errors };
-  if (parsed.value.day > today()) return { errors: ["Không thể nhập cho ngày trong tương lai."] };
+  if (!parsed.ok) return { errors: parsed.errors, doubts: [] };
+  if (parsed.value.day > today()) return { errors: ["Không thể nhập cho ngày trong tương lai."], doubts: [] };
+  const doubts = checkinDoubts(parsed.value);
+  if (!isConfirmed(formData, doubts)) return { errors: [], doubts };
 
   await upsertCheckin(parsed.value);
   redirect("/");

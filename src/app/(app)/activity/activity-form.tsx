@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useEffectEvent, useState, type ComponentProps, type FormEvent } from "react";
+import { Doubts } from "@/components/doubts";
 import { Chevron } from "@/components/exercise";
 import { Remarks } from "@/components/remarks";
 import { SessionIcon } from "@/components/session-badge";
@@ -18,7 +19,7 @@ import { formatDayVi, isIsoDay } from "@/lib/dates";
 import { SESSION_LABEL, sessionInText } from "@/lib/plan/sessions";
 import { saveActivityAction, type ActivityState } from "./actions";
 
-const INITIAL: ActivityState = { errors: [], saved: null };
+const INITIAL: ActivityState = { errors: [], doubts: [], saved: null };
 
 /** Shown as plain numbers, so checking a picture takes one look. */
 const HEADLINES = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "recoveryHours"] as const satisfies ActivityKey[];
@@ -139,8 +140,9 @@ export function ActivityForm({
         />
 
         <FormError messages={state.errors} />
+        <Doubts messages={state.doubts} />
         <PrimaryButton type="submit" disabled={pending}>
-          {pending ? "Đang lưu…" : "Lưu buổi này"}
+          {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu buổi này"}
         </PrimaryButton>
 
         <details

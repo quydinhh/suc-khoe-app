@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { parseActivityForm } from "@/lib/activity-form";
+import { activityDoubts, parseActivityForm } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
+import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
 import { getActivity, listActivities, markTrained, saveActivity } from "@/lib/training-log";
 import { reviewWorkout, type Remark } from "@/lib/training/conditioning";
 
-export type ActivityState = { errors: string[]; saved: { remarks: Remark[]; href: string } | null };
+export type ActivityState = { errors: string[]; doubts: string[]; saved: { remarks: Remark[]; href: string } | null };
 
 /**
  * Saves one match or run and ticks it off in the plan. A picture may be one of
@@ -19,10 +20,12 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   await requireOwner();
 
   const parsed = parseActivityForm(formData);
-  if (!parsed.ok) return { errors: parsed.errors, saved: null };
+  if (!parsed.ok) return { errors: parsed.errors, doubts: [], saved: null };
   const { day, session } = parsed.value;
   const now = today();
-  if (day > now) return { errors: ["Không thể nhập cho ngày trong tương lai."], saved: null };
+  if (day > now) return { errors: ["Không thể nhập cho ngày trong tương lai."], doubts: [], saved: null };
+  const doubts = activityDoubts(parsed.value);
+  if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
   await saveActivity(parsed.value);
   await markTrained(day, session, now);
@@ -33,5 +36,5 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
 
   const [workout, workouts] = await Promise.all([getActivity(day, session), listActivities(now)]);
   const others = workouts.filter((other) => other.day !== day || other.session !== session);
-  return { errors: [], saved: { remarks: workout ? reviewWorkout(workout, others) : [], href } };
+  return { errors: [], doubts: [], saved: { remarks: workout ? reviewWorkout(workout, others) : [], href } };
 }
