@@ -7,12 +7,15 @@ import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
 import { markTrained, saveLog } from "@/lib/training-log";
 import { EXERCISE_IDS, type ExerciseId } from "@/lib/training/exercises";
+import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { MAX_SETS } from "@/lib/training/progression";
 
 const setsSchema = z.object({
   day: z.string().refine(isIsoDay),
   session: z.enum(["strength_a", "strength_b"]),
   exercise: z.string().refine((value): value is ExerciseId => (EXERCISE_IDS as readonly string[]).includes(value)),
+  /** Whether `kg` is one side of the bar on the sender's page. */
+  perSide: z.boolean().default(false),
   sets: z
     .array(
       z.object({
@@ -35,8 +38,10 @@ export async function saveSets(input: SetsInput): Promise<{ ok: boolean }> {
   const now = today();
   if (!parsed.success || parsed.data.day > now) return { ok: false };
 
-  const { day, session, sets } = parsed.data;
-  await saveLog(parsed.data);
+  const { day, session, exercise, perSide, sets, rir } = parsed.data;
+  // A page left open since before the exercise changed would save the old meaning.
+  if (perSide !== countsPerSide(LOADS[exercise])) return { ok: false };
+  await saveLog({ day, session, exercise, sets, rir });
   if (sets.some((set) => !set.warmup)) await markTrained(day, session, now);
   revalidatePath("/", "layout");
   return { ok: true };

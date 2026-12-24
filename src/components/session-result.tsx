@@ -20,7 +20,7 @@ export function SessionResultView({ result }: { result: SessionResult }) {
 
   return (
     <span className="flex flex-col divide-y divide-border">
-      {result.lifts.map(({ exercise, held, sets }) => {
+      {result.lifts.map(({ exercise, held, perSide, sets }) => {
         const weights = sets.map(({ kg }) => kg ?? 0);
         const heaviest = Math.max(...weights);
         // Nothing stands out when every set was the same.
@@ -29,7 +29,10 @@ export function SessionResultView({ result }: { result: SessionResult }) {
           <span key={exercise} className="flex gap-3 py-3 first:pt-0 last:pb-0">
             <ExerciseThumb id={exercise} className="h-12 w-12" />
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="text-sm font-medium">{EXERCISES[exercise].name}</span>
+              <span className="text-sm font-medium">
+                {EXERCISES[exercise].name}
+                {perSide ? <span className="font-normal text-muted"> · kg mỗi bên</span> : null}
+              </span>
               <span className="grid grid-cols-[repeat(auto-fill,minmax(3.25rem,1fr))] gap-1.5">
                 {sets.map(({ kg, amount }, index) => (
                   <SetTile key={index} kg={kg} amount={amount} held={held} top={varied && kg === heaviest} />

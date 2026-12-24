@@ -3,6 +3,7 @@ import { isHighIntensity, isStrength, SESSION_LABEL, sessionInText, type Session
 import { hardMinutes, reviewWorkout, type Workout } from "./conditioning";
 import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
+import { LOADS } from "./loads";
 import { tonnage, type SetLog } from "./progression";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
@@ -135,7 +136,7 @@ export function weekStats(days: readonly CoachDay[], logs: readonly ExerciseSetL
   return {
     planned: training.length,
     done: training.filter((row) => row.done).length,
-    tonnage: Math.round(logs.filter((log) => dates.has(log.day)).reduce((sum, log) => sum + tonnage(log.sets), 0)),
+    tonnage: Math.round(logs.filter((log) => dates.has(log.day)).reduce((sum, log) => sum + tonnage(log.sets, LOADS[log.exercise]), 0)),
     hardMinutes: cardio.reduce((sum, w) => sum + (hardMinutes(w) ?? 0), 0),
     calories: cardio.reduce((sum, w) => sum + (w.calories ?? 0), 0),
   };

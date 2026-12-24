@@ -4,7 +4,7 @@ import { isStrength, type Session } from "@/lib/plan/sessions";
 import type { ExerciseSetLog } from "./coach";
 import type { ExerciseId } from "./exercises";
 import { mainPrescriptions } from "./guides";
-import { LOADS } from "./loads";
+import { countsPerSide, LOADS } from "./loads";
 import { exerciseChoices } from "./next";
 import { formatSets, type LoggedSet } from "./progression";
 
@@ -12,13 +12,13 @@ export type Stat = { value: string; unit: string };
 
 /** What a day's session came to: the sets of every exercise, or the numbers of a match or run. */
 export type SessionResult =
-  | { kind: "lifts"; lifts: { exercise: ExerciseId; held: boolean; sets: Pick<LoggedSet, "kg" | "amount">[] }[] }
+  | { kind: "lifts"; lifts: { exercise: ExerciseId; held: boolean; perSide: boolean; sets: Pick<LoggedSet, "kg" | "amount">[] }[] }
   | { kind: "activity"; stats: Stat[] };
 
 type RecordedActivity = ActivityMetrics & { day: string; session: CardioSession };
 
 export function formatLog(log: ExerciseSetLog): string {
-  return formatSets(log.sets, LOADS[log.exercise].kind === "hold" ? "seconds" : undefined);
+  return formatSets(log.sets, LOADS[log.exercise]);
 }
 
 /** The three numbers that say most about a match or run, as far as they are known. */
@@ -59,6 +59,7 @@ export function sessionResult(
       .map(({ exercise, sets }) => ({
         exercise,
         held: LOADS[exercise].kind === "hold",
+        perSide: countsPerSide(LOADS[exercise]),
         sets: sets.map(({ kg, amount }) => ({ kg, amount })),
       }));
     return lifts.length > 0 ? { kind: "lifts", lifts } : null;

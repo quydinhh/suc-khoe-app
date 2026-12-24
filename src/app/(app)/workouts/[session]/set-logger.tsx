@@ -3,7 +3,7 @@
 import { createContext, use, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { ExerciseId } from "@/lib/training/exercises";
 import type { LoggerOption, LoggerSetup } from "@/lib/training/logger-options";
-import { platesPerSide } from "@/lib/training/loads";
+import { countsPerSide, platesPerSide } from "@/lib/training/loads";
 import { formatKg, MAX_SETS, restsTaken, warmupSets } from "@/lib/training/progression";
 import { startRest, stopRest } from "@/lib/rest-timer";
 import { unlockSound } from "@/lib/sound";
@@ -105,7 +105,7 @@ export function SetLogger({
         if (!row.done || amount === null) return [];
         return [{ kg: weighted ? toValue(row.kg) : null, amount, at: row.at, ...(row.warmup ? { warmup: true as const } : {}) }];
       });
-      ({ ok } = await saveSets({ day, session, exercise: option.id, sets, rir: sets.length > 0 ? next.rir : null }));
+      ({ ok } = await saveSets({ day, session, exercise: option.id, perSide: countsPerSide(option.load), sets, rir: sets.length > 0 ? next.rir : null }));
     } catch (error) {
       console.error("Saving sets failed", error);
     }

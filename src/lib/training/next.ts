@@ -58,6 +58,6 @@ export function liftTargets(session: Session, context: SuggestionContext): LiftT
 export function formatSuggestion({ kg, sets, amount }: Suggestion, exercise: ExerciseId): string {
   const load = LOADS[exercise];
   const side = platesPerSide(kg, load);
-  const weight = kg === null ? "" : `${formatKg(kg)}${side ? ` (mỗi bên ${formatKg(side)})` : ""}, `;
+  const weight = kg === null ? "" : `${formatKg(kg, load)}${side ? ` (mỗi bên ${formatKg(side)})` : ""}, `;
   return `${weight}${sets} hiệp × ${amount} ${load.kind === "hold" ? "giây" : "lần"}`;
 }

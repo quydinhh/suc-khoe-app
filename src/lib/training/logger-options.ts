@@ -62,7 +62,7 @@ export function loggerSetup(item: Prescription, { day, history, logged, level, c
       sets: suggestion.sets,
       kg: suggestion.kg,
       amount: suggestion.amount,
-      last: last ? formatSets(last.sets, load.kind === "hold" ? "seconds" : undefined) : null,
+      last: last ? formatSets(last.sets, load) : null,
       warmsUp: history.find((log) => log.exercise === id)?.sets.some((set) => set.warmup) ?? false,
       saved: saved ? { sets: saved.sets, rir: saved.rir } : null,
     };

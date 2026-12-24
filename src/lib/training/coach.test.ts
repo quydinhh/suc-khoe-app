@@ -101,8 +101,8 @@ describe("week numbers", () => {
     expect(sessionResult(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual({
       kind: "lifts",
       lifts: [
-        { exercise: "back-squat", held: false, sets: [{ kg: 60, amount: 8 }, { kg: 60, amount: 8 }] },
-        { exercise: "plank", held: true, sets: [{ kg: null, amount: 45 }] },
+        { exercise: "back-squat", held: false, perSide: false, sets: [{ kg: 60, amount: 8 }, { kg: 60, amount: 8 }] },
+        { exercise: "plank", held: true, perSide: false, sets: [{ kg: null, amount: 45 }] },
       ],
     });
     expect(sessionResult(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual({
@@ -117,5 +117,12 @@ describe("week numbers", () => {
   it("does not compare an estimated maximum with a plain weight", () => {
     const long: ExerciseSetLog = { ...squat("2026-11-09", 47.5), sets: [{ kg: 47.5, amount: 14, at: null }] };
     expect(liftHistories([squat("2026-11-16", 60), long])[0]).toMatchObject({ basis: "weight", trend: [47.5, 60] });
+  });
+
+  it("does not estimate a maximum from the plates on one side", () => {
+    const bench = (day: string, kg: number): ExerciseSetLog => ({ ...squat(day, kg), exercise: "bench-press" });
+    const logs = [bench("2026-11-16", 17.5), bench("2026-11-09", 15)];
+    expect(liftHistories(logs)[0]).toMatchObject({ basis: "weight", trend: [15, 17.5] });
+    expect(sessionResult(DAYS[0], logs, [])).toMatchObject({ lifts: [{ perSide: true }] });
   });
 });

@@ -7,6 +7,8 @@ import { coachToday } from "@/lib/coach-data";
 import { addDays } from "@/lib/dates";
 import { getPlanDay, listPlanDays } from "@/lib/plan/week";
 import { CYCLE_WEEKS, stageOf } from "@/lib/training/cycle";
+import { EXERCISE_IDS } from "@/lib/training/exercises";
+import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { sendToDevices } from "@/lib/push/store";
 import { now } from "@/lib/today";
 import type { AnalysisInput } from "./form";
@@ -63,6 +65,8 @@ export async function trainingSnapshot() {
     plan: days.map(plannedDay),
     checkins: checkins.map(compact),
     activities: activities.filter((activity) => activity.day >= since).map(compact),
+    /** Exercises whose `kg` is the plates on one side, without the bar. */
+    kgPerSide: EXERCISE_IDS.filter((id) => countsPerSide(LOADS[id])),
     strength: logs.filter((log) => log.day >= since).map(compact),
     appToday: { advice, notes: notes.map(({ title, text }) => ({ title, text })), lifts },
     earlierAnalyses: earlier.map(compact),

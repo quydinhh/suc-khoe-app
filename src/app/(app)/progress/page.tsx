@@ -17,6 +17,7 @@ import { listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
+import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { workingSets } from "@/lib/training/progression";
 import { formatActivity, formatLog } from "@/lib/training/results";
 
@@ -130,7 +131,7 @@ function Lift({ lift }: { lift: LiftHistory }) {
       <div className="flex flex-col gap-2 pb-3 text-sm">
         {best === null ? null : (
           <p>
-            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(best)} kg
+            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(best)} {countsPerSide(LOADS[lift.exercise]) ? "kg mỗi bên" : "kg"}
             {lift.trend.length > 1 && change !== 0 ? `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg so với lần ghi đầu` : ""}.
           </p>
         )}

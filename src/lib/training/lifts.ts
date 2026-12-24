@@ -1,5 +1,6 @@
 import type { ExerciseSetLog } from "./coach";
 import type { ExerciseId } from "./exercises";
+import { countsPerSide, LOADS } from "./loads";
 import { estimatedMax, topWeight } from "./progression";
 
 /** One exercise over time, oldest first. */
@@ -19,7 +20,8 @@ export function liftHistories(logs: readonly ExerciseSetLog[]): LiftHistory[] {
 
   return [...groups].map(([exercise, own]) => {
     // A weight alone would hide a set that got longer, so the trend uses the estimated maximum if every log has one.
-    const maxima = own.map((log) => estimatedMax(log.sets));
+    // The plates on one side are no basis for that estimate.
+    const maxima = own.map((log) => (countsPerSide(LOADS[exercise]) ? null : estimatedMax(log.sets)));
     if (isWeights(maxima)) return { exercise, logs: own, basis: "max", trend: maxima };
     const weights = own.map((log) => topWeight(log.sets));
     if (isWeights(weights)) return { exercise, logs: own, basis: "weight", trend: weights };

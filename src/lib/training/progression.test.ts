@@ -79,6 +79,30 @@ describe("suggestNext", () => {
   });
 });
 
+describe("a lift with a bar of unknown weight", () => {
+  const bench = (history: SetLog[], level: AdviceLevel | null = "full") =>
+    suggestNext({ target: SQUAT, load: LOADS["bench-press"], history, day: DAY, level });
+
+  it("grows by the smallest plate on each side", () => {
+    expect(bench([log("2026-11-16", sets(20, 8, 8, 8))])).toMatchObject({ kind: "increase", kg: 21.25, amount: 6 });
+  });
+
+  it("judges a jump by everything that moves, not by one side", () => {
+    // 1.25 kg is more than a tenth of 10 kg, but not of both sides and the bar.
+    expect(bench([log("2026-11-16", sets(10, 8, 8, 8))])).toMatchObject({ kind: "increase", kg: 11.25 });
+    expect(bench([log("2026-11-16", sets(5, 8, 8, 8))])).toMatchObject({ kind: "more", kg: 5, amount: 10 });
+  });
+
+  it("names the side when it speaks of the weight", () => {
+    expect(bench([log("2026-11-16", [...sets(15, 8, 8), ...sets(17.5, 8)])]).reason).toContain("mới có 1 hiệp ở 17,5 kg/bên");
+  });
+
+  it("gets lighter down to the empty bar", () => {
+    expect(bench([log("2026-11-16", sets(20, 8, 8, 8))], "reduced")).toMatchObject({ kind: "lighter", kg: 17.5 });
+    expect(bench([log("2026-11-16", sets(0, 8, 8, 8))], "reduced")).toMatchObject({ kind: "lighter", kg: 0 });
+  });
+});
+
 describe("warm-up sets", () => {
   const warmup = (kg: number, amount: number): LoggedSet => ({ kg, amount, at: null, warmup: true });
 
@@ -89,7 +113,9 @@ describe("warm-up sets", () => {
 
   it("climb from the empty bar in steps that are easy to load", () => {
     expect(warmupSets(95, LOADS["back-squat"])).toEqual([{ kg: 20, amount: 8 }, { kg: 45, amount: 5 }, { kg: 70, amount: 3 }]);
-    expect(warmupSets(30, LOADS["bench-press"])).toEqual([{ kg: 20, amount: 8 }, { kg: 22.5, amount: 3 }]);
+    expect(warmupSets(30, LOADS["front-squat"])).toEqual([{ kg: 20, amount: 8 }]);
+    expect(warmupSets(15, LOADS["bench-press"])).toEqual([{ kg: 0, amount: 8 }, { kg: 7.5, amount: 5 }, { kg: 11.25, amount: 3 }]);
+    expect(warmupSets(null, LOADS["bench-press"])).toEqual([{ kg: 0, amount: 8 }]);
     expect(warmupSets(20, LOADS["back-squat"])).toEqual([]);
     expect(warmupSets(24, LOADS["dumbbell-bench-press"])).toEqual([{ kg: 12, amount: 5 }, { kg: 18, amount: 3 }]);
     expect(warmupSets(null, LOADS.plank)).toEqual([]);
@@ -100,15 +126,16 @@ describe("warm-up sets", () => {
     const last = { ...log("2026-11-16", [warmup(20, 12), ...sets(65, 8, 8, 8)]), exercise: item.exercise, session: "strength_a" as const };
     const [option] = loggerSetup(item, { day: DAY, history: [last], logged: [], level: null, cycle: CYCLE }).options;
     expect(option).toMatchObject({ warmsUp: true, kg: 70, sets: 3, suggested: "70 kg (mỗi bên 25 kg), 3 hiệp × 6 lần" });
-    expect(option.last).toBe(formatSets(sets(65, 8, 8, 8)));
+    expect(option.last).toBe(formatSets(sets(65, 8, 8, 8), LOADS["back-squat"]));
   });
 });
 
 describe("set numbers", () => {
   it("writes sets compactly", () => {
-    expect(formatSets(sets(62.5, 8, 8, 7))).toBe("62,5\u00a0kg\u00a0×\u00a08, 8, 7");
-    expect(formatSets([...sets(50, 8), ...sets(60, 6, 6)])).toBe("50\u00a0kg\u00a0×\u00a08\u00a0· 60\u00a0kg\u00a0×\u00a06, 6");
-    expect(formatSets(sets(null, 30, 30), "seconds")).toBe("30, 30 giây");
+    expect(formatSets(sets(62.5, 8, 8, 7), LOADS["back-squat"])).toBe("62,5\u00a0kg\u00a0×\u00a08, 8, 7");
+    expect(formatSets([...sets(50, 8), ...sets(60, 6, 6)], LOADS["back-squat"])).toBe("50\u00a0kg\u00a0×\u00a08\u00a0· 60\u00a0kg\u00a0×\u00a06, 6");
+    expect(formatSets(sets(null, 30, 30), LOADS.plank)).toBe("30, 30 giây");
+    expect(formatSets(sets(12.5, 8, 8), LOADS["bench-press"])).toBe("12,5\u00a0kg/bên\u00a0×\u00a08, 8");
   });
 
   it("measures the pause before each set and ignores long gaps", () => {
@@ -119,7 +146,8 @@ describe("set numbers", () => {
   it("estimates strength from sets of up to ten reps", () => {
     expect(estimatedMax(sets(60, 10, 8))).toBe(80);
     expect(estimatedMax(sets(20, 15))).toBeNull();
-    expect(tonnage(sets(60, 8, 8))).toBe(960);
+    expect(tonnage(sets(60, 8, 8), LOADS["back-squat"])).toBe(960);
+    expect(tonnage(sets(20, 10), LOADS["bench-press"])).toBe(400);
   });
 });
 

@@ -2,15 +2,17 @@ import type { ExerciseId } from "./exercises";
 
 /**
  * What the weight of an exercise means and how it grows. `step` is the usual
- * jump in kilograms, `grain` the smallest one the equipment allows, `bar` the
- * weight of the empty bar where that is a standard one.
+ * jump in kilograms, `grain` the smallest one the equipment allows. A lift with
+ * the standard 20 kg bar counts it in (`bar`). Other bars weigh anything from 7
+ * to 20 kg, so those lifts count the plates on one side only (`perSide`).
  */
 export type Load =
-  | { kind: "weight"; hint: string; step: number; grain: number; bar?: number }
+  | { kind: "weight"; hint: string; step: number; grain: number; bar?: number; perSide?: true }
   | { kind: "bodyweight" }
   | { kind: "hold" };
 
 const barbell = (step: number): Load => ({ kind: "weight", hint: "cả đòn", step, grain: 2.5, bar: 20 });
+const perSide = (step: number): Load => ({ kind: "weight", hint: "mỗi bên", step, grain: 1.25, perSide: true });
 const dumbbell = (step: number): Load => ({ kind: "weight", hint: "mỗi tay", step, grain: 1 });
 const stack = (step: number): Load => ({ kind: "weight", hint: "cọc tạ", step, grain: 2.5 });
 const plates = (step: number): Load => ({ kind: "weight", hint: "đĩa tạ", step, grain: 2.5 });
@@ -28,9 +30,9 @@ export const LOADS: Record<ExerciseId, Load> = {
   "reverse-lunge": dumbbell(2),
   "step-up": dumbbell(2),
   "lateral-squat": bodyweight,
-  "hip-thrust": barbell(5),
+  "hip-thrust": perSide(2.5),
   "back-extension": bodyweight,
-  "bench-press": barbell(2.5),
+  "bench-press": perSide(1.25),
   "dumbbell-bench-press": dumbbell(2),
   "push-up": bodyweight,
   "dumbbell-shoulder-press": dumbbell(2),
@@ -44,8 +46,7 @@ export const LOADS: Record<ExerciseId, Load> = {
   "seated-cable-row": stack(5),
   "t-bar-row": plates(5),
   "dumbbell-curl": dumbbell(1),
-  // Curl bars weigh anything from 7 to 20 kg.
-  "barbell-curl": { kind: "weight", hint: "cả đòn", step: 2.5, grain: 2.5 },
+  "barbell-curl": perSide(1.25),
   "hammer-curl": dumbbell(1),
   "rope-hammer-curl": stack(2.5),
   plank: hold,
@@ -59,8 +60,20 @@ export const LOADS: Record<ExerciseId, Load> = {
   "seated-calf-raise": plates(5),
 };
 
-/** Kilograms to put on each side of the bar, or null when that says nothing. */
+export function countsPerSide(load: Load): boolean {
+  return load.kind === "weight" && load.perSide === true;
+}
+
+/** A guess at a bar of unknown weight. Good enough to judge a jump in percent, never shown. */
+const UNKNOWN_BAR = 10;
+
+/** Everything that moves for a logged weight, and back. Rules in percent need it. */
+export const totalWeight = (kg: number, load: Load) => (countsPerSide(load) ? kg * 2 + UNKNOWN_BAR : kg);
+export const loggedWeight = (total: number, load: Load) => (countsPerSide(load) ? (total - UNKNOWN_BAR) / 2 : total);
+
+/** Kilograms to put on each side of the bar, or null when that says nothing new. */
 export function platesPerSide(kg: number | null, load: Load): number | null {
+  if (countsPerSide(load)) return kg === 0 ? 0 : null;
   if (kg === null || load.kind !== "weight" || load.bar === undefined || kg < load.bar) return null;
   return (kg - load.bar) / 2;
 }

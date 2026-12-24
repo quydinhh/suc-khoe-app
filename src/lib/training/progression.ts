@@ -1,6 +1,6 @@
 import { daysBetween } from "@/lib/dates";
 import { toRange, type Target } from "./guides";
-import type { Load } from "./loads";
+import { countsPerSide, loggedWeight, totalWeight, type Load } from "./loads";
 import type { AdviceLevel } from "./readiness";
 
 /** One finished set. `amount` is reps, or seconds for a hold; `at` is when it was ticked off. */
@@ -41,14 +41,13 @@ export function mainSetsOnly<T extends { sets: readonly LoggedSet[] }>(logs: rea
 /** The warm-up from the guide: the empty bar, then half and three quarters of the day's weight. */
 export function warmupSets(kg: number | null, load: Load): { kg: number | null; amount: number }[] {
   if (load.kind !== "weight") return [];
-  if (kg === null) return [{ kg: load.bar ?? null, amount: 8 }];
-  const lightest = load.bar ?? 0;
+  const emptyBar = load.perSide ? 0 : (load.bar ?? null);
+  if (kg === null) return [{ kg: emptyBar, amount: 8 }];
   const steps = [
-    { kg: lightest, amount: 8 },
     { kg: roundDown(kg * 0.5, load.step), amount: 5 },
     { kg: roundDown(kg * 0.75, load.step), amount: 3 },
-  ];
-  return steps.filter((set, index) => set.kg > 0 && set.kg < kg && (index === 0 || set.kg > lightest));
+  ].filter((set, index, all) => set.kg < kg && set.kg > (emptyBar ?? 0) && set.kg !== all[index - 1]?.kg);
+  return emptyBar !== null && emptyBar < kg ? [{ kg: emptyBar, amount: 8 }, ...steps] : steps;
 }
 
 /** Heaviest weight of the day; lighter sets before it are build-up. */
@@ -68,7 +67,8 @@ function roundDown(kg: number, grain: number): number {
 }
 
 function nextWeight(kg: number, load: Extract<Load, { kind: "weight" }>): number | null {
-  const jump = [load.step, load.grain].find((step) => step <= kg * MAX_JUMP);
+  const total = totalWeight(kg, load);
+  const jump = [load.step, load.grain].find((step) => totalWeight(kg + step, load) - total <= total * MAX_JUMP);
   return jump === undefined ? null : kg + jump;
 }
 
@@ -107,8 +107,11 @@ export function suggestNext({
     return { kind: "first", sets: maxSets, kg: null, amount: low, reason };
   }
 
+  /** The logged weight that makes `share` of what `kg` moves. */
+  const scaled = (kg: number, share: number, grain: number) => roundDown(loggedWeight(totalWeight(kg, load) * share, load), grain);
   const lighter = (kg: number | null) =>
-    kg === null || load.kind !== "weight" ? kg : roundDown(kg * BACK_OFF, load.grain);
+    // An empty bar cannot get lighter.
+    kg === null || kg === 0 || load.kind !== "weight" ? kg : scaled(kg, BACK_OFF, load.grain);
 
   const usual = phase === "light" ? lightWeek() : progress();
   if (level === "reduced" || level === "recover") {
@@ -148,8 +151,8 @@ export function suggestNext({
     }
 
     if (phase === "new" && kg !== null && load.kind === "weight") {
-      const same = roundDown((kg * epley(least)) / epley(low + RESERVE), load.grain);
-      const next = Math.min(same, roundDown(kg * (1 + MAX_JUMP), load.grain));
+      const same = scaled(kg, epley(least) / epley(low + RESERVE), load.grain);
+      const next = Math.min(same, scaled(kg, 1 + MAX_JUMP, load.grain));
       const range = low === high ? low : `${low}–${high}`;
       return {
         kind: next > kg ? "increase" : next < kg ? "back_off" : "repeat",
@@ -186,7 +189,7 @@ export function suggestNext({
     }
 
     if (working.length < minSets && least >= high) {
-      return { ...base, sets: maxSets, kind: "more", kg, amount: high, reason: `Lần trước mới có ${working.length} hiệp${kg === null ? "" : ` ở ${formatKg(kg)}`}. Làm đủ ${minSets} hiệp ở mức này rồi mới tăng.` };
+      return { ...base, sets: maxSets, kind: "more", kg, amount: high, reason: `Lần trước mới có ${working.length} hiệp${kg === null ? "" : ` ở ${formatKg(kg, load)}`}. Làm đủ ${minSets} hiệp ở mức này rồi mới tăng.` };
     }
 
     const amount = Math.min(high, least + (load.kind === "hold" ? 5 : 1));
@@ -201,16 +204,17 @@ export function estimatedMax(sets: readonly LoggedSet[]): number | null {
   return estimates.length > 0 ? Math.round(Math.max(...estimates)) : null;
 }
 
-/** Kilograms moved: weight times reps over all sets. */
-export function tonnage(sets: readonly LoggedSet[]): number {
-  return sets.reduce((sum, set) => sum + (set.kg ?? 0) * set.amount, 0);
+/** Kilograms moved: weight times reps over all sets. A bar of unknown weight is left out. */
+export function tonnage(sets: readonly LoggedSet[], load: Load): number {
+  const sides = countsPerSide(load) ? 2 : 1;
+  return sets.reduce((sum, set) => sum + (set.kg ?? 0) * sides * set.amount, 0);
 }
 
 /**
  * "60 kg × 8, 8, 7", "30, 30 giây" or, with different weights, "50 kg × 8 · 60 kg × 6, 6".
  * Non-breaking spaces keep a weight with its first reps when the line wraps.
  */
-export function formatSets(sets: readonly LoggedSet[], unit?: "seconds"): string {
+export function formatSets(sets: readonly LoggedSet[], load: Load): string {
   const groups: { kg: number | null; amounts: number[] }[] = [];
   for (const { kg, amount } of sets) {
     const current = groups.at(-1);
@@ -220,15 +224,15 @@ export function formatSets(sets: readonly LoggedSet[], unit?: "seconds"): string
   return groups
     .map(({ kg, amounts }) => {
       const list = amounts.join(", ");
-      if (kg !== null) return `${formatKg(kg)} × `.replaceAll(" ", "\u00a0") + list;
-      return unit === "seconds" ? `${list} giây` : `${list} lần`;
+      if (kg !== null) return `${formatKg(kg, load)} × `.replaceAll(" ", "\u00a0") + list;
+      return load.kind === "hold" ? `${list} giây` : `${list} lần`;
     })
     .join("\u00a0· ");
 }
 
-/** "62,5 kg" */
-export function formatKg(kg: number): string {
-  return `${String(kg).replace(".", ",")} kg`;
+/** "62,5 kg", or "12,5 kg/bên" for a lift that counts one side. */
+export function formatKg(kg: number, load?: Load): string {
+  return `${String(kg).replace(".", ",")} kg${load && countsPerSide(load) ? "/bên" : ""}`;
 }
 
 /** Seconds rested before each set, or null for the first one and for gaps too long to be a rest. */

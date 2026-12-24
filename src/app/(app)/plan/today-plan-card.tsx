@@ -16,6 +16,7 @@ import { EXERCISES, type ExerciseId } from "@/lib/training/exercises";
 import type { Cycle } from "@/lib/training/cycle";
 import { formatMinutes, formatTarget, guideFor, mainPrescriptions } from "@/lib/training/guides";
 import { exerciseChoices } from "@/lib/training/next";
+import { LOADS } from "@/lib/training/loads";
 import { formatKg } from "@/lib/training/progression";
 import type { Advice, Feeling } from "@/lib/training/readiness";
 import type { SessionResult } from "@/lib/training/results";
@@ -97,7 +98,7 @@ export function TodayPlanCard({
               <li key={item.exercise} className="relative flex w-20 shrink-0 flex-col gap-1 text-center text-xs">
                 <ExerciseThumb id={exercise} className="h-20 w-20" />
                 <span className="sr-only">{EXERCISES[exercise].name}</span>
-                {lift?.kg ? <span className="text-sm font-semibold">{formatKg(lift.kg)}</span> : null}
+                {lift?.kg ? <span className="text-sm font-semibold">{formatKg(lift.kg, LOADS[exercise])}</span> : null}
                 <span className="text-muted">{lift ? `${lift.sets} × ${lift.amount}` : formatTarget(item.target)}</span>
               </li>
             );
