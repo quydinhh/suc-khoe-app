@@ -1,5 +1,5 @@
 import { addDays, formatDurationVi } from "@/lib/dates";
-import type { Session } from "@/lib/plan/sessions";
+import { isHighIntensity, type Session } from "@/lib/plan/sessions";
 import { GUIDES } from "./guides";
 
 export type ReadinessBand = { min: number; label: string; tone: "good" | "fair" | "low" };
@@ -27,10 +27,18 @@ export type MorningState = {
   feeling: Feeling | null;
   /** Trained hard on both of the last two days. */
   strained: boolean;
+  /** A match or match-like run is not two days ago yet. */
+  heavyLegs: boolean;
 };
 
-/** Performance drops measurably after a night this short (Craven et al. 2022). */
+/**
+ * Performance drops measurably after six hours of sleep or less (Craven et al.
+ * 2022). How far to hold back below that is a coach's habit: the study has no
+ * separate figures for shorter nights.
+ */
 const SHORT_NIGHT = 6 * 60;
+const VERY_SHORT_NIGHT = 5 * 60;
+const HARDLY_SLEPT = 4 * 60;
 /** Strength work, matches and match-like runs, on the guides' scale from 0 to 3. */
 const HARD_LOAD = 2;
 
@@ -41,12 +49,13 @@ export function morningState(
   day: string,
   checkin: { readiness: number | null; sleepMinutes: number | null; feeling: Feeling | null } | undefined,
   days: readonly TrainedDay[],
+  heavyLegs = false,
 ): MorningState {
   const strained = [-1, -2].every((offset) => {
     const row = days.find((candidate) => candidate.day === addDays(day, offset));
     return row !== undefined && row.done && !row.busy && GUIDES[row.session].load >= HARD_LOAD;
   });
-  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained };
+  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained, heavyLegs };
 }
 
 /** From training as planned down to leaving it for another day. */
@@ -70,28 +79,40 @@ export type Advice = {
  * published how its score is worked out, let alone validated it (Doherty et
  * al. 2025), and how athletes say they feel tracks training load better than
  * objective measures do (Saw et al. 2016). So the owner can always lower the
- * level with one tap. Two hard days in a row hold the weights where they are;
- * that rule is a coach's habit, not a finding.
+ * level with one tap. Two hard days in a row hold the weights where they are,
+ * and legs that are still heavy hold back a match or run; those rules are a
+ * coach's habit, not a finding.
  */
-function levelFor({ readiness, sleepMinutes, feeling, strained }: MorningState): AdviceLevel | null {
-  if (readiness === null && sleepMinutes === null && feeling === null && !strained) return null;
+function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs }: MorningState): AdviceLevel | null {
+  if (readiness === null && sleepMinutes === null && feeling === null && !strained && !heavyLegs) return null;
 
   let index = readiness === null || readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
-  if (strained || (sleepMinutes !== null && sleepMinutes <= SHORT_NIGHT)) index = Math.max(index, 1);
+  if (strained || heavyLegs) index = Math.max(index, 1);
+  if (sleepMinutes !== null) index = Math.max(index, sleepMinutes < HARDLY_SLEPT ? 3 : sleepMinutes < VERY_SHORT_NIGHT ? 2 : sleepMinutes <= SHORT_NIGHT ? 1 : 0);
   if (feeling === "tired") index = Math.max(index + 1, 2);
   if (feeling === "pain") index = LEVELS.length - 1;
   return LEVELS[Math.min(index, LEVELS.length - 1)];
 }
 
+/** The days whose own numbers called for less, so that lifting less then is no step back. */
+export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[]): ReadonlySet<string> {
+  const tired = checkins.filter(({ day, ...checkin }) => {
+    const level = levelFor(morningState(day, checkin, []));
+    return level === "reduced" || level === "recover";
+  });
+  return new Set(tired.map(({ day }) => day));
+}
+
 const FEELING_TEXT: Record<Feeling, string> = { tired: "Bạn thấy mệt", pain: "Bạn đang đau" };
 
 /** The facts behind the level, so it never looks like a guess. */
-function reasonFor({ readiness, sleepMinutes, feeling, strained }: MorningState): string {
+function reasonFor({ readiness, sleepMinutes, feeling, strained, heavyLegs }: MorningState): string {
   return [
     feeling === null ? null : FEELING_TEXT[feeling],
     readiness === null ? null : `Sẵn sàng ${readiness}`,
     sleepMinutes === null ? null : `Ngủ ${formatDurationVi(sleepMinutes)}`,
     strained ? "Hai ngày liền tập nặng" : null,
+    heavyLegs ? "Chân chưa hồi hết" : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -122,8 +143,8 @@ const FOOTBALL: Record<AdviceLevel, string> = {
 
 const MATCH_SIM: Record<AdviceLevel, string> = {
   full: "Chạy đủ bài.",
-  steady: "Đã giảm tốc độ 0,5 km/h.",
-  reduced: "Đã rút bài còn một nửa và giảm 1 km/h.",
+  steady: "Chạy đủ bài, không tăng tốc.",
+  reduced: "Đã rút bài còn một nửa, chậm hơn lần trước 1 km/h.",
   recover: "Nên đổi hôm nay sang Zone 2 nhẹ hoặc nghỉ.",
 };
 
@@ -138,7 +159,9 @@ const STOP = "Đau nhói, chóng mặt hoặc tức ngực thì dừng tập.";
 const PAIN = "Tránh bài làm chỗ đau nặng hơn. Vài ngày không giảm thì đi khám.";
 
 /** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */
-export function trainingAdvice(session: Session, state: MorningState): Advice | null {
+export function trainingAdvice(session: Session, morning: MorningState): Advice | null {
+  // Lifting keeps its level: a match on Thursday would otherwise rule out more weight every Friday.
+  const state = { ...morning, heavyLegs: morning.heavyLegs && isHighIntensity(session) };
   const level = levelFor(state);
   if (level === null || session === "rest") return null;
 

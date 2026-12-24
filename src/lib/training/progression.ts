@@ -21,8 +21,15 @@ export type Suggestion = {
   reason: string;
 };
 
-/** After this long away the old weight is no longer a safe starting point. */
+/** After this long without an exercise its old weight is no longer a safe starting point. */
 const LAYOFF_DAYS = 21;
+/** A break from all lifting costs more. The steps are coaching practice, not measured optima. */
+const BREAKS = [
+  { days: 56, share: 0.6, reason: "Nghỉ tạ hơn 8 tuần: bắt đầu nhẹ, thấy dễ thì tăng dần trong buổi." },
+  { days: 28, share: 0.8, reason: "Nghỉ tạ hơn 4 tuần nên giảm khoảng 20%." },
+] as const;
+/** After a shorter one the weight stays where it was. */
+const PAUSE_DAYS = 14;
 /** Largest jump in weight, from the ACSM position stand's 2–10%. */
 const MAX_JUMP = 0.1;
 const BACK_OFF = 0.9;
@@ -77,7 +84,9 @@ function nextWeight(kg: number, load: Extract<Load, { kind: "weight" }>): number
  * add weight and start again at the bottom of the range. `history` holds
  * earlier days only, newest first; `level` is how fresh the owner is today.
  * `phase` is "light" in a recovery week and "new" when the rep range has
- * changed since the last log.
+ * changed since the last log. `away` counts the days since this exercise and
+ * since any lifting; without it both follow from `history`, which may leave
+ * out days that say nothing about progress.
  */
 export function suggestNext({
   target,
@@ -86,6 +95,7 @@ export function suggestNext({
   day,
   level,
   phase = null,
+  away,
 }: {
   target: Target;
   load: Load;
@@ -93,6 +103,7 @@ export function suggestNext({
   day: string;
   level: AdviceLevel | null;
   phase?: "light" | "new" | null;
+  away?: { exercise: number; lifting: number };
 }): Suggestion {
   const [low, high] = toRange(target.amount);
   const [minSets, maxSets] = toRange(target.sets);
@@ -109,30 +120,32 @@ export function suggestNext({
 
   /** The logged weight that makes `share` of what `kg` moves. */
   const scaled = (kg: number, share: number, grain: number) => roundDown(loggedWeight(totalWeight(kg, load) * share, load), grain);
-  const lighter = (kg: number | null) =>
+  const lighter = (kg: number | null, share = BACK_OFF) =>
     // An empty bar cannot get lighter.
-    kg === null || kg === 0 || load.kind !== "weight" ? kg : scaled(kg, BACK_OFF, load.grain);
+    kg === null || kg === 0 || load.kind !== "weight" ? kg : scaled(kg, share, load.grain);
 
-  const usual = phase === "light" ? lightWeek() : progress();
+  const sinceLast = daysBetween(last.day, day);
+  const { exercise: idle, lifting } = away ?? { exercise: sinceLast, lifting: sinceLast };
+  const comeback = BREAKS.find(({ days }) => lifting > days);
+  const usual = comeback ? restart(comeback.share, comeback.reason) : phase === "light" ? lightWeek() : progress();
   if (level === "reduced" || level === "recover") {
     return {
       kind: "lighter",
       sets: Math.max(1, usual.sets - 1),
-      kg: lighter(topWeight(last.sets)),
+      kg: comeback ? usual.kg : lighter(topWeight(last.sets)),
       amount: low,
-      reason: "Sáng nay cơ thể còn mệt: bớt một hiệp và giảm khoảng 10% tạ.",
+      reason: comeback ? `${comeback.reason} Sáng nay còn mệt nên bớt thêm một hiệp.` : "Sáng nay cơ thể còn mệt: bớt một hiệp và giảm khoảng 10% tạ.",
     };
   }
-  if (level === "steady" && usual.kind === "increase") {
-    return {
-      ...usual,
-      kind: "repeat",
-      kg: topWeight(last.sets),
-      amount: high,
-      reason: "Lần trước đã đủ điều kiện tăng, nhưng hôm nay cơ thể ở mức trung bình nên giữ nguyên.",
-    };
+  if (usual.kind === "increase" && (level === "steady" || lifting > PAUSE_DAYS)) {
+    const why = level === "steady" ? "hôm nay cơ thể ở mức trung bình" : "bạn vừa nghỉ tạ hơn 2 tuần";
+    return { ...usual, kind: "repeat", kg: topWeight(last.sets), amount: high, reason: `Lần trước đã đủ điều kiện tăng, nhưng ${why} nên giữ nguyên.` };
   }
   return usual;
+
+  function restart(share: number, reason: string): Suggestion {
+    return { kind: "back_off", sets: minSets, kg: lighter(topWeight((last as SetLog).sets), share), amount: low, reason };
+  }
 
   function lightWeek(): Suggestion {
     const kg = topWeight((last as SetLog).sets);
@@ -140,13 +153,13 @@ export function suggestNext({
   }
 
   function progress(): Suggestion {
-    const { sets, rir, day: lastDay } = last as SetLog;
+    const { sets, rir } = last as SetLog;
     const working = workingSets(sets);
     const kg = topWeight(sets);
     const least = Math.min(...working.map((set) => set.amount));
     const base = { sets: Math.max(minSets, Math.min(maxSets, Math.max(working.length, minSets))) };
 
-    if (daysBetween(lastDay, day) > LAYOFF_DAYS) {
+    if (idle > LAYOFF_DAYS) {
       return { ...base, kind: "back_off", kg: lighter(kg), amount: low, reason: "Đã hơn 3 tuần chưa tập bài này nên bắt đầu lại nhẹ hơn một chút." };
     }
 
@@ -198,16 +211,16 @@ export function suggestNext({
   }
 }
 
-/** Estimated one-rep maximum by Epley's formula, from the best set. Rough above 10 reps, so those are left out. */
+/** Estimated one-rep maximum by Epley's formula, from the best set. Rough above 10 reps, so those are left out. A single is no estimate. */
 export function estimatedMax(sets: readonly LoggedSet[]): number | null {
-  const estimates = sets.flatMap(({ kg, amount }) => (kg !== null && amount <= 10 ? kg * epley(amount) : []));
+  const estimates = sets.flatMap(({ kg, amount }) => (kg !== null && amount <= 10 ? kg * (amount === 1 ? 1 : epley(amount)) : []));
   return estimates.length > 0 ? Math.round(Math.max(...estimates)) : null;
 }
 
-/** Kilograms moved: weight times reps over all sets. A bar of unknown weight is left out. */
+/** Kilograms moved, with both hands and both legs. A bar of unknown weight is left out. */
 export function tonnage(sets: readonly LoggedSet[], load: Load): number {
-  const sides = countsPerSide(load) ? 2 : 1;
-  return sets.reduce((sum, set) => sum + (set.kg ?? 0) * sides * set.amount, 0);
+  const moves = load.kind === "weight" ? (load.moves ?? 1) : 0;
+  return sets.reduce((sum, set) => sum + (set.kg ?? 0) * moves * set.amount, 0);
 }
 
 /**

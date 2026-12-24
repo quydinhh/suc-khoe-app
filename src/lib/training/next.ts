@@ -1,9 +1,10 @@
+import { daysBetween, formatDayShortVi } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { isLightDay, type Cycle } from "./cycle";
 import type { ExerciseId } from "./exercises";
 import { mainPrescriptions, targetFor, type Prescription } from "./guides";
 import { LOADS, platesPerSide } from "./loads";
-import { formatKg, suggestNext, type SetLog, type Suggestion } from "./progression";
+import { formatKg, suggestNext, topWeight, type SetLog, type Suggestion } from "./progression";
 import type { AdviceLevel } from "./readiness";
 
 type History = readonly (SetLog & { exercise: ExerciseId })[];
@@ -20,21 +21,46 @@ export type SuggestionContext = {
   level: AdviceLevel | null;
   /** The cycle `day` falls in. */
   cycle: Cycle;
+  /** Days on which the app itself asked for less. */
+  tired?: ReadonlySet<string>;
+  /** The last day before `day` with any lifting, when `history` covers only some exercises. */
+  lastLift?: string | null;
 };
 
-export function suggestFor(item: Prescription, exercise: ExerciseId, { history, day, level, cycle }: SuggestionContext): Suggestion {
+/** Whether less was lifted than the time before: a lower weight, or fewer reps with the same one. */
+function didLess(log: SetLog, before: SetLog): boolean {
+  const difference = (topWeight(log.sets) ?? 0) - (topWeight(before.sets) ?? 0);
+  const least = ({ sets }: SetLog) => Math.min(...sets.map((set) => set.amount));
+  return difference < 0 || (difference === 0 && least(log) < least(before));
+}
+
+/** Newest first, without the tired days that fell short of the time before: less was the plan then, not a setback. */
+function withoutTiredDays<T extends SetLog>(logs: readonly T[], tired: ReadonlySet<string>): T[] {
+  const kept: T[] = [];
+  for (const log of [...logs].reverse()) {
+    const before = kept.at(-1);
+    if (!(before && tired.has(log.day) && didLess(log, before))) kept.push(log);
+  }
+  return kept.reverse();
+}
+
+export function suggestFor(item: Prescription, exercise: ExerciseId, { history, day, level, cycle, tired = new Set(), lastLift }: SuggestionContext): Suggestion {
   const logs = history.filter((log) => log.exercise === exercise);
   const building = logs.filter((log) => !isLightDay(log.day, cycle));
-  const relevant = building.length > 0 ? building : logs;
+  const counted = building.length > 0 ? building : logs;
+  const relevant = withoutTiredDays(counted, tired);
   const changed = item.main && relevant.length > 0 && relevant[0].day < cycle.start;
-  return suggestNext({
+  const suggestion = suggestNext({
     target: targetFor(exercise, item.target),
     load: LOADS[exercise],
     history: relevant,
     day,
     level,
     phase: cycle.light ? "light" : changed ? "new" : null,
+    away: logs.length > 0 ? { exercise: daysBetween(logs[0].day, day), lifting: daysBetween(lastLift ?? history[0].day, day) } : undefined,
   });
+  if (counted.length === 0 || relevant[0] === counted[0]) return suggestion;
+  return { ...suggestion, reason: `Không tính buổi ${formatDayShortVi(counted[0].day)} vì hôm đó bạn mệt. ${suggestion.reason}` };
 }
 
 /** The variant done last time, or the prescribed exercise when it is new. An exercise that takes turns starts fresh every cycle. */

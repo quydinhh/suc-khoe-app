@@ -5,17 +5,19 @@ import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
 import { isCardioSession } from "@/lib/activity-form";
-import { getCheckin } from "@/lib/checkins";
+import { getCheckin, listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
 import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import { isEditableDay, listPlanDays } from "@/lib/plan/week";
-import { getCycle, listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
+import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
+import { unrecovered } from "@/lib/training/coach";
+import type { Workout as Activity } from "@/lib/training/conditioning";
 import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
-import { morningState, trainingAdvice, type Advice } from "@/lib/training/readiness";
-import { today } from "@/lib/today";
+import { morningState, tiredDays, trainingAdvice, type Advice } from "@/lib/training/readiness";
+import { now as clock, today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
 import { SetEntries } from "./set-logger";
@@ -34,13 +36,19 @@ export default function WorkoutPage({ params, searchParams }: Props) {
 }
 
 async function loadLogging(session: Logging["session"], day: string, now: string, level: Logging["level"], cycle: Cycle): Promise<Logging> {
-  const [history, logged] = await Promise.all([listLogsBefore(day, loggableExercises(session)), listLogsOn(day)]);
-  return { session, day, history, logged, level, cycle, live: day === now };
+  const [history, logged, checkins, lastLift] = await Promise.all([
+    listLogsBefore(day, loggableExercises(session)),
+    listLogsOn(day),
+    listCheckinsSince(addDays(day, -HISTORY_DAYS)),
+    lastLiftBefore(day),
+  ]);
+  return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live: day === now };
 }
 
-async function adviceFor(session: Session, day: string): Promise<Advice | null> {
+/** `workouts` matter to matches and runs only. */
+async function adviceFor(session: Session, day: string, workouts: readonly Activity[]): Promise<Advice | null> {
   const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
-  return trainingAdvice(session, morningState(day, checkin, days));
+  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, clock().time) !== null));
 }
 
 /** What the plan has put on the day this session was brought forward from. */
@@ -66,9 +74,9 @@ async function Workout({ params, searchParams }: Props) {
   const from = dayParam(query.from);
   const moved = day === now && from !== null ? await movedNote(session, from) : null;
   const cycle = await getCycle(day ?? now, now);
-  const advice = day === now ? await adviceFor(session, now) : null;
-  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null, cycle) : null;
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
+  const advice = day === now ? await adviceFor(session, now, workouts) : null;
+  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
   const tone = TONE_CLASS[guide.tone];
   // The lifts or the run plan are what the page is for. Everything around them starts folded.

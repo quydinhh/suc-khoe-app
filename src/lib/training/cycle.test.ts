@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleAnchor, cycleOn, nextCycle, stageOf } from "./cycle";
+import { cycleAnchor, cycleOn, keepAnchor, nextCycle, stageOf } from "./cycle";
 import { cycleChanges } from "./cycle-changes";
 import { guideFor, mainPrescriptions } from "./guides";
 
@@ -32,6 +32,21 @@ describe("cycleAnchor", () => {
   it("starts over after more than three weeks away", () => {
     expect(cycleAnchor(["2026-09-01", "2026-11-04"], "2026-11-10")).toBe(MONDAY);
     expect(cycleAnchor(["2026-09-01"], "2026-11-05")).toBe(MONDAY);
+  });
+});
+
+describe("keepAnchor", () => {
+  it("stays put until there was a long break", () => {
+    expect(keepAnchor(MONDAY, "2026-11-20", "2026-12-10")).toBe(MONDAY);
+    expect(keepAnchor(MONDAY, "2026-11-20", "2026-12-11")).toBe(MONDAY);
+    expect(keepAnchor(MONDAY, "2026-11-20", "2026-12-12")).toBe("2026-12-07");
+  });
+
+  it("does not move again within the week that starts over", () => {
+    const restarted = keepAnchor(MONDAY, "2026-11-01", "2026-12-08");
+    expect(restarted).toBe("2026-12-07");
+    expect(keepAnchor(restarted, "2026-11-01", "2026-12-10")).toBe(restarted);
+    expect(keepAnchor(restarted, "2026-12-10", "2026-12-15")).toBe(restarted);
   });
 });
 

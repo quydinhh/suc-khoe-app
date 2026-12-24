@@ -115,8 +115,9 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
 
 function Lift({ lift }: { lift: LiftHistory }) {
   const newest = [...lift.logs].reverse();
-  const change = lift.trend[lift.trend.length - 1] - lift.trend[0];
-  const best = lift.basis === "amount" ? null : lift.trend[lift.trend.length - 1];
+  const values = lift.trend.map(({ value }) => value);
+  const change = values[values.length - 1] - values[0];
+  const best = lift.basis === "amount" ? null : values[values.length - 1];
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -125,14 +126,14 @@ function Lift({ lift }: { lift: LiftHistory }) {
           <span className="block font-medium">{EXERCISES[lift.exercise].name}</span>
           <span className="block text-sm text-muted">{formatLog({ ...newest[0], sets: workingSets(newest[0].sets) })}</span>
         </span>
-        <Sparkline values={lift.trend} className="text-strength" />
+        <Sparkline values={values} className="text-strength" />
         <Chevron className="group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 pb-3 text-sm">
         {best === null ? null : (
           <p>
             {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(best)} {countsPerSide(LOADS[lift.exercise]) ? "kg mỗi bên" : "kg"}
-            {lift.trend.length > 1 && change !== 0 ? `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg so với lần ghi đầu` : ""}.
+            {values.length > 1 && change !== 0 ? `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg trong ${HISTORY_DAYS} ngày qua` : ""}.
           </p>
         )}
         <ul className="divide-y divide-border rounded-xl bg-background px-3">

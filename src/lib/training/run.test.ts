@@ -109,8 +109,18 @@ describe("planning the next run", () => {
   it("goes easier on a poor morning", () => {
     const runs = [run("2026-11-10", { topSpeed: 9 })];
     expect(planSimulation(runs, week(1), "full").burst).toBe(10);
-    expect(planSimulation(runs, week(1), "steady")).toMatchObject({ burst: 9.5, size: { short: false } });
-    expect(planSimulation(runs, week(1), "reduced")).toMatchObject({ burst: 9, size: { short: true } });
+    expect(planSimulation(runs, week(1), "steady")).toMatchObject({ burst: 9, size: { short: false }, reason: "Hôm nay giữ tốc độ lần trước." });
+    expect(planSimulation(runs, week(1), "reduced")).toMatchObject({ burst: 8, size: { short: true }, reason: "Sáng nay còn mệt: chậm hơn lần trước 1 km/h." });
+  });
+
+  it("does not take a speed at its word that is far above the ones before", () => {
+    const speeds = (...topSpeeds: number[]) => topSpeeds.map((topSpeed, index) => run(`2026-11-${10 + index}`, { topSpeed })).reverse();
+    const odd = planSimulation(speeds(10.5, 11, 16.2), week(2));
+    expect(odd).toMatchObject({ burst: 13, reason: "Lần trước ghi 16,2 km/h, cao bất thường nên chỉ tăng từng bước." });
+    expect(planSimulation(speeds(10.5, 11.5, 12, 12.5), week(2))).toMatchObject({ burst: 13.5, reason: expect.stringContaining("nên tăng 1 km/h") });
+    // The odd one stays capped once it is no longer the last.
+    expect(planSimulation(speeds(10.5, 11, 16.2, 11.5), week(2)).burst).toBe(13);
+    expect(planSimulation(speeds(18), week(1)).burst).toBe(13.5);
   });
 
   it("takes turns between the three runs without falling back in speed", () => {

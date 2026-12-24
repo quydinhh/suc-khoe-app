@@ -40,9 +40,9 @@ const wallClock = (day: string, time: string) => Date.parse(`${day}T${time.slice
  */
 const RECOVERY_HOURS = 48;
 
-/** The last match or match-like session, if it ended so recently that the legs are not back yet. */
+/** The last match or match-like session before `day`, if it ended so recently that the legs are not back yet. */
 export function unrecovered(workouts: readonly Workout[], day: string, time: string): Workout | null {
-  const workout = workouts.find((w) => isHighIntensity(w.session));
+  const workout = workouts.find((w) => w.day < day && isHighIntensity(w.session));
   if (!workout) return null;
   const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000;
   return wallClock(day, time) - end < RECOVERY_HOURS * HOUR_MS ? workout : null;
@@ -74,7 +74,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
   }
 
   const hard = unrecovered(workouts, day, time);
-  if (hard && hard.day !== day && trainsToday && GUIDES[today.session].load >= 2) {
+  if (hard && trainsToday && GUIDES[today.session].load >= 2) {
     notes.push({
       tone: "watch",
       title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${formatDayShortVi(hard.day)}`,

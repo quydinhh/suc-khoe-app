@@ -1,12 +1,10 @@
 import type { Session } from "@/lib/plan/sessions";
 import type { ExerciseSetLog } from "./coach";
-import type { Cycle } from "./cycle";
 import { EXERCISES, type ExerciseId } from "./exercises";
 import { GUIDES, toRange, type Prescription } from "./guides";
 import { LOADS, type Load } from "./loads";
-import { exerciseChoices, formatSuggestion, suggestFor, usualChoice } from "./next";
+import { exerciseChoices, formatSuggestion, suggestFor, usualChoice, type SuggestionContext } from "./next";
 import { formatSets, mainSetsOnly, type LoggedSet } from "./progression";
-import type { AdviceLevel } from "./readiness";
 
 /** One exercise that can be logged for a prescription: its own or an alternative. */
 export type LoggerOption = {
@@ -34,20 +32,17 @@ export type LoggerSetup = {
 
 const DEFAULT_REST = 60;
 
-export type LoggerContext = {
-  day: string;
-  /** Earlier days, newest first, warm-up sets included. */
+/** `history` includes warm-up sets here. */
+export type LoggerContext = SuggestionContext & {
   history: readonly ExerciseSetLog[];
   /** What is already saved for the day. */
   logged: readonly ExerciseSetLog[];
-  level: AdviceLevel | null;
-  cycle: Cycle;
 };
 
 /** Everything the set table of one prescription needs. Pure. */
-export function loggerSetup(item: Prescription, { day, history, logged, level, cycle }: LoggerContext): LoggerSetup {
+export function loggerSetup(item: Prescription, { history, logged, ...rest }: LoggerContext): LoggerSetup {
   const main = mainSetsOnly(history);
-  const context = { history: main, day, level, cycle };
+  const context = { ...rest, history: main };
   const options = exerciseChoices(item).map((id): LoggerOption => {
     const suggestion = suggestFor(item, id, context);
     const last = main.find((log) => log.exercise === id);

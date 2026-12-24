@@ -39,11 +39,18 @@ export const PULSE_LABEL: Record<RunKind, string> = {
 /** Minutes at or above the lactate threshold that make a run count as match-like. */
 const MATCH_LIKE_MINUTES = 12;
 
-/** The highest heart rate on record. Easy runs do not get near it, so they alone say nothing. */
+/** Peaks of two hard sessions differ by a few beats. One that stands out further is more likely a slip of the watch. */
+const PEAK_SPREAD = 8;
+
+/**
+ * The highest heart rate that a second hard session comes close to, because
+ * every zone follows from it. Until there is one the lower peak counts. Easy
+ * runs do not get near the limit, so they alone say nothing.
+ */
 export function peakHr(workouts: readonly Workout[]): number | null {
   const hard = workouts.filter((w) => w.session === "football" || (w.aerobicEffect ?? 0) >= 3.5 || (w.effort ?? 0) >= 9);
-  const peaks = hard.flatMap((w) => w.maxHr ?? []);
-  return peaks.length > 0 ? Math.max(...peaks) : null;
+  const peaks = hard.flatMap((w) => w.maxHr ?? []).sort((a, b) => b - a);
+  return peaks.find((peak, index) => index + 1 < peaks.length && peak - peaks[index + 1] <= PEAK_SPREAD) ?? peaks[1] ?? peaks[0] ?? null;
 }
 
 export function heartBand(peak: number, [low, high]: readonly [number, number]): [number, number] {
@@ -88,7 +95,9 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
     remarks.push(
       w.avgHr > high
         ? { tone: "watch", text: `Nhịp tim ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại.` }
-        : { tone: "good", text: `Nhịp tim ${w.avgHr}, đúng vùng nhẹ (tối đa ${high}).` },
+        : w.avgHr < low
+          ? { tone: "good", text: `Nhịp tim ${w.avgHr}, nhẹ hơn vùng ${low}–${high}. Lần sau có thể nhanh hơn một chút.` }
+          : { tone: "good", text: `Nhịp tim ${w.avgHr}, đúng vùng nhẹ (tối đa ${high}).` },
     );
   }
 
@@ -136,8 +145,22 @@ export type Simulation = {
   pulse: Record<RunKind, string> | null;
 };
 
-/** How much slower to run than on a good day, in km/h. */
-const EASING: Record<AdviceLevel, number> = { full: 0, steady: 0.5, reduced: 1, recover: 1 };
+/** The most a run may add to the speed in km/h. A watch works out treadmill speed from the arms and can be far off. */
+const MAX_STEP = 1;
+/** The same for the first run, above the speed the app starts from. */
+const FIRST_STEP = 2;
+
+/** Top speeds as far as they can be believed, newest first. `runs` are newest first too. */
+function believableSpeeds(runs: readonly Workout[]): number[] {
+  const speeds: number[] = [];
+  for (const { topSpeed } of [...runs].reverse()) {
+    if (topSpeed === null) continue;
+    // The kinds of run differ in speed, so the fastest of the last few is what the owner can do.
+    const limit = speeds.length > 0 ? Math.max(...speeds.slice(0, RUN_KINDS.length)) + MAX_STEP : DEFAULT_FAST + FIRST_STEP;
+    speeds.unshift(Math.min(topSpeed, limit));
+  }
+  return speeds;
+}
 
 /** What each week of a cycle adds to the runs: rounds per half, and the minutes of an easy run. */
 const WEEKLY = [
@@ -152,7 +175,7 @@ const WEEKLY = [
  * Takes turns between the kinds of run once a run is as hard on the heart as a
  * match, and gets faster until then. Within a cycle every week adds rounds and
  * the last one is light. `workouts` are newest first, `level` is this
- * morning's advice for a run today.
+ * morning's advice for a run today: only a fresh one gets faster.
  */
 export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level: AdviceLevel | null = null): Simulation {
   const peak = peakHr(workouts);
@@ -162,33 +185,31 @@ export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level
   const strained = (last?.effort ?? 0) >= 10;
   const kind = lastWasHard ? RUN_KINDS[runs.length % RUN_KINDS.length] : "bursts";
 
-  // The other kinds of run are slower, so the last one of each counts.
-  const best = Math.max(0, ...runs.slice(0, RUN_KINDS.length).map((w) => w.topSpeed ?? 0));
-  const step = strained || cycle.light ? 0 : lastWasHard ? 0.5 : 1;
+  const speeds = believableSpeeds(runs);
+  const best = Math.max(0, ...speeds.slice(0, RUN_KINDS.length));
+  const tired = isShortRun(level);
+  const step = strained || cycle.light || tired || level === "steady" ? 0 : lastWasHard ? 0.5 : MAX_STEP;
   const planned = best > 0 ? roundHalf(best + step) : DEFAULT_FAST;
-
-  const reason = cycle.light
-    ? "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ."
-    : best === 0
-      ? "Tốc độ khởi điểm. Gửi ảnh buổi chạy để app chỉnh theo sức bạn."
-      : strained
-        ? "Lần trước kiệt sức, nên giữ tốc độ cũ."
-        : kind === "long"
-          ? "Lần trước đã đủ nặng, lần này đổi sang quãng dài."
-          : kind === "hill"
-            ? "Lần trước đã đủ nặng, lần này đổi sang chạy dốc."
-            : lastWasHard
-              ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h."
-              : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
-
-  const burst = planned - (level ? EASING[level] : 0);
+  const burst = planned - (tired ? 1 : 0);
   return {
     kind,
     burst,
-    size: { short: isShortRun(level) || cycle.light, extra: WEEKLY[cycle.week - 1].extra, incline: inclineFor(cycle.number, burst) },
-    reason,
+    size: { short: tired || cycle.light, extra: WEEKLY[cycle.week - 1].extra, incline: inclineFor(cycle.number, burst) },
+    reason: reason(),
     pulse: peak === null ? null : pulsesFrom(peak),
   };
+
+  function reason(): string {
+    if (cycle.light) return "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ.";
+    if (best === 0) return "Tốc độ khởi điểm. Gửi ảnh buổi chạy để app chỉnh theo sức bạn.";
+    if (strained) return "Lần trước kiệt sức, nên giữ tốc độ cũ.";
+    if (tired) return "Sáng nay còn mệt: chậm hơn lần trước 1 km/h.";
+    if (level === "steady") return "Hôm nay giữ tốc độ lần trước.";
+    if (last?.topSpeed && last.topSpeed > speeds[0]) return `Lần trước ghi ${formatSpeed(last.topSpeed)} km/h, cao bất thường nên chỉ tăng từng bước.`;
+    if (kind === "long") return "Lần trước đã đủ nặng, lần này đổi sang quãng dài.";
+    if (kind === "hill") return "Lần trước đã đủ nặng, lần này đổi sang chạy dốc.";
+    return lastWasHard ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h." : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
+  }
 }
 
 function pulsesFrom(peak: number): Record<RunKind, string> {
@@ -219,7 +240,7 @@ export function planEasy(workouts: readonly Workout[], cycle: Cycle): RunPlan {
   const [low, high] = heartBand(peak, EASY_BAND);
   return {
     title,
-    text: `Tính từ nhịp tim cao nhất đã ghi (${peak}).`,
+    text: `Tính từ nhịp tim cao nhất của bạn (${peak}).`,
     targets: [{ label: "Giữ nhịp tim", value: `${low}–${high}` }],
   };
 }
@@ -231,7 +252,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
   const band = (range: readonly [number, number]) => heartBand(peak, range).join("–");
   return {
     title: "Vùng nhịp tim của bạn",
-    text: `Tính từ nhịp tim cao nhất đã ghi (${peak}).`,
+    text: `Tính từ nhịp tim cao nhất của bạn (${peak}).`,
     targets: [
       { label: "Zone 2", value: band(EASY_BAND) },
       { label: "Chạy mô phỏng trận", value: band(MATCH_BAND) },

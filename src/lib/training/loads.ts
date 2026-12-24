@@ -5,16 +5,18 @@ import type { ExerciseId } from "./exercises";
  * jump in kilograms, `grain` the smallest one the equipment allows. A lift with
  * the standard 20 kg bar counts it in (`bar`). Other bars weigh anything from 7
  * to 20 kg, so those lifts count the plates on one side only (`perSide`).
+ * `moves` is how often the logged weight is lifted for every counted rep: twice
+ * with a dumbbell in each hand, four times when each leg does its own reps too.
  */
 export type Load =
-  | { kind: "weight"; hint: string; step: number; grain: number; bar?: number; perSide?: true }
+  | { kind: "weight"; hint: string; step: number; grain: number; bar?: number; perSide?: true; moves?: number }
   | { kind: "bodyweight" }
   | { kind: "hold" };
 
 const barbell = (step: number): Load => ({ kind: "weight", hint: "cả đòn", step, grain: 2.5, bar: 20 });
-const perSide = (step: number): Load => ({ kind: "weight", hint: "mỗi bên", step, grain: 1.25, perSide: true });
-const dumbbell = (step: number): Load => ({ kind: "weight", hint: "mỗi tay", step, grain: 1 });
-const stack = (step: number): Load => ({ kind: "weight", hint: "cọc tạ", step, grain: 2.5 });
+const perSide = (step: number): Load => ({ kind: "weight", hint: "mỗi bên", step, grain: 1.25, perSide: true, moves: 2 });
+const dumbbell = (step: number, moves = 2): Load => ({ kind: "weight", hint: "mỗi tay", step, grain: 1, moves });
+const stack = (step: number, moves = 1): Load => ({ kind: "weight", hint: "cọc tạ", step, grain: 2.5, moves });
 const plates = (step: number): Load => ({ kind: "weight", hint: "đĩa tạ", step, grain: 2.5 });
 const bodyweight: Load = { kind: "bodyweight" };
 const hold: Load = { kind: "hold" };
@@ -26,9 +28,9 @@ export const LOADS: Record<ExerciseId, Load> = {
   "romanian-deadlift": barbell(5),
   "dumbbell-romanian-deadlift": dumbbell(2),
   "lying-leg-curl": stack(5),
-  "bulgarian-split-squat": dumbbell(2),
-  "reverse-lunge": dumbbell(2),
-  "step-up": dumbbell(2),
+  "bulgarian-split-squat": dumbbell(2, 4),
+  "reverse-lunge": dumbbell(2, 4),
+  "step-up": dumbbell(2, 4),
   "lateral-squat": bodyweight,
   "hip-thrust": perSide(2.5),
   "back-extension": bodyweight,
@@ -36,6 +38,7 @@ export const LOADS: Record<ExerciseId, Load> = {
   "dumbbell-bench-press": dumbbell(2),
   "push-up": bodyweight,
   "dumbbell-shoulder-press": dumbbell(2),
+  // One dumbbell, but each arm does the reps.
   "one-arm-shoulder-press": dumbbell(2),
   "triceps-pushdown": stack(2.5),
   "rope-pushdown": stack(2.5),
@@ -55,7 +58,7 @@ export const LOADS: Record<ExerciseId, Load> = {
   "bicycle-crunch": bodyweight,
   "copenhagen-plank": hold,
   "adductor-machine": stack(5),
-  "cable-adduction": stack(2.5),
+  "cable-adduction": stack(2.5, 2),
   "standing-calf-raise": stack(5),
   "seated-calf-raise": plates(5),
 };

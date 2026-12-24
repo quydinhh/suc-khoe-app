@@ -47,6 +47,15 @@ export function cycleAnchor(trained: readonly string[], today: string): string {
   return weekStart(start);
 }
 
+/**
+ * The stored start of training, which only a long break moves. Working it out
+ * from all training again would shift the weeks whenever an old session is
+ * filled in or deleted. `last` is the latest day with training before `today`.
+ */
+export function keepAnchor(stored: string, last: string | null, today: string): string {
+  return last !== null && daysBetween(last, today) <= BREAK_DAYS ? stored : weekStart(today);
+}
+
 export function cycleOn(day: string, anchor: string): Cycle {
   const weeks = Math.max(0, daysBetween(anchor, weekStart(day)) / 7);
   const finished = Math.floor(weeks / CYCLE_WEEKS);

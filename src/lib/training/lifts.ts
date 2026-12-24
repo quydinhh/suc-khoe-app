@@ -7,8 +7,8 @@ import { estimatedMax, topWeight } from "./progression";
 export type LiftHistory = {
   exercise: ExerciseId;
   logs: ExerciseSetLog[];
-  /** One number per log for the trend, all on the same basis so they can be compared. */
-  trend: number[];
+  /** One number per comparable log, all on the same basis. */
+  trend: { day: string; value: number }[];
   /** Estimated one-rep maximum, else the heaviest weight, else the longest set. */
   basis: "max" | "weight" | "amount";
 };
@@ -19,16 +19,18 @@ export function liftHistories(logs: readonly ExerciseSetLog[]): LiftHistory[] {
   for (const log of logs) groups.set(log.exercise, [log, ...(groups.get(log.exercise) ?? [])]);
 
   return [...groups].map(([exercise, own]) => {
-    // A weight alone would hide a set that got longer, so the trend uses the estimated maximum if every log has one.
+    const trendOf = (read: (log: ExerciseSetLog) => number | null) =>
+      own.flatMap((log) => {
+        const value = read(log);
+        return value !== null && value > 0 ? [{ day: log.day, value }] : [];
+      });
+    // A weight alone would hide a set that got longer, so the estimated maximum comes first. A day of
+    // long sets has none and is left out, rather than changing the yardstick of all the others.
     // The plates on one side are no basis for that estimate.
-    const maxima = own.map((log) => (countsPerSide(LOADS[exercise]) ? null : estimatedMax(log.sets)));
-    if (isWeights(maxima)) return { exercise, logs: own, basis: "max", trend: maxima };
-    const weights = own.map((log) => topWeight(log.sets));
-    if (isWeights(weights)) return { exercise, logs: own, basis: "weight", trend: weights };
-    return { exercise, logs: own, basis: "amount", trend: own.map((log) => Math.max(...log.sets.map((set) => set.amount))) };
+    const maxima = countsPerSide(LOADS[exercise]) ? [] : trendOf((log) => estimatedMax(log.sets));
+    if (maxima.length >= Math.min(2, own.length)) return { exercise, logs: own, basis: "max", trend: maxima };
+    const weights = trendOf((log) => topWeight(log.sets));
+    if (weights.length === own.length) return { exercise, logs: own, basis: "weight", trend: weights };
+    return { exercise, logs: own, basis: "amount", trend: trendOf((log) => Math.max(...log.sets.map((set) => set.amount))) };
   });
-}
-
-function isWeights(values: (number | null)[]): values is number[] {
-  return values.every((value) => value !== null && value > 0);
 }

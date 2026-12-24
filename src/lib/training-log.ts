@@ -1,17 +1,18 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, max, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activities, exerciseLogs, type Activity, type ExerciseLog } from "@/db/schema";
 import type { ActivityInput, CardioSession } from "@/lib/activity-form";
+import { readState, writeState } from "@/lib/app-state";
 import { addDays } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { getPlanDay, isEditableDay, updateDay } from "@/lib/plan/week";
-import { cycleAnchor, cycleOn, type Cycle } from "@/lib/training/cycle";
+import { cycleAnchor, cycleOn, keepAnchor, type Cycle } from "@/lib/training/cycle";
 import type { ExerciseId } from "@/lib/training/exercises";
 import { mainSetsOnly, type LoggedSet } from "@/lib/training/progression";
 
 /** How far back the coach looks: long enough for a trend, short enough to still describe the owner today. */
-const HISTORY_DAYS = 120;
+export const HISTORY_DAYS = 120;
 
 /** Set logs from `fromDay` (inclusive) onwards without warm-up sets, newest day first. */
 export async function listLogsSince(fromDay: string): Promise<ExerciseLog[]> {
@@ -69,14 +70,36 @@ export async function listActivities(day: string, days = HISTORY_DAYS): Promise<
     .orderBy(desc(activities.day), desc(activities.startTime));
 }
 
-/** The training cycle `day` falls in. */
+/** The last day before `day` with any lifting. */
+export async function lastLiftBefore(day: string): Promise<string | null> {
+  const [row] = await db().select({ day: max(exerciseLogs.day) }).from(exerciseLogs).where(lt(exerciseLogs.day, day));
+  return row?.day ?? null;
+}
+
+const ANCHOR_KEY = "cycle_anchor";
+
+/** The training cycle `day` falls in. Its start is worked out once and then kept, until a long break starts it over. */
 export async function getCycle(day: string, today: string): Promise<Cycle> {
+  const stored = await readState(ANCHOR_KEY);
+  const anchor = stored === null ? cycleAnchor(await trainedDays(), today) : keepAnchor(stored, await lastTrainedBefore(today), today);
+  if (anchor !== stored) await writeState(ANCHOR_KEY, anchor);
+  return cycleOn(day, anchor);
+}
+
+async function trainedDays(): Promise<string[]> {
   const [lifted, moved] = await Promise.all([
     db().selectDistinct({ day: exerciseLogs.day }).from(exerciseLogs),
     db().selectDistinct({ day: activities.day }).from(activities),
   ]);
-  const trained = [...new Set([...lifted, ...moved].map((row) => row.day))].sort();
-  return cycleOn(day, cycleAnchor(trained, today));
+  return [...new Set([...lifted, ...moved].map((row) => row.day))].sort();
+}
+
+async function lastTrainedBefore(day: string): Promise<string | null> {
+  const [lifted, [moved]] = await Promise.all([
+    lastLiftBefore(day),
+    db().select({ day: max(activities.day) }).from(activities).where(lt(activities.day, day)),
+  ]);
+  return [lifted, moved?.day ?? null].reduce((latest, next) => (latest === null || (next !== null && next > latest) ? next : latest), null);
 }
 
 export async function getActivity(day: string, session: CardioSession): Promise<Activity | undefined> {

@@ -34,6 +34,21 @@ describe("workout review", () => {
     expect(heartBand(180, [0.6, 0.75])).toEqual([108, 135]);
   });
 
+  it("wants a second hard session to come close to the highest heart rate", () => {
+    const peaks = (...values: number[]) => peakHr(values.map((maxHr) => ({ ...MATCH, maxHr })));
+    expect(peaks(190, 188, 225)).toBe(190);
+    expect(peaks(185, 191, 196)).toBe(196);
+    expect(peaks(170, 185, 200)).toBe(185);
+    expect(peaks(182)).toBe(182);
+  });
+
+  it("says when an easy run was too easy", () => {
+    const easy = (avgHr: number) => reviewWorkout(workout("2026-11-18", "zone2", { avgHr }), [MATCH])[0].text;
+    expect(easy(101)).toContain("nhẹ hơn vùng 115–137");
+    expect(easy(125)).toContain("đúng vùng nhẹ");
+    expect(easy(150)).toContain("cao hơn vùng nhẹ");
+  });
+
   it("tells an easy run apart from one that replaces a match", () => {
     expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("Còn nhẹ so với trận thật") }]);
     expect(reviewWorkout(HARD_RUN, [MATCH])).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
@@ -72,6 +87,8 @@ describe("dailyNotes", () => {
   it("warns before a hard session within two days of a match", () => {
     expect(unrecovered([MATCH], "2026-11-19", "09:00")).toBe(MATCH);
     expect(unrecovered([MATCH], "2026-11-20", "09:00")).toBeNull();
+    // Today's own match is not what the legs still feel.
+    expect(unrecovered([{ ...MATCH, day: "2026-11-19" }, MATCH], "2026-11-19", "12:00")).toBe(MATCH);
     expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
   });
 
@@ -111,18 +128,25 @@ describe("week numbers", () => {
     });
     expect(sessionResult(DAYS[0], [], [])).toBeNull();
     const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
-    expect(lift).toMatchObject({ basis: "max", trend: [70, 76] });
+    expect(lift).toMatchObject({ basis: "max", trend: [{ day: "2026-11-09", value: 70 }, { day: "2026-11-16", value: 76 }] });
   });
 
   it("does not compare an estimated maximum with a plain weight", () => {
     const long: ExerciseSetLog = { ...squat("2026-11-09", 47.5), sets: [{ kg: 47.5, amount: 14, at: null }] };
-    expect(liftHistories([squat("2026-11-16", 60), long])[0]).toMatchObject({ basis: "weight", trend: [47.5, 60] });
+    expect(liftHistories([squat("2026-11-16", 60), long])[0]).toMatchObject({ basis: "weight", trend: [{ value: 47.5 }, { value: 60 }] });
+  });
+
+  it("leaves out a day of long sets instead of changing the yardstick", () => {
+    const long: ExerciseSetLog = { ...squat("2026-11-16", 47.5), sets: [{ kg: 47.5, amount: 14, at: null }] };
+    const [lift] = liftHistories([long, squat("2026-11-13", 60), squat("2026-11-09", 55)]);
+    expect(lift).toMatchObject({ basis: "max", trend: [{ day: "2026-11-09" }, { day: "2026-11-13" }] });
+    expect(lift.logs).toHaveLength(3);
   });
 
   it("does not estimate a maximum from the plates on one side", () => {
     const bench = (day: string, kg: number): ExerciseSetLog => ({ ...squat(day, kg), exercise: "bench-press" });
     const logs = [bench("2026-11-16", 17.5), bench("2026-11-09", 15)];
-    expect(liftHistories(logs)[0]).toMatchObject({ basis: "weight", trend: [15, 17.5] });
+    expect(liftHistories(logs)[0]).toMatchObject({ basis: "weight", trend: [{ value: 15 }, { value: 17.5 }] });
     expect(sessionResult(DAYS[0], logs, [])).toMatchObject({ lifts: [{ perSide: true }] });
   });
 });

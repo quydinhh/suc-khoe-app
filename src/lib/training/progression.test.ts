@@ -61,7 +61,7 @@ describe("suggestNext", () => {
   });
 
   it("starts lighter after three weeks away", () => {
-    expect(squat([log("2026-10-20", sets(60, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 52.5 });
+    expect(squat([log("2026-10-25", sets(60, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 52.5 });
   });
 
   it("follows how fresh the owner is today", () => {
@@ -100,6 +100,52 @@ describe("a lift with a bar of unknown weight", () => {
   it("gets lighter down to the empty bar", () => {
     expect(bench([log("2026-11-16", sets(20, 8, 8, 8))], "reduced")).toMatchObject({ kind: "lighter", kg: 17.5 });
     expect(bench([log("2026-11-16", sets(0, 8, 8, 8))], "reduced")).toMatchObject({ kind: "lighter", kg: 0 });
+  });
+});
+
+describe("coming back", () => {
+  const strong = (day: string) => [log(day, sets(100, 8, 8, 8))];
+
+  it("starts lighter the longer the break", () => {
+    expect(squat(strong("2026-11-06"))).toMatchObject({ kind: "increase", kg: 105 });
+    expect(squat(strong("2026-11-05"))).toMatchObject({ kind: "repeat", kg: 100, reason: expect.stringContaining("hơn 2 tuần") });
+    expect(squat(strong("2026-10-29"))).toMatchObject({ kind: "back_off", kg: 90 });
+    expect(squat(strong("2026-10-22"))).toMatchObject({ kind: "back_off", kg: 80, sets: 3, amount: 6 });
+    expect(squat(strong("2026-09-24"))).toMatchObject({ kind: "back_off", kg: 60 });
+  });
+
+  it("does not take the tired morning off the reduced weight again", () => {
+    expect(squat(strong("2026-10-22"), "reduced")).toMatchObject({ kind: "lighter", kg: 80, sets: 2 });
+  });
+
+  it("knows a break from one exercise from a break from lifting", () => {
+    const item = mainPrescriptions("strength_a")[0];
+    const history = [{ ...strong("2026-10-15")[0], exercise: item.exercise, session: "strength_a" as const }];
+    const context = { history, day: DAY, level: null, cycle: cycleOn(DAY, weekStart("2026-11-09")) };
+    expect(suggestFor(item, item.exercise, { ...context, lastLift: "2026-11-18" })).toMatchObject({ kind: "back_off", kg: 90 });
+    expect(suggestFor(item, item.exercise, context)).toMatchObject({ kind: "back_off", kg: 80 });
+  });
+});
+
+describe("a tired day", () => {
+  const item = mainPrescriptions("strength_a")[0];
+  const on = (day: string, kg: number, ...amounts: number[]) => ({ ...log(day, sets(kg, ...amounts)), exercise: item.exercise, session: "strength_a" as const });
+  const usual = on("2026-11-09", 100, 8, 8, 8);
+  const suggest = (tired: string[], ...history: ReturnType<typeof on>[]) =>
+    suggestFor(item, item.exercise, { history, day: DAY, level: null, cycle: cycleOn(DAY, "2026-11-02"), tired: new Set(tired) });
+
+  it("is no new starting point when less was lifted", () => {
+    const easy = on("2026-11-16", 90, 6, 6);
+    expect(suggest([], easy, usual)).toMatchObject({ kg: 90 });
+    expect(suggest(["2026-11-16"], easy, usual)).toMatchObject({ kg: 105, reason: expect.stringMatching(/^Không tính buổi Thứ Hai 16\/11 vì hôm đó bạn mệt\. /) });
+  });
+
+  it("counts when it went as well as ever", () => {
+    expect(suggest(["2026-11-16"], on("2026-11-16", 105, 6, 6, 6), usual)).toMatchObject({ kind: "more", kg: 105 });
+  });
+
+  it("is all there is to go by at first", () => {
+    expect(suggest(["2026-11-16"], on("2026-11-16", 90, 8, 8, 8))).toMatchObject({ kg: 95 });
   });
 });
 
@@ -147,7 +193,11 @@ describe("set numbers", () => {
     expect(estimatedMax(sets(60, 10, 8))).toBe(80);
     expect(estimatedMax(sets(20, 15))).toBeNull();
     expect(tonnage(sets(60, 8, 8), LOADS["back-squat"])).toBe(960);
+    expect(estimatedMax(sets(100, 1))).toBe(100);
     expect(tonnage(sets(20, 10), LOADS["bench-press"])).toBe(400);
+    expect(tonnage(sets(20, 10), LOADS["dumbbell-shoulder-press"])).toBe(400);
+    expect(tonnage(sets(20, 8), LOADS["bulgarian-split-squat"])).toBe(640);
+    expect(tonnage(sets(50, 10), LOADS["lat-pulldown"])).toBe(500);
   });
 });
 
