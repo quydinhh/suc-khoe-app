@@ -13,7 +13,7 @@ describe("exercise library", () => {
   it("has every picture of every exercise and no unused ones", () => {
     // The coach page lists the ones it shows in its PIC table; some are only used there.
     const coachPictures = readFileSync("public/coach/app.js", "utf8").match(/const PIC=\{(.+?)\}/)?.[1].match(/(?<=')[\w-]+(?=')/g);
-    expect(coachPictures).toHaveLength(17);
+    expect(coachPictures).toHaveLength(22);
     const ids = new Set([...EXERCISE_IDS, ...(coachPictures ?? [])]);
     const expected = [...ids].flatMap((id) => [`/exercises/${id}.webp`, `/exercises/${id}-still.webp`, `/exercises/${id}-thumb.webp`]);
     const files = readdirSync("public/exercises").map((name) => `/exercises/${name}`);

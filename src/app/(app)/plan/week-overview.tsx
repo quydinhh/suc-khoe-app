@@ -3,6 +3,7 @@ import { Card } from "@/components/ui";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
 import type { Cycle } from "@/lib/training/cycle";
 import { GUIDES, summarizeWeek, type Tone } from "@/lib/training/guides";
+import { setDayOpen } from "./open-days";
 import type { PlannerDay } from "./week-planner";
 
 const TONES: { tone: Exclude<Tone, "rest">; label: string }[] = [
@@ -43,6 +44,7 @@ export function WeekOverview({ days, weekdays, cycle }: { days: PlannerDay[]; we
             <li key={day.day}>
               <a
                 href={`#day-${day.day}`}
+                onClick={() => setDayOpen(day.day, true)}
                 aria-label={`${weekdays[index]}: ${SESSION_LABEL[day.session]}${day.done ? ", đã tập" : ""}`}
                 className="flex flex-col items-center gap-1.5"
               >

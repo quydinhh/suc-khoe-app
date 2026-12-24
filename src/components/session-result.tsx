@@ -2,7 +2,7 @@ import { ExerciseThumb } from "@/components/exercise";
 import { EXERCISES } from "@/lib/training/exercises";
 import type { SessionResult } from "@/lib/training/results";
 
-/** What was lifted or run, made to be read at a glance. Spans, because day cards are links. */
+/** What was lifted or run, made to be read at a glance. */
 export function SessionResultView({ result }: { result: SessionResult }) {
   if (result.kind === "activity") {
     if (result.stats.length === 0) return <span className="text-sm text-muted">Đã lưu số liệu</span>;

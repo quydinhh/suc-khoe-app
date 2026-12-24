@@ -324,6 +324,7 @@ body.resting main.view{padding-bottom:calc(250px + env(safe-area-inset-bottom))}
 .adv::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--mu)}
 .adv.y::before{background:var(--ok)}.adv.m::before{background:var(--wn)}
 .dxd{display:flex;align-items:center;gap:10px;border-top:1px solid var(--ln);font-size:15px}.dxd span{flex:1;min-width:0}.dxd b{margin-right:4px}
+.swp{display:flex;align-items:center;gap:12px;margin-top:10px}.swp .thumb{width:84px;flex:none}.swp svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--mu);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.swr{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-variant-numeric:tabular-nums}.swr li{background:var(--bl);border-radius:10px;padding:7px 2px;text-align:center;line-height:1.3}.swr small,.swr span{display:block;font-size:12px;color:var(--mu)}.swr b{font-size:14px;font-weight:600;white-space:nowrap}.swr .bad span{color:var(--wn);font-weight:600}#swap>.dxd{margin-top:12px}#swap .swc .fchip[aria-pressed=true]{background:transparent;color:var(--ac);border-color:var(--ac)}.swc{margin-top:10px;flex-wrap:wrap}
 .dxk p{margin:0 0 10px;font-size:15px}.msg small{display:block;font-size:13px;color:var(--mu);font-weight:600}
 .cyc0{display:flex;align-items:center;gap:10px;font-weight:600}.cyc0 .btn3{flex:none}
 .cym{display:grid;grid-template-columns:1fr 1fr;gap:8px}

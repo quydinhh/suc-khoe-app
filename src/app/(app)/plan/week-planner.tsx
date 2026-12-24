@@ -14,6 +14,7 @@ import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
 import type { SessionResult } from "@/lib/training/results";
 import { planAction } from "./actions";
+import { setDayOpen, useOpenDays } from "./open-days";
 import { WeekOverview } from "./week-overview";
 
 export type PlannerDay = {
@@ -132,6 +133,8 @@ function DayCard({
 }) {
   const guide = guideFor(day.session, cycle);
   const exercises = mainExercises(day.session, cycle);
+  const open = useOpenDays()?.[day.day] ?? day.isToday;
+  const details = `/workouts/${day.session}?day=${day.day}`;
   const tags = [
     day.isToday ? "Hôm nay" : null,
     day.busy ? "Báo nghỉ" : null,
@@ -143,75 +146,99 @@ function DayCard({
   return (
     <article
       id={`day-${day.day}`}
-      className={`scroll-mt-4 rounded-2xl border bg-surface ${day.isToday ? "border-accent" : "border-border"}`}
+      className={`relative scroll-mt-4 rounded-2xl border bg-surface ${day.isToday ? "border-accent" : "border-border"}`}
     >
-      <Link href={`/workouts/${day.session}?day=${day.day}`} className="flex flex-col gap-3 p-4">
-        <span className="flex items-center gap-3">
-          <span className="flex w-9 flex-col items-center leading-tight">
-            <span className="text-xs text-muted">{weekday}</span>
-            <span className="text-lg font-semibold">{day.day.slice(8, 10)}</span>
-          </span>
-          <SessionIcon session={day.session} />
-          <span className="min-w-0 flex-1">
-            <span data-session className={`block font-semibold ${day.session === "rest" ? "text-muted" : ""}`}>
-              {SESSION_LABEL[day.session]}
+      <details
+        className="group/day"
+        open={open}
+        onToggle={({ currentTarget }) => {
+          if (currentTarget.open !== open) setDayOpen(day.day, currentTarget.open);
+        }}
+      >
+        <summary className="flex cursor-pointer list-none flex-col gap-3 p-4 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-3 pr-13">
+            <span className="flex w-9 flex-col items-center leading-tight">
+              <span className="text-xs text-muted">{weekday}</span>
+              <span className="text-lg font-semibold">{day.day.slice(8, 10)}</span>
             </span>
-            <span className="block text-sm text-muted">
-              {guide.minutes ? formatMinutes(guide.minutes) : "Nghỉ hẳn hoặc đi bộ nhẹ"}
-            </span>
-          </span>
-          <Chevron className="-rotate-90" />
-        </span>
-
-        {tags.length > 0 ? (
-          <span className="flex flex-wrap gap-1.5">
-            {tags.map((tag) => (
-              <span
-                key={tag}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                  tag === "Hôm nay" || tag === "Đã tập" ? "bg-accent/10 text-accent" : "bg-muted/10 text-muted"
-                }`}
-              >
-                {tag}
+            <SessionIcon session={day.session} />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1">
+                <span data-session className={`font-semibold ${day.session === "rest" ? "text-muted" : ""}`}>
+                  {SESSION_LABEL[day.session]}
+                </span>
+                <Chevron className="group-open/day:rotate-180" />
               </span>
-            ))}
-          </span>
-        ) : null}
-
-        {day.result ? (
-          <SessionResultView result={day.result} />
-        ) : exercises.length > 0 ? (
-          <span className="grid grid-cols-5 gap-2">
-            {exercises.slice(0, PREVIEW).map((id) => (
-              <ExerciseThumb key={id} id={id} className="aspect-square w-full" />
-            ))}
-            <span className="flex aspect-square items-center justify-center rounded-xl bg-background text-sm font-medium text-muted">
-              +{exercises.length - PREVIEW}
+              <span className="block text-sm text-muted">
+                {guide.minutes ? formatMinutes(guide.minutes) : "Nghỉ hẳn hoặc đi bộ nhẹ"}
+              </span>
             </span>
           </span>
-        ) : null}
 
-        {day.reached && !day.busy && day.session !== "rest" ? (
-          <span className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent">
-            {recordLabel(day)}
-          </span>
+          {tags.length > 0 ? (
+            <span className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <span
+                  key={tag}
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    tag === "Hôm nay" || tag === "Đã tập" ? "bg-accent/10 text-accent" : "bg-muted/10 text-muted"
+                  }`}
+                >
+                  {tag}
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </summary>
+
+        <div className="flex flex-col gap-3 px-4 pb-4 empty:hidden">
+          {day.result ? (
+            <SessionResultView result={day.result} />
+          ) : exercises.length > 0 ? (
+            <div className="grid grid-cols-5 gap-2">
+              {exercises.slice(0, PREVIEW).map((id) => (
+                <ExerciseThumb key={id} id={id} className="aspect-square w-full" />
+              ))}
+              <span className="flex aspect-square items-center justify-center rounded-xl bg-background text-sm font-medium text-muted">
+                +{exercises.length - PREVIEW}
+              </span>
+            </div>
+          ) : null}
+
+          {day.reached && !day.busy && day.session !== "rest" ? (
+            <Link
+              href={details}
+              className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent"
+            >
+              {recordLabel(day)}
+            </Link>
+          ) : null}
+        </div>
+
+        {editable ? (
+          <details className="group border-t border-border">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">
+              Đổi lịch
+              <Chevron className="group-open:rotate-180" />
+            </summary>
+            <form action={formAction} className="px-4 pt-1 pb-4">
+              <input type="hidden" name="day" value={day.day} />
+              <fieldset disabled={pending} className="flex flex-col gap-4">
+                <DayControls day={day} />
+              </fieldset>
+            </form>
+          </details>
         ) : null}
+      </details>
+
+      {/* Outside the summary, so tapping it never folds the card. */}
+      <Link
+        href={details}
+        aria-label={`Xem chi tiết ${SESSION_LABEL[day.session]}`}
+        className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-background"
+      >
+        <Chevron className="-rotate-90" />
       </Link>
-
-      {editable ? (
-        <details className="group border-t border-border">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">
-            Đổi lịch
-            <Chevron className="group-open:rotate-180" />
-          </summary>
-          <form action={formAction} className="px-4 pt-1 pb-4">
-            <input type="hidden" name="day" value={day.day} />
-            <fieldset disabled={pending} className="flex flex-col gap-4">
-              <DayControls day={day} />
-            </fieldset>
-          </form>
-        </details>
-      ) : null}
     </article>
   );
 }
