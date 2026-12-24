@@ -7,6 +7,8 @@ const envSchema = z.object({
   // in the database and opens /setup for a short time after each deploy.
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters").optional(),
   SETUP_TOKEN: z.string().min(16).optional(),
+  // No rules on purpose: they would take the whole app down over a reminder setting.
+  CRON_SECRET: z.string().optional(),
   APP_TIMEZONE: z.string().default("Asia/Ho_Chi_Minh"),
 });
 
@@ -24,6 +26,7 @@ export function env(): Env {
       DATABASE_URL: process.env.DATABASE_URL,
       SESSION_SECRET: process.env.SESSION_SECRET || undefined,
       SETUP_TOKEN: process.env.SETUP_TOKEN || undefined,
+      CRON_SECRET: process.env.CRON_SECRET || undefined,
       APP_TIMEZONE: process.env.APP_TIMEZONE || undefined,
     });
     if (!parsed.success) {

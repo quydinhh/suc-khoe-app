@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { env } from "@/lib/env";
 import { runReminders } from "@/lib/push/store";
 
 /**
@@ -8,7 +9,7 @@ import { runReminders } from "@/lib/push/store";
  */
 export async function GET(request: Request) {
   await connection();
-  const secret = process.env.CRON_SECRET;
+  const secret = env().CRON_SECRET;
   if (secret && request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response(null, { status: 401 });
   }

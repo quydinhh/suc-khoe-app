@@ -43,7 +43,7 @@ export async function readState(key: string, executor: Pick<ReturnType<typeof db
 }
 
 export async function writeState(key: string, value: string, executor: Writer = db()): Promise<void> {
-  await executor.insert(appState).values({ key, value }).onConflictDoUpdate({ target: appState.key, set: { value } });
+  await executor.insert(appState).values({ key, value }).onConflictDoUpdate({ target: appState.key, set: { value, updatedAt: sql`now()` } });
 }
 
 /** Adds one to a number that counts as `first` while it is missing. */
@@ -51,7 +51,7 @@ export async function raiseState(key: string, first: number, executor: Writer = 
   await executor
     .insert(appState)
     .values({ key, value: String(first + 1) })
-    .onConflictDoUpdate({ target: appState.key, set: { value: sql`(${appState.value}::int + 1)::text` } });
+    .onConflictDoUpdate({ target: appState.key, set: { value: sql`(${appState.value}::int + 1)::text`, updatedAt: sql`now()` } });
 }
 
 export async function clearState(key: string): Promise<void> {

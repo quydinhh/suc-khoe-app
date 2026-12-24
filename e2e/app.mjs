@@ -52,11 +52,12 @@ export async function runScript(path, ...args) {
   return { code, printed };
 }
 
-export async function startApp() {
+/** `settings` are environment variables on top of the usual ones. */
+export async function startApp(settings = {}) {
   const url = databaseUrl();
   const { chromium } = loadBrowsers();
   // Empty strings win over .env.local, so the app makes its own keys.
-  const env = { ...process.env, DATABASE_URL: url, SESSION_SECRET: "", SETUP_TOKEN: "", CRON_SECRET: "", APP_TIMEZONE: "Asia/Ho_Chi_Minh" };
+  const env = { ...process.env, DATABASE_URL: url, SESSION_SECRET: "", SETUP_TOKEN: "", CRON_SECRET: "", APP_TIMEZONE: "Asia/Ho_Chi_Minh", ...settings };
 
   const pool = new pg.Pool({ connectionString: url, max: 2 });
   await pool.query("drop schema if exists drizzle cascade; drop schema public cascade; create schema public");

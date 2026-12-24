@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { db, inTransaction, type Executor, type Transaction } from "@/db";
 import { planDays, planSettings, type PlanDay } from "@/db/schema";
@@ -227,9 +228,10 @@ async function prepareWeek(tx: Transaction, monday: string, today: string): Prom
 /**
  * The plan for the week starting at `monday`. Current and upcoming weeks are
  * created on first view from the owner's defaults; a past week that was never
- * planned returns null rather than an invented history.
+ * planned returns null rather than an invented history. Memoized while one page
+ * renders, so changes of the plan read through their own `tx` instead.
  */
-export async function getWeek(monday: string, today: string): Promise<WeekPlan | null> {
+export const getWeek = cache(async (monday: string, today: string): Promise<WeekPlan | null> => {
   const plannable = isEditableDay(monday, today);
   // Most looks change nothing, so they read without waiting for the lock.
   const settled = !plannable || (await isRefreshed(db(), today));
@@ -244,7 +246,7 @@ export async function getWeek(monday: string, today: string): Promise<WeekPlan |
 
   const before = await sessionOn(db(), addDays(monday, -1));
   return { monday, days, notes: weekNotes(days.map((day) => day.session), before) };
-}
+});
 
 /** Stored plan rows from `from` to `to`, oldest first. Unlike `getWeek` it never creates a week. */
 export async function listPlanDays(from: string, to: string): Promise<PlanDay[]> {
