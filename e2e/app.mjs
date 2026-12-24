@@ -54,7 +54,9 @@ export async function startApp() {
   const [code] = await once(spawn(process.execPath, ["scripts/migrate.mjs"], { env, stdio: ["ignore", "ignore", "inherit"] }), "exit");
   if (code !== 0) throw new Error("The migrations failed.");
 
-  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: "ignore" });
+  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let printed = "";
+  for (const stream of [server.stdout, server.stderr]) stream.on("data", (chunk) => (printed += chunk));
   const base = `http://localhost:${PORT}`;
   const isUp = () => fetch(`${base}/api/health`).then((response) => response.ok, () => false);
   if (!(await eventually(isUp, true))) throw new Error("The app did not start. Run “npm run build” first.");
@@ -80,10 +82,22 @@ export async function startApp() {
     password: PASSWORD,
     pageErrors,
     newDevice,
+    /** Everything the server has printed so far. */
+    serverLog: () => printed,
     /** Rows as arrays joined by spaces, one per line: short to compare. */
     async sql(query, values = []) {
       const { rows } = await pool.query({ text: query, values, rowMode: "array" });
       return rows.map((row) => row.join(" ")).join("\n");
+    },
+    /** Runs `statement` in a transaction that stays open until the returned function is called. */
+    async hold(statement) {
+      const client = await pool.connect();
+      await client.query("begin");
+      await client.query(statement);
+      return async () => {
+        await client.query("rollback");
+        client.release();
+      };
     },
     /** Opens a screen and waits until it reacts to taps. */
     async open(page, path) {

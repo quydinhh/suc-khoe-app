@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Transaction } from "@/db";
 import { requireOwner } from "@/lib/dal";
 import { formatDayShortVi, isIsoDay, weekdayIndex } from "@/lib/dates";
 import { describeChanges } from "@/lib/plan/changes";
@@ -9,8 +10,9 @@ import { parsePlanDefaults, parsePlanOp, type PlanOp } from "@/lib/plan/form";
 import { isFreeSession, SESSION_LABEL } from "@/lib/plan/sessions";
 import {
   bringForward,
-  getPlanDay,
+  changePlan,
   isEditableDay,
+  planDayToChange,
   savePlanSettings,
   setCoachDays,
   suggestTraining,
@@ -40,9 +42,9 @@ function refreshPlanViews() {
   revalidatePath("/", "layout");
 }
 
-async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: string): Promise<PlanActionState> {
+async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_week" }>, now: string): Promise<PlanActionState> {
   if (!isEditableDay(op.day, now)) return fail("Chỉ sửa được tuần này và ba tuần tới.");
-  const row = await getPlanDay(op.day, now);
+  const row = await planDayToChange(tx, op.day, now);
   if (!row) return fail("Không tìm thấy lịch của ngày này.");
   const label = formatDayShortVi(op.day);
 
@@ -70,7 +72,7 @@ async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: stri
   } else if (op.kind === "train") {
     // A session picked by hand means the same tap arrived twice.
     if (row.session !== "rest" && !row.manual) return fail(`${label} đã có ${SESSION_LABEL[row.session]}.`);
-    const session = row.session === "rest" ? await suggestTraining(op.day, now) : row.session;
+    const session = row.session === "rest" ? await suggestTraining(tx, op.day, now) : row.session;
     patch = { manual: true, session };
     message = `${label} tập ${SESSION_LABEL[session]}.`;
   } else {
@@ -80,7 +82,7 @@ async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: stri
     message = op.value ? `Đã ghi nhận ${SESSION_LABEL[row.session]} của ${label}.` : `Đã bỏ đánh dấu đã tập của ${label}.`;
   }
 
-  return done(message, await updateDay(op.day, patch, now), patch.session ? op.day : undefined);
+  return done(message, await updateDay(tx, op.day, patch, now), patch.session ? op.day : undefined);
 }
 
 /** Every button on the week and today screens: one day's flags, session or finished mark, or a week's coaching days. */
@@ -98,7 +100,7 @@ export async function planAction(_prev: PlanActionState, formData: FormData): Pr
     const replan = await setCoachDays(op.monday, op.weekdays, now);
     result = done(op.weekdays.length > 0 ? "Đã cập nhật ngày làm coach của tuần." : "Tuần này không có ngày làm coach.", replan);
   } else {
-    result = await applyDayOp(op, now);
+    result = await changePlan((tx) => applyDayOp(tx, op, now));
   }
 
   if (result.errors.length === 0) refreshPlanViews();
@@ -114,11 +116,15 @@ export async function trainEarly(_prev: { error: string | null }, formData: Form
   if (!isFreeSession(session) || session === "rest" || typeof from !== "string" || !isIsoDay(from) || from <= now || !isEditableDay(from, now)) {
     return { error: "Không đổi được buổi này. Tải lại trang rồi thử lại." };
   }
-  const row = await getPlanDay(now, now);
-  if (row?.done) return { error: `Hôm nay đã tập ${SESSION_LABEL[row.session]} rồi.` };
-  if (row?.football) return { error: "Hôm nay có trận đá banh. Bỏ trận trong Lịch tuần trước." };
+  const error = await changePlan(async (tx) => {
+    const row = await planDayToChange(tx, now, now);
+    if (row?.done) return `Hôm nay đã tập ${SESSION_LABEL[row.session]} rồi.`;
+    if (row?.football) return "Hôm nay có trận đá banh. Bỏ trận trong Lịch tuần trước.";
+    await bringForward(tx, session, from, now);
+    return null;
+  });
+  if (error) return { error };
 
-  await bringForward(session, from, now);
   refreshPlanViews();
   redirect(`/workouts/${session}?day=${now}&from=${from}`);
 }

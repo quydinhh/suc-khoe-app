@@ -18,7 +18,7 @@ import {
   type NumberKey,
 } from "@/lib/checkin-form";
 import { hasMetrics } from "@/components/photo-inbox-button";
-import { formatDayVi } from "@/lib/dates";
+import { FIRST_RECORD_DAY, formatDayVi } from "@/lib/dates";
 import { withRetry } from "@/lib/lost-answer";
 import { useSteadyForm } from "@/lib/use-steady-form";
 import { fillInbox, takeCheckin, useInbox, type Inbox } from "@/lib/watch/inbox";
@@ -215,7 +215,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
         <input type="hidden" name="source" value={Object.keys(marks).length > 0 ? "screenshot" : "manual"} />
 
         <Field label="Ngày">
-          <TextInput type="date" name="day" defaultValue={saved.day} max={maxDay} required onChange={(event) => loadDay(event.target.value)} />
+          <TextInput type="date" name="day" defaultValue={saved.day} min={FIRST_RECORD_DAY} max={maxDay} required onChange={(event) => loadDay(event.target.value)} />
         </Field>
 
         {duration("sleepMinutes", "Thời gian ngủ đêm qua")}

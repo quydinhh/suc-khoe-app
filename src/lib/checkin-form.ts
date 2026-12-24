@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { DailyCheckin } from "@/db/schema";
-import { formatDurationVi, isIsoDay } from "@/lib/dates";
+import { formatDurationVi, isRecordDay } from "@/lib/dates";
 
 /** Allowed range per whole-number metric. The same limits guard the form, its parser and the screenshot reader. */
 export const NUMBER_LIMITS = {
@@ -67,7 +67,7 @@ const clock = (label: string) =>
 
 const checkinFormSchema = z
   .object({
-    day: z.string().refine(isIsoDay, "Ngày không hợp lệ."),
+    day: z.string().refine(isRecordDay, "Ngày không hợp lệ."),
     readiness: metric("readiness"),
     sleepHours: hours("sleepMinutes"),
     sleepMins: mins("sleepMinutes"),

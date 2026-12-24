@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isIsoDay } from "@/lib/dates";
+import { isIsoDay, isRecordDay } from "@/lib/dates";
 import { sessionInText, type Session } from "@/lib/plan/sessions";
 
 /** Sessions recorded by the watch rather than set by set. */
@@ -95,7 +95,7 @@ function optionalNumber(key: ActivityKey) {
 
 const activityFormSchema = z
   .object({
-    day: z.string().refine(isIsoDay, "Ngày không hợp lệ."),
+    day: z.string().refine(isRecordDay, "Ngày không hợp lệ."),
     session: z.enum(CARDIO_SESSIONS, "Chọn loại buổi tập."),
     startTime: z
       .string()

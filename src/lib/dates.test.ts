@@ -6,6 +6,7 @@ import {
   formatDayVi,
   formatDurationVi,
   isIsoDay,
+  isRecordDay,
   timeInTimeZone,
   weekStart,
   weekdayIndex,
@@ -39,6 +40,14 @@ describe("isIsoDay", () => {
     expect(isIsoDay("23/12/2026")).toBe(false);
     expect(isIsoDay("2026-12-23T00:00:00Z")).toBe(false);
     expect(isIsoDay("")).toBe(false);
+  });
+});
+
+describe("isRecordDay", () => {
+  it("rejects a slip in the year", () => {
+    expect(isRecordDay("2020-01-01")).toBe(true);
+    expect(isRecordDay("2026-12-24")).toBe(true);
+    for (const day of ["0026-12-24", "1026-12-24", "2019-12-31", "2026-02-30"]) expect(isRecordDay(day)).toBe(false);
   });
 });
 

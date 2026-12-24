@@ -6,7 +6,7 @@ import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, par
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
-import { deleteActivity, getActivity, listActivities, markTrained, saveActivity, unmarkTrained } from "@/lib/training-log";
+import { deleteActivity, getActivity, listActivities, saveActivity } from "@/lib/training-log";
 import { reviewWorkout, type Remark } from "@/lib/training/conditioning";
 
 export type ActivityState = { errors: string[]; doubts: string[]; saved: { remarks: Remark[]; href: string } | null };
@@ -33,9 +33,7 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   if (existing && !isSaved && (movedFrom || !edited)) doubts.push(replacementDoubt(session, existing));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
-  await saveActivity(isSaved && !edited && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value, movedFrom);
-  if (movedFrom) await unmarkTrained(movedFrom.day, movedFrom.session, now);
-  await markTrained(day, session, now);
+  await saveActivity(isSaved && !edited && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value, movedFrom, now);
 
   const href = `/workouts/${session}?day=${day}`;
   revalidatePath("/", "layout");
@@ -51,8 +49,7 @@ export async function deleteActivityAction(formData: FormData): Promise<void> {
   await requireOwner();
   const activity = parseActivityId(formData.get(EDITED_FIELD));
   if (!activity) return;
-  await deleteActivity(activity);
-  await unmarkTrained(activity.day, activity.session, today());
+  await deleteActivity(activity, today());
   revalidatePath("/", "layout");
   redirect(`/workouts/${activity.session}?day=${activity.day}`);
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { asc } from "drizzle-orm";
-import { db } from "@/db";
+import { inTransaction } from "@/db";
 import { activities, analyses, dailyCheckins, exerciseLogs, planDays, planSettings, reminderSettings } from "@/db/schema";
 import { now } from "@/lib/today";
 
@@ -11,7 +11,7 @@ import { now } from "@/lib/today";
 export async function exportData() {
   const { day, time } = now();
   // One snapshot, so a save in the middle cannot leave the file half old and half new.
-  const data = await db().transaction(
+  const data = await inTransaction(
     async (tx) => ({
       checkins: await tx.select().from(dailyCheckins).orderBy(asc(dailyCheckins.day)),
       strength: await tx.select().from(exerciseLogs).orderBy(asc(exerciseLogs.day), asc(exerciseLogs.exercise)),

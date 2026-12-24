@@ -16,7 +16,7 @@ import {
   type ActivityFormValues,
   type ActivityKey,
 } from "@/lib/activity-form";
-import { formatDayVi, isIsoDay } from "@/lib/dates";
+import { FIRST_RECORD_DAY, formatDayVi, isIsoDay } from "@/lib/dates";
 import { withRetry } from "@/lib/lost-answer";
 import { SESSION_LABEL, sessionInText } from "@/lib/plan/sessions";
 import { saveActivityAction, type ActivityState } from "./actions";
@@ -165,7 +165,7 @@ export function ActivityForm({
           <div className="flex flex-col gap-5 pt-2">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Ngày">
-                <TextInput type="date" max={maxDay} required {...bind("day")} />
+                <TextInput type="date" min={FIRST_RECORD_DAY} max={maxDay} required {...bind("day")} />
               </Field>
               <Field label="Giờ bắt đầu">
                 <TextInput type="time" {...bind("startTime")} />

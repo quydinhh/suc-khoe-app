@@ -23,6 +23,14 @@ export function isIsoDay(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+/** No number of the owner's is older than this. An earlier day is a slip in the year. */
+export const FIRST_RECORD_DAY = "2020-01-01";
+
+/** True for a day that something can be recorded on. */
+export function isRecordDay(value: string): boolean {
+  return isIsoDay(value) && value >= FIRST_RECORD_DAY;
+}
+
 /** Adds (or subtracts) whole days to a YYYY-MM-DD day. */
 export function addDays(day: string, delta: number): string {
   const date = new Date(`${day}T00:00:00Z`);

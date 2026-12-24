@@ -54,6 +54,10 @@ describe("parseCheckinForm", () => {
     });
   });
 
+  it("refuses a day with a slip in the year", () => {
+    expect(parseCheckinForm(form({ ...complete, day: "1026-12-23" }))).toEqual({ ok: false, errors: ["Ngày không hợp lệ."] });
+  });
+
   it("treats blank and missing fields as not measured", () => {
     const result = parseCheckinForm(form({ day: "2026-12-23", sleepHours: "8", restingHr: "" }));
     expect(result).toEqual({

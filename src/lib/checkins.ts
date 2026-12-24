@@ -1,7 +1,8 @@
 import "server-only";
 import { asc, eq, gte, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, inTransaction } from "@/db";
 import { dailyCheckins, type DailyCheckin } from "@/db/schema";
+import { noteRemoval } from "@/lib/analysis/freshness";
 import type { CheckinInput } from "@/lib/checkin-form";
 import type { Feeling } from "@/lib/training/readiness";
 
@@ -30,8 +31,11 @@ export async function upsertCheckin(input: CheckinInput): Promise<void> {
     });
 }
 
-export async function deleteCheckin(day: string): Promise<void> {
-  await db().delete(dailyCheckins).where(eq(dailyCheckins.day, day));
+export async function deleteCheckin(day: string, today: string): Promise<void> {
+  await inTransaction(async (tx) => {
+    await tx.delete(dailyCheckins).where(eq(dailyCheckins.day, day));
+    await noteRemoval(tx, day, today);
+  });
 }
 
 /**

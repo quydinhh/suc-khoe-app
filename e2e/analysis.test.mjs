@@ -21,8 +21,10 @@ const write = async (headline) => {
   const response = await call({ method: "PUT", body: JSON.stringify({ headline, points: [{ tone: "good", text: "Số bịa để thử." }] }) });
   assert.equal(response.status, 200);
 };
-async function saveCheckin(field, value) {
-  await app.open(page, "/checkin");
+/** Saved a while ago, as numbers usually are when Claude reads them. */
+const letTimePass = () => app.sql("update daily_checkins set updated_at = updated_at - interval '1 minute'");
+async function saveCheckin(field, value, date = day()) {
+  await app.open(page, `/checkin?day=${date}`);
   await page.fill(`input[name="${field}"]`, value);
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
@@ -31,6 +33,7 @@ async function saveCheckin(field, value) {
 
 test("nothing has been said before the first reading", async () => {
   await saveCheckin("restingHr", "58");
+  await letTimePass();
   assert.equal(await read(), null);
 });
 
@@ -55,10 +58,35 @@ test("numbers sent later in the day ask for a second reading", async () => {
   await saveCheckin("restingHr", "57");
   assert.equal((await read()).newNumbers, true);
 
+  await letTimePass();
+  await read();
   await write("Bản buổi chiều");
   assert.equal((await read()).newNumbers, false);
   await app.open(page, "/");
   const card = page.locator("div", { hasText: /^Claude nhận xét lúc \d\d:\d\dBản buổi chiều$/ }).first();
   await card.waitFor();
   assert.equal(await page.getByText("Bản buổi sáng").count(), 0);
+});
+
+test("numbers sent while Claude is writing are not taken as read", async () => {
+  await read();
+  await saveCheckin("restingHr", "56");
+  await write("Bản viết từ số cũ");
+  assert.equal((await read()).newNumbers, true);
+
+  await letTimePass();
+  await read();
+  await write("Bản viết từ số mới");
+  assert.equal((await read()).newNumbers, false);
+});
+
+test("correcting an old day changes nothing for today, deleting today's numbers does", async () => {
+  await saveCheckin("restingHr", "60", day(-20));
+  assert.equal((await read()).newNumbers, false);
+
+  await app.open(page, `/checkin?day=${day()}`);
+  await page.getByRole("button", { name: "Xóa số liệu ngày này" }).click();
+  await page.getByRole("button", { name: "Chạm lần nữa để xóa" }).click();
+  await page.waitForURL(`${app.base}/`);
+  assert.equal((await read()).newNumbers, true);
 });

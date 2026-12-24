@@ -31,7 +31,7 @@ export async function deleteCheckinAction(formData: FormData): Promise<void> {
   await requireOwner();
   const day = formData.get("day");
   if (typeof day !== "string" || !isIsoDay(day)) return;
-  await deleteCheckin(day);
+  await deleteCheckin(day, today());
   revalidatePath("/", "layout");
   redirect("/");
 }

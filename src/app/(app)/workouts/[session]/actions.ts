@@ -3,16 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOwner } from "@/lib/dal";
-import { isIsoDay } from "@/lib/dates";
+import { isRecordDay } from "@/lib/dates";
 import { today } from "@/lib/today";
-import { hasLifts, markTrained, saveLog, unmarkTrained } from "@/lib/training-log";
+import { saveLog } from "@/lib/training-log";
 import { EXERCISE_IDS, type ExerciseId } from "@/lib/training/exercises";
 import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { MAX_SETS } from "@/lib/training/progression";
 import type { SaveResult } from "@/lib/training/set-queue";
 
 const setsSchema = z.object({
-  day: z.string().refine(isIsoDay),
+  day: z.string().refine(isRecordDay),
   session: z.enum(["strength_a", "strength_b"]),
   exercise: z.string().refine((value): value is ExerciseId => (EXERCISE_IDS as readonly string[]).includes(value)),
   /** Whether `kg` is one side of the bar on the sender's page. */
@@ -44,9 +44,7 @@ export async function saveSets(input: SetsInput): Promise<SaveResult> {
   // A page left open since before the exercise changed would save the old meaning.
   if (perSide !== countsPerSide(load)) return { ok: false, reason: "outdated" };
   if (load.kind === "weight" && sets.some((set) => set.kg === null)) return { ok: false, reason: "invalid" };
-  await saveLog({ day, session, exercise, sets, rir });
-  if (sets.some((set) => !set.warmup)) await markTrained(day, session, now);
-  else if (!(await hasLifts(day, session))) await unmarkTrained(day, session, now);
+  await saveLog({ day, session, exercise, sets, rir }, now);
   revalidatePath("/", "layout");
   return { ok: true };
 }

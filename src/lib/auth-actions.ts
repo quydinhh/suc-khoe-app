@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/db";
+import { db, inTransaction } from "@/db";
 import { appCredentials } from "@/db/schema";
 import { SETUP_DEADLINE_KEY, clearState } from "@/lib/app-state";
 import { requireOwner } from "@/lib/dal";
@@ -111,7 +111,7 @@ export async function changePassword(_prev: ChangePasswordState, formData: FormD
   }
 
   const passwordHash = await hashPassword(chosen.password);
-  await db().transaction(async (tx) => {
+  await inTransaction(async (tx) => {
     await tx.update(appCredentials).set({ passwordHash }).where(eq(appCredentials.id, credential.id));
     await endAllSessions(tx);
   });

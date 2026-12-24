@@ -22,6 +22,10 @@ describe("parseActivityForm", () => {
     });
   });
 
+  it("refuses a day with a slip in the year", () => {
+    expect(parseActivityForm(form({ day: "0026-11-14", durationMinutes: "60" }))).toEqual({ ok: false, errors: ["Ngày không hợp lệ."] });
+  });
+
   it("reads thousands in whole numbers and nowhere else", () => {
     const parse = (values: Record<string, string>) => {
       const parsed = parseActivityForm(form(values));

@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, inTransaction, type Executor, type Transaction } from "@/db";
 import { planDays, planSettings, type PlanDay } from "@/db/schema";
 import { readState, writeState } from "@/lib/app-state";
 import { addDays, weekdayIndex, weekStart } from "@/lib/dates";
@@ -28,8 +28,8 @@ export type Replan = { monday: string; before: Session[]; after: Session[] };
 
 export type DayPatch = Partial<Pick<PlanDay, "football" | "coach" | "busy" | "done" | "manual" | "session">>;
 
-type Database = ReturnType<typeof db>;
-type Executor = Database | Parameters<Parameters<Database["transaction"]>[0]>[0];
+/** Any fixed number: whoever changes the plan holds the lock with this one. */
+const PLAN_LOCK = 7201;
 
 /** The owner's usual week until they change it in settings: matches on Tuesday and Thursday. */
 const DEFAULT_SETTINGS: PlanDefaults = {
@@ -37,6 +37,20 @@ const DEFAULT_SETTINGS: PlanDefaults = {
   defaultCoachDays: [],
   coachDayMode: "normal",
 };
+
+/**
+ * Runs one change of the plan by itself, all or nothing. The days of a plan
+ * depend on each other, so a second change waits until this one is saved, and
+ * whatever decides on a change has to be read in here too. Everything inside
+ * uses `tx`, and never calls `changePlan` again: that would wait for itself.
+ */
+export async function changePlan<Result>(change: (tx: Transaction) => Promise<Result>): Promise<Result> {
+  return inTransaction(async (tx) => {
+    await tx.execute(sql`set local lock_timeout = '8s'`);
+    await tx.execute(sql`select pg_advisory_xact_lock(${PLAN_LOCK})`);
+    return change(tx);
+  });
+}
 
 export async function getPlanSettings(executor: Executor = db()): Promise<PlanDefaults> {
   const [row] = await executor.select().from(planSettings).limit(1);
@@ -187,11 +201,27 @@ async function replanFrom(executor: Executor, monday: string, today: string): Pr
  * Lays the plan out again on the first look of every day, so training that was
  * skipped without a word finds a new day, and after the rules have changed.
  */
-async function refreshPlan(executor: Executor, today: string): Promise<void> {
-  const stamp = `${PLANNER_VERSION}:${today}`;
-  if ((await readState(REFRESHED_KEY, executor)) === stamp) return;
-  await replanFrom(executor, firstEditableMonday(today), today);
-  await writeState(REFRESHED_KEY, stamp, executor);
+async function refreshPlan(tx: Transaction, today: string): Promise<void> {
+  if (await isRefreshed(tx, today)) return;
+  await replanFrom(tx, firstEditableMonday(today), today);
+  await writeState(REFRESHED_KEY, refreshStamp(today), tx);
+}
+
+const refreshStamp = (today: string) => `${PLANNER_VERSION}:${today}`;
+
+async function isRefreshed(executor: Executor, today: string): Promise<boolean> {
+  return (await readState(REFRESHED_KEY, executor)) === refreshStamp(today);
+}
+
+/** Creates the weeks up to the one starting at `monday` that are not stored yet, and does the day's refresh. */
+async function prepareWeek(tx: Transaction, monday: string, today: string): Promise<void> {
+  if (!isEditableDay(monday, today)) return;
+  const settings = await getPlanSettings(tx);
+  // Weeks build on each other, so fill any gap between this week and the requested one.
+  for (let week = firstEditableMonday(today); week <= monday; week = addDays(week, DAYS_IN_WEEK)) {
+    if ((await selectWeek(tx, week)).length !== DAYS_IN_WEEK) await createWeek(tx, week, today, settings);
+  }
+  await refreshPlan(tx, today);
 }
 
 /**
@@ -200,19 +230,16 @@ async function refreshPlan(executor: Executor, today: string): Promise<void> {
  * planned returns null rather than an invented history.
  */
 export async function getWeek(monday: string, today: string): Promise<WeekPlan | null> {
-  const plannable = monday >= firstEditableMonday(today) && monday <= lastEditableMonday(today);
-
-  const days = await db().transaction(async (tx) => {
-    if (plannable) {
-      const settings = await getPlanSettings(tx);
-      // Weeks build on each other, so fill any gap between this week and the requested one.
-      for (let week = firstEditableMonday(today); week <= monday; week = addDays(week, DAYS_IN_WEEK)) {
-        if ((await selectWeek(tx, week)).length !== DAYS_IN_WEEK) await createWeek(tx, week, today, settings);
-      }
-      await refreshPlan(tx, today);
-    }
-    return selectWeek(tx, monday);
-  });
+  const plannable = isEditableDay(monday, today);
+  // Most looks change nothing, so they read without waiting for the lock.
+  const settled = !plannable || (await isRefreshed(db(), today));
+  let days = settled ? await selectWeek(db(), monday) : [];
+  if (plannable && days.length !== DAYS_IN_WEEK) {
+    days = await changePlan(async (tx) => {
+      await prepareWeek(tx, monday, today);
+      return selectWeek(tx, monday);
+    });
+  }
   if (days.length !== DAYS_IN_WEEK) return null;
 
   const before = await sessionOn(db(), addDays(monday, -1));
@@ -234,26 +261,31 @@ export async function getPlanDay(day: string, today: string): Promise<PlanDay | 
   return week?.days.find((row) => row.day === day) ?? null;
 }
 
+/** The row of `day` to decide a change on, inside `changePlan`. */
+export async function planDayToChange(tx: Transaction, day: string, today: string): Promise<PlanDay | null> {
+  await prepareWeek(tx, weekStart(day), today);
+  const [row] = await tx.select().from(planDays).where(eq(planDays.day, day));
+  return row ?? null;
+}
+
 /**
  * Changes one day and re-plans its week around the change. Calling a day off
  * clears its match, finished mark and manual pick. The session can then move,
  * and taking the day back leaves it open for the planner to fill.
  */
-export async function updateDay(day: string, patch: DayPatch, today: string): Promise<Replan | null> {
+export async function updateDay(tx: Transaction, day: string, patch: DayPatch, today: string): Promise<Replan | null> {
   const monday = weekStart(day);
-  await getWeek(monday, today);
+  await prepareWeek(tx, monday, today);
   const values: DayPatch = patch.busy ? { ...patch, football: false, done: false, manual: false } : patch;
 
-  return db().transaction(async (tx) => {
-    const before = (await selectWeek(tx, monday)).map((row) => row.session);
-    await tx
-      .update(planDays)
-      .set({ ...values, updatedAt: sql`now()` })
-      .where(eq(planDays.day, day));
-    const replan = await replanFrom(tx, monday, today);
-    // Compared with the week as it was before this change, not only before the re-plan.
-    return replan && { ...replan, before };
-  });
+  const before = (await selectWeek(tx, monday)).map((row) => row.session);
+  await tx
+    .update(planDays)
+    .set({ ...values, updatedAt: sql`now()` })
+    .where(eq(planDays.day, day));
+  const replan = await replanFrom(tx, monday, today);
+  // Compared with the week as it was before this change, not only before the re-plan.
+  return replan && { ...replan, before };
 }
 
 /**
@@ -261,37 +293,33 @@ export async function updateDay(day: string, patch: DayPatch, today: string): Pr
  * later day is open again, so the planner may give it anything, including the
  * same session when its week is still short of it.
  */
-export async function bringForward(session: Session, from: string, today: string): Promise<void> {
-  await getWeek(weekStart(from), today);
-  await db().transaction(async (tx) => {
-    await tx
-      .update(planDays)
-      .set({ manual: false, updatedAt: sql`now()` })
-      .where(and(eq(planDays.day, from), eq(planDays.session, session)));
-    await tx
-      .update(planDays)
-      .set({ busy: false, manual: true, session, updatedAt: sql`now()` })
-      .where(eq(planDays.day, today));
-    await replanFrom(tx, weekStart(today), today);
-  });
+export async function bringForward(tx: Transaction, session: Session, from: string, today: string): Promise<void> {
+  await prepareWeek(tx, weekStart(from), today);
+  await tx
+    .update(planDays)
+    .set({ manual: false, updatedAt: sql`now()` })
+    .where(and(eq(planDays.day, from), eq(planDays.session, session)));
+  await tx
+    .update(planDays)
+    .set({ busy: false, manual: true, session, updatedAt: sql`now()` })
+    .where(eq(planDays.day, today));
+  await replanFrom(tx, weekStart(today), today);
 }
 
 /** The session to suggest when the owner wants to train on a day the plan leaves free. */
-export async function suggestTraining(day: string, today: string): Promise<Session> {
+export async function suggestTraining(tx: Transaction, day: string, today: string): Promise<Session> {
   const monday = weekStart(day);
-  await getWeek(monday, today);
-  const settings = await getPlanSettings();
-  const [days, before] = await Promise.all([
-    weeksFrom(db(), monday, 1 + LOOKAHEAD_WEEKS, today, settings),
-    historyBefore(db(), monday, today),
-  ]);
+  await prepareWeek(tx, monday, today);
+  const settings = await getPlanSettings(tx);
+  const days = await weeksFrom(tx, monday, 1 + LOOKAHEAD_WEEKS, today, settings);
+  const before = await historyBefore(tx, monday, today);
   return trainingFor({ days, coachDayMode: settings.coachDayMode, before }, weekdayIndex(day));
 }
 
 /** Marks exactly these weekdays (0 = Monday) of one week as coaching days and re-plans it. */
 export async function setCoachDays(monday: string, weekdays: readonly number[], today: string): Promise<Replan | null> {
-  await getWeek(monday, today);
-  return db().transaction(async (tx) => {
+  return changePlan(async (tx) => {
+    await prepareWeek(tx, monday, today);
     for (let index = 0; index < DAYS_IN_WEEK; index++) {
       await tx
         .update(planDays)
@@ -304,7 +332,7 @@ export async function setCoachDays(monday: string, weekdays: readonly number[], 
 
 /** Saves the defaults for new weeks and re-plans stored weeks, since the coaching rule may have changed. */
 export async function savePlanSettings(values: PlanDefaults, today: string): Promise<void> {
-  await db().transaction(async (tx) => {
+  await changePlan(async (tx) => {
     await tx
       .insert(planSettings)
       .values({ id: 1, ...values })

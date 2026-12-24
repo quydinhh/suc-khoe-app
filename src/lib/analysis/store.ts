@@ -1,7 +1,7 @@
 import "server-only";
-import { and, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
-import { db } from "@/db";
-import { activities as activityTable, analyses, dailyCheckins, type Analysis } from "@/db/schema";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { db, inTransaction } from "@/db";
+import { analyses, type Analysis } from "@/db/schema";
 import { getCheckin, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { addDays } from "@/lib/dates";
@@ -12,6 +12,7 @@ import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { sendToDevices } from "@/lib/push/store";
 import { now } from "@/lib/today";
 import type { AnalysisInput } from "./form";
+import { hasNewNumbers, noteAnalysisSaved, noteNumbersRead } from "./freshness";
 import { plannedDay } from "./plan-day";
 
 /** Six weeks shows a trend in weights and pace; four weeks is enough for sleep and heart rate. */
@@ -27,14 +28,6 @@ export async function getAnalysis(day: string): Promise<Analysis | undefined> {
   return row;
 }
 
-/** Whether watch numbers, a match or a run were saved after the analysis was written, such as a nap in the afternoon. */
-async function hasNewNumbers(analysis: Analysis): Promise<boolean> {
-  const saved = await Promise.all([
-    db().select({ day: dailyCheckins.day }).from(dailyCheckins).where(gt(dailyCheckins.updatedAt, analysis.updatedAt)).limit(1),
-    db().select({ day: activityTable.day }).from(activityTable).where(gt(activityTable.updatedAt, analysis.updatedAt)).limit(1),
-  ]);
-  return saved.some((rows) => rows.length > 0);
-}
 
 /** Saves today's analysis. It goes out as a notification too, unless it only corrects one of the same numbers. */
 export async function saveAnalysis({ headline, points }: AnalysisInput): Promise<string> {
@@ -42,10 +35,13 @@ export async function saveAnalysis({ headline, points }: AnalysisInput): Promise
   const [plan, earlier] = await Promise.all([getPlanDay(day, day), getAnalysis(day)]);
   const isNews = !earlier || (await hasNewNumbers(earlier));
   const values = { session: plan?.session ?? null, headline, points };
-  await db()
-    .insert(analyses)
-    .values({ day, ...values })
-    .onConflictDoUpdate({ target: analyses.day, set: { ...values, updatedAt: sql`now()` } });
+  await inTransaction(async (tx) => {
+    await tx
+      .insert(analyses)
+      .values({ day, ...values })
+      .onConflictDoUpdate({ target: analyses.day, set: { ...values, updatedAt: sql`now()` } });
+    await noteAnalysisSaved(tx);
+  });
   if (isNews) await sendToDevices({ title: "Claude nhận xét", body: headline, url: "/" });
   return day;
 }
@@ -53,6 +49,7 @@ export async function saveAnalysis({ headline, points }: AnalysisInput): Promise
 /** Everything worth analysing, as plain data. Empty fields are left out. */
 export async function trainingSnapshot() {
   const { day, time } = now();
+  const readAt = new Date();
   // Comes first: it may create this week's plan, which the other reads rely on.
   const plan = await getPlanDay(day, day);
   const checkin = await getCheckin(day);
@@ -68,6 +65,8 @@ export async function trainingSnapshot() {
     getAnalysis(day),
   ]);
   const since = addDays(day, -TRAINING_DAYS);
+  const newNumbers = analysis !== undefined && (await hasNewNumbers(analysis));
+  await noteNumbersRead(readAt);
 
   return {
     day,
@@ -82,7 +81,7 @@ export async function trainingSnapshot() {
     appToday: { advice, notes: notes.map(({ title, text }) => ({ title, text })), lifts },
     earlierAnalyses: earlier.map(compact),
     /** What was already said today, and whether anything came in since. */
-    todayAnalysis: analysis ? { ...compact(analysis), newNumbers: await hasNewNumbers(analysis) } : null,
+    todayAnalysis: analysis ? { ...compact(analysis), newNumbers } : null,
   };
 }
 
