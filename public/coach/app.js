@@ -1821,5 +1821,4 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 
 if(code&&DB){render();flush()}else if(code){showLogin();login(code)}else showLogin();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>{navigator.serviceWorker.register(...SW).catch(()=>{});if(EMBED)navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{})});
-if(EMBED&&new URLSearchParams(location.search).has('offline')){history.replaceState(null,'','/coach');toast('Đang mất mạng. Lúc này chỉ mở được mục Coach.')}
 }

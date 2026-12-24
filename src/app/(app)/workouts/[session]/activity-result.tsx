@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PhotoInboxButton } from "@/components/photo-inbox-button";
 import { Remarks } from "@/components/remarks";
 import { RunTargets } from "@/components/run-targets";
-import { Card } from "@/components/ui";
+import { Card, TextLink } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
 import { planFor, planSimulation, reviewWorkout } from "@/lib/training/conditioning";
@@ -46,9 +46,7 @@ export function ActivitySection({
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold">Kết quả</h2>
-            <Link href={edit} className="text-sm font-medium text-accent">
-              Sửa
-            </Link>
+            <TextLink href={edit}>Sửa</TextLink>
           </div>
           <Stats activity={saved} />
           <Zones activity={saved} />

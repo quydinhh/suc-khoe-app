@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
+import { TextLink } from "@/components/ui";
 import { isCardioSession } from "@/lib/activity-form";
 import { getCheckin, listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
@@ -88,9 +89,9 @@ async function Workout({ params, searchParams }: Props) {
 
   return (
     <>
-      <Link href="/plan" className="text-sm font-medium text-accent">
-        Lịch tuần
-      </Link>
+      <div className="flex">
+        <TextLink href="/plan">Lịch tuần</TextLink>
+      </div>
 
       <header className={`-mt-1 flex items-center gap-3 rounded-2xl border p-4 ${tone.border} ${tone.tint}`}>
         <SessionIcon session={session} size="lg" />

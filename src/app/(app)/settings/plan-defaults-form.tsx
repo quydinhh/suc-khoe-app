@@ -27,7 +27,7 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
       </fieldset>
 
       <p className="text-xs text-muted">
-        Chỉ áp dụng cho các tuần chưa có lịch.
+        Lịch từ hôm nay sẽ được xếp lại.
       </p>
 
       <FormError messages={state.errors} />

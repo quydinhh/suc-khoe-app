@@ -181,7 +181,7 @@ export function SetLogger({
   const rests = restsTaken(rows.map((row) => ({ kg: null, amount: 0, at: row.done ? row.at : null })));
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border p-3" data-logger={option.id}>
+    <div className="flex flex-col gap-3 rounded-xl border border-border px-2 py-3" data-logger={option.id}>
       {options.length > 1 ? (
         <label htmlFor={selectId} className="flex items-center justify-between gap-3 text-sm">
           <span className="shrink-0 text-muted">Bài đã tập</span>
@@ -229,7 +229,7 @@ export function SetLogger({
                   type="button"
                   aria-label={`${rowName(rows, index)}, đổi thành ${row.warmup ? "hiệp chính" : "khởi động"}`}
                   onClick={() => switchKind(index)}
-                  className={`h-12 rounded-lg text-sm font-semibold ${row.warmup ? "bg-intense/10 text-intense" : "bg-muted/10 text-muted"}`}
+                  className={`h-12 rounded-lg text-sm font-semibold ${WIDER_TAP} ${row.warmup ? "bg-intense/10 text-intense" : "bg-muted/10 text-muted"}`}
                 >
                   {row.warmup ? "KĐ" : rowName(rows, index).split(" ").at(-1)}
                 </button>
@@ -355,9 +355,12 @@ function SmallButton({ onClick, children }: { onClick: () => void; children: str
   );
 }
 
+/** Lets a narrow button be hit up to the middle of the gap around it, so neighbours never overlap. */
+const WIDER_TAP = "relative after:absolute after:-inset-1";
+
 function Stepper({ label, value, step, onChange }: { label: string; value: string; step: number; onChange: (value: string) => void }) {
   const move = (delta: number) => onChange(toText(Math.max(0, (toValue(value) ?? 0) + delta)));
-  const button = "flex w-7 shrink-0 items-center justify-center text-lg text-muted active:text-foreground";
+  const button = `flex w-7 shrink-0 items-center justify-center text-lg text-muted active:text-foreground ${WIDER_TAP}`;
   return (
     <div className="flex h-12 rounded-xl border border-border bg-background focus-within:border-accent">
       <button type="button" aria-label={`${label}, giảm`} onClick={() => move(-step)} className={button}>

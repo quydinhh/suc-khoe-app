@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/db";
 import { appCredentials } from "@/db/schema";
 import { isSetupWindowOpen } from "@/lib/app-state";
+import { dayInTimeZone } from "@/lib/dates";
 import { env } from "@/lib/env";
 
 /**
@@ -18,6 +19,12 @@ export async function setupStatus(): Promise<SetupStatus> {
   if (credential) return "done";
   if (env().SETUP_TOKEN) return "code";
   return (await isSetupWindowOpen()) ? "open" : "closed";
+}
+
+/** The day the owner started using the app. */
+export async function setupDay(): Promise<string> {
+  const [credential] = await db().select({ createdAt: appCredentials.createdAt }).from(appCredentials).limit(1);
+  return dayInTimeZone(credential?.createdAt ?? new Date(), env().APP_TIMEZONE);
 }
 
 export const SETUP_DONE_MESSAGE = "App đã có mật khẩu rồi. Hãy đăng nhập.";

@@ -5,7 +5,7 @@ import { CoachNotes } from "@/components/coach-notes";
 import { ReminderPrompt } from "@/components/reminder-prompt";
 import { Remarks } from "@/components/remarks";
 import { Chevron } from "@/components/exercise";
-import { Card } from "@/components/ui";
+import { Card, TextLink } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
 import { isCardioSession } from "@/lib/activity-form";
 import { getAnalysis } from "@/lib/analysis/store";
@@ -110,9 +110,7 @@ async function TodayContent() {
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold">Số liệu sáng nay</h2>
-            <Link href={`/checkin?day=${day}`} className="text-sm font-medium text-accent">
-              Sửa
-            </Link>
+            <TextLink href={`/checkin?day=${day}`}>Sửa</TextLink>
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
             {metrics.map((metric) => (
@@ -132,7 +130,7 @@ async function TodayContent() {
         <Card className="py-1!">
           <details className="group">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between font-semibold [&::-webkit-details-marker]:hidden">
-              {HISTORY_DAYS - 1} ngày trước
+              {HISTORY_DAYS - 1} ngày gần đây
               <Chevron className="group-open:rotate-180" />
             </summary>
             <ul className="divide-y divide-border">

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -44,6 +45,15 @@ export function FormError({ messages }: { messages: string[] }) {
         <p key={message}>{message}</p>
       ))}
     </div>
+  );
+}
+
+/** A link of a word or two. The padding makes it easy to hit without taking up room. */
+export function TextLink({ href, children }: { href: string; children: string }) {
+  return (
+    <Link href={href} className="-m-3 p-3 text-sm font-medium text-accent">
+      {children}
+    </Link>
   );
 }
 

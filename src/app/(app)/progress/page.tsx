@@ -8,10 +8,11 @@ import { Sparkline } from "@/components/sparkline";
 import { Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { requireOwner } from "@/lib/dal";
-import { addDays, formatDayMonth, formatDayShortVi, weekStart } from "@/lib/dates";
+import { addDays, formatDayMonth, formatDayShortVi, formatDayVi, weekStart } from "@/lib/dates";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, listPlanDays } from "@/lib/plan/week";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
+import { setupDay } from "@/lib/setup";
 import { today } from "@/lib/today";
 import { listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
@@ -43,16 +44,19 @@ async function Progress() {
   const day = today();
   const monday = weekStart(day);
   const lastMonday = addDays(monday, -DAYS_IN_WEEK);
-  const [week, lastWeek, logs, activities] = await Promise.all([
+  const [week, lastWeek, logs, activities, firstDay] = await Promise.all([
     getWeek(monday, day),
-    listPlanDays(lastMonday, addDays(monday, -1)),
+    // Up to the same weekday, or every week would look like a bad one until Sunday.
+    listPlanDays(lastMonday, addDays(day, -DAYS_IN_WEEK)),
     listLogsSince(addDays(day, -HISTORY_DAYS)),
     listActivities(day, HISTORY_DAYS),
+    setupDay(),
   ]);
   const days = week?.days ?? [];
   const current = weekStats(days, logs, activities);
   const previous = lastWeek.length > 0 ? weekStats(lastWeek, logs, activities) : null;
-  const verdict = weekVerdict(days, day);
+  // The first week was planned from Monday on, whatever day the app was set up.
+  const verdict = weekVerdict(days.filter((row) => row.done || row.day >= firstDay), day);
 
   return (
     <>
@@ -64,6 +68,7 @@ async function Progress() {
           </span>
         </div>
         <WeekTiles current={current} previous={previous} />
+        {previous && day < addDays(monday, DAYS_IN_WEEK - 1) ? <p className="text-xs text-muted">Tuần trước chỉ tính tới {formatDayVi(day).split(",")[0]}.</p> : null}
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
       <Lifts lifts={liftHistories(logs)} />
@@ -76,7 +81,7 @@ const number = new Intl.NumberFormat("vi-VN");
 
 function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekStats | null }) {
   const tiles = [
-    { label: "Đã tập", value: `${current.done}/${current.planned} buổi`, before: previous ? `${previous.done}/${previous.planned}` : null },
+    { label: "Đã tập", value: `${current.done}/${current.planned} buổi`, before: previous ? `${previous.done} buổi` : null },
     { label: "Tạ đã nâng", value: `${number.format(current.tonnage)} kg`, before: previous ? number.format(previous.tonnage) : null },
     { label: "Phút cường độ cao", value: `${current.hardMinutes} phút`, before: previous ? String(previous.hardMinutes) : null },
     { label: "Calo khi đá và chạy", value: `${number.format(current.calories)} kcal`, before: previous ? number.format(previous.calories) : null },
@@ -115,9 +120,8 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
 
 function Lift({ lift }: { lift: LiftHistory }) {
   const newest = [...lift.logs].reverse();
-  const values = lift.trend.map(({ value }) => value);
-  const change = values[values.length - 1] - values[0];
-  const best = lift.basis === "amount" ? null : values[values.length - 1];
+  const [first, latest] = [lift.trend[0], lift.trend[lift.trend.length - 1]];
+  const change = latest.value - first.value;
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -126,14 +130,14 @@ function Lift({ lift }: { lift: LiftHistory }) {
           <span className="block font-medium">{EXERCISES[lift.exercise].name}</span>
           <span className="block text-sm text-muted">{formatLog({ ...newest[0], sets: workingSets(newest[0].sets) })}</span>
         </span>
-        <Sparkline values={values} className="text-strength" />
+        <Sparkline trend={lift.trend} className="text-strength" />
         <Chevron className="group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 pb-3 text-sm">
-        {best === null ? null : (
+        {lift.basis === "amount" ? null : (
           <p>
-            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(best)} {countsPerSide(LOADS[lift.exercise]) ? "kg mỗi bên" : "kg"}
-            {values.length > 1 && change !== 0 ? `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg trong ${HISTORY_DAYS} ngày qua` : ""}.
+            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(latest.value)} {countsPerSide(LOADS[lift.exercise]) ? "kg mỗi bên" : "kg"}
+            {change === 0 ? "" : `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg từ ${formatDayMonth(first.day)}`}.
           </p>
         )}
         <ul className="divide-y divide-border rounded-xl bg-background px-3">

@@ -7,7 +7,7 @@ import { ExerciseThumb } from "@/components/exercise";
 import { SessionResultView } from "@/components/session-result";
 import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
-import { Card } from "@/components/ui";
+import { Card, TextLink } from "@/components/ui";
 import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
@@ -66,9 +66,7 @@ export function TodayPlanCard({
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Lịch hôm nay</h2>
-        <Link href="/plan" className="text-sm font-medium text-accent">
-          Lịch tuần
-        </Link>
+        <TextLink href="/plan">Lịch tuần</TextLink>
       </div>
 
       <div className="flex items-center gap-3">

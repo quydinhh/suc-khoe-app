@@ -48,7 +48,7 @@ export function ActivityEditor({
             if (readings.activities.length > 0) return;
             setSummary([
               hasMetrics(readings)
-                ? "Đây là ảnh số liệu buổi sáng. Mở mục Nhập liệu để lưu."
+                ? "Đây là ảnh số liệu buổi sáng. Bấm “Nhập tay giấc ngủ” ở Hôm nay để lưu."
                 : "Không tìm thấy buổi tập nào trong ảnh. Dùng ảnh chia sẻ dài của Huawei Health, hoặc nhập tay bên dưới.",
             ]);
           }}
