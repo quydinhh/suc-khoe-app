@@ -1,10 +1,15 @@
-// Shows the reminders the server pushes. It does not cache anything: the app always loads fresh.
-// Only the coach page works offline (see coach-sw.js), so without a connection every page leads there.
+// Shows the reminders the server pushes, and a page of its own while there is no connection.
+// Nothing else is saved here: the app always loads fresh, and coach-sw.js looks after the coach page.
+const OFFLINE_PAGE = "/offline.html";
+/** Needs a new number whenever offline.html changes, or phones keep the old copy. */
+const CACHE = "offline-v1";
+
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
   event.respondWith(
     fetch(event.request).catch(async (error) => {
-      if (await caches.match("/coach")) return Response.redirect("/coach?offline");
+      const saved = await caches.match(OFFLINE_PAGE);
+      if (saved) return saved;
       throw error;
     }),
   );
@@ -30,5 +35,21 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cache.add(new Request(OFFLINE_PAGE, { cache: "reload" }));
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name.startsWith("offline-") && name !== CACHE) await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  );
+});

@@ -7,6 +7,7 @@ import { getPlanSettings } from "@/lib/plan/week";
 import { getReminderHours } from "@/lib/push/store";
 import { AnalysisKey } from "./analysis-key";
 import { ExportButton } from "./export-button";
+import { PasswordForm } from "./password-form";
 import { PlanDefaultsForm } from "./plan-defaults-form";
 import { ReminderSettings } from "./reminder-settings";
 import { SignOutButton } from "./sign-out-button";
@@ -47,6 +48,7 @@ export default function SettingsPage() {
 
       <Card className="flex flex-col gap-3">
         <h2 className="font-semibold">Tài khoản</h2>
+        <PasswordForm />
         <SignOutButton />
       </Card>
     </>

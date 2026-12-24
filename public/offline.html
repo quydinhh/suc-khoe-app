@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1210">
+<title>Đang mất mạng</title>
+<!-- Saved on the phone by sw.js, which has to get a new cache name whenever this file changes. Holds no health data. -->
+<style>
+  :root { color-scheme: light dark; --background: #f6f7f5; --foreground: #16201b; --muted: #647067; --border: #dfe4df; --accent: #0f7a55; --on-accent: #fff }
+  @media (prefers-color-scheme: dark) { :root { --background: #0c1210; --foreground: #e9efeb; --muted: #94a199; --border: #26322c; --accent: #34c38f; --on-accent: #06140e } }
+  * { box-sizing: border-box; margin: 0 }
+  [hidden] { display: none !important }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; gap: 12px; max-width: 24rem; margin: 0 auto; padding: 24px 20px; background: var(--background); color: var(--foreground); font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; text-align: center }
+  h1 { font-size: 24px; line-height: 1.3 }
+  p { color: var(--muted) }
+  button, a { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: none }
+  button { margin-top: 12px; border-color: var(--accent); background: var(--accent); color: var(--on-accent) }
+</style>
+</head>
+<body>
+<h1>Đang mất mạng</h1>
+<p>Có mạng lại, app sẽ tự mở tiếp.</p>
+<p id="sets" hidden>Các hiệp tập chưa gửi vẫn nằm trong máy.</p>
+<button type="button" id="retry">Thử lại</button>
+<a id="coach" href="/coach" hidden>Mở Coach</a>
+<script>
+  const reload = () => location.reload();
+  document.getElementById("retry").addEventListener("click", reload);
+  addEventListener("online", reload);
+  try {
+    document.getElementById("sets").hidden = !localStorage.getItem("unsent-sets");
+  } catch {}
+  // The coach page keeps its own copy, once it has been opened with a connection.
+  if ("caches" in window) caches.match("/coach").then((saved) => { document.getElementById("coach").hidden = !saved; }, () => {});
+</script>
+</body>
+</html>

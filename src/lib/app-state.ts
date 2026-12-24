@@ -4,8 +4,11 @@ import { db } from "@/db";
 import { appState } from "@/db/schema";
 
 export const SESSION_SECRET_KEY = "session_secret";
+export const SESSION_VERSION_KEY = "session_version";
 /** Written by scripts/migrate.mjs on every deploy while the app has no password. */
 export const SETUP_DEADLINE_KEY = "setup_open_until";
+
+export type Writer = Pick<ReturnType<typeof db>, "insert">;
 
 /**
  * Returns the stored value for `key`, creating it from `make` when missing.
@@ -37,8 +40,16 @@ export async function readState(key: string, executor: Pick<ReturnType<typeof db
   return row?.value ?? null;
 }
 
-export async function writeState(key: string, value: string, executor: Pick<ReturnType<typeof db>, "insert"> = db()): Promise<void> {
+export async function writeState(key: string, value: string, executor: Writer = db()): Promise<void> {
   await executor.insert(appState).values({ key, value }).onConflictDoUpdate({ target: appState.key, set: { value } });
+}
+
+/** Adds one to a number that counts as `first` while it is missing. */
+export async function raiseState(key: string, first: number, executor: Writer = db()): Promise<void> {
+  await executor
+    .insert(appState)
+    .values({ key, value: String(first + 1) })
+    .onConflictDoUpdate({ target: appState.key, set: { value: sql`(${appState.value}::int + 1)::text` } });
 }
 
 export async function clearState(key: string): Promise<void> {

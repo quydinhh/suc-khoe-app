@@ -2,12 +2,14 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
-import { SESSION_SECRET_KEY, ensureState } from "@/lib/app-state";
+import { SESSION_SECRET_KEY, SESSION_VERSION_KEY, ensureState, raiseState, readState, type Writer } from "@/lib/app-state";
 import { env } from "@/lib/env";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 90;
 const SUBJECT = "owner";
+/** Also what tokens from before sessions had a version count as. */
+const FIRST_VERSION = 1;
 
 let keyPromise: Promise<Uint8Array> | undefined;
 
@@ -30,8 +32,18 @@ async function loadKey(): Promise<Uint8Array> {
   return new TextEncoder().encode(secret);
 }
 
-export async function signSession(expiresAt: Date): Promise<string> {
-  return new SignJWT({})
+/** Tokens carry the version they were signed under. Raising it ends all of them at once. */
+async function currentVersion(): Promise<number> {
+  return Number((await readState(SESSION_VERSION_KEY)) ?? FIRST_VERSION);
+}
+
+/** Signs out every device, this one included. */
+export async function endAllSessions(executor?: Writer): Promise<void> {
+  await raiseState(SESSION_VERSION_KEY, FIRST_VERSION, executor);
+}
+
+async function signSession(expiresAt: Date): Promise<string> {
+  return new SignJWT({ version: await currentVersion() })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(SUBJECT)
     .setIssuedAt()
@@ -39,15 +51,28 @@ export async function signSession(expiresAt: Date): Promise<string> {
     .sign(await key());
 }
 
-/** True when `token` is a session this server signed and it has not expired. */
-export async function isValidSession(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
+/** The version of a token this server signed and that has not expired, otherwise null. */
+async function versionOf(token: string | undefined): Promise<number | null> {
+  if (!token) return null;
+  // Outside the try: a database that does not answer is an error, not a visitor who is signed out.
+  const secret = await key();
   try {
-    const { payload } = await jwtVerify(token, await key(), { algorithms: ["HS256"] });
-    return payload.sub === SUBJECT;
+    const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
+    if (payload.sub !== SUBJECT) return null;
+    return typeof payload.version === "number" ? payload.version : FIRST_VERSION;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Good enough for a redirect, and needs no query: the session may have been ended since. */
+export async function isSignedToken(token: string | undefined): Promise<boolean> {
+  return (await versionOf(token)) !== null;
+}
+
+export async function isValidSession(token: string | undefined): Promise<boolean> {
+  const version = await versionOf(token);
+  return version !== null && version === (await currentVersion());
 }
 
 export async function createSession(): Promise<void> {

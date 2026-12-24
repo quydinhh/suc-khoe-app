@@ -1,3 +1,5 @@
+import { registerWorker } from "@/lib/service-worker";
+
 /** Browser side of push notifications: whether this device can get them and whether it does. */
 export type DeviceState = "unsupported" | "needs-install" | "blocked" | "off" | "on";
 
@@ -27,7 +29,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 export async function subscribe(loadPublicKey: () => Promise<string>): Promise<PushSubscription | null> {
   // Asked before anything else: after waiting for the network, Safari no longer counts this as part of the tap.
   if ((await Notification.requestPermission()) !== "granted") return null;
-  await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+  await registerWorker();
   const { pushManager } = await navigator.serviceWorker.ready;
   return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await loadPublicKey() });
 }
