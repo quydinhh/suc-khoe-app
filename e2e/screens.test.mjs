@@ -27,6 +27,8 @@ async function addNumbers() {
       );
     }
   }
+  await app.sql("insert into profile (name, birth_year, sex, height_cm, max_hr) values ('Minh', 1990, 'male', 180, 200)");
+  for (let ago = DAYS; ago > 0; ago -= 7) await app.sql("insert into weigh_ins (day, kg) values ($1, $2)", [day(-ago), 80 + ago / 20]);
   // Worked out again from the numbers above.
   await app.sql("delete from app_state where key = 'cycle_anchor'");
 }

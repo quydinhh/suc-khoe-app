@@ -16,6 +16,7 @@ import {
 import type { CardioSession } from "@/lib/activity-form";
 import type { AnalysisPoint } from "@/lib/analysis/form";
 import type { CoachDayMode, Session } from "@/lib/plan/sessions";
+import type { Sex } from "@/lib/profile-form";
 import type { ReminderKind } from "@/lib/push/reminders";
 import type { ExerciseId } from "@/lib/training/exercises";
 import type { LoggedSet } from "@/lib/training/progression";
@@ -251,6 +252,40 @@ export const activities = pgTable(
   ],
 );
 
+/** What the owner told the app about themselves. Singleton; everything is optional. */
+export const profile = pgTable(
+  "profile",
+  {
+    id: integer("id").primaryKey().default(1),
+    name: text("name"),
+    birthYear: smallint("birth_year"),
+    sex: text("sex").$type<Sex>(),
+    heightCm: smallint("height_cm"),
+    /** The highest heart rate the watch is set to, copied from Huawei Health. */
+    maxHr: smallint("max_hr"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("profile_single_row", sql`${t.id} = 1`),
+    check("profile_birth_year", sql`${t.birthYear} between 1900 and 2100`),
+    check("profile_sex", sql`${t.sex} in ('male', 'female')`),
+    // The same limits as PROFILE_NUMBERS and WEIGHT; schema.test.ts compares them.
+    check("profile_height_cm", sql`${t.heightCm} between 120 and 220`),
+    check("profile_max_hr", sql`${t.maxHr} between 120 and 230`),
+  ],
+);
+
+/** Body weight, at most one per day. */
+export const weighIns = pgTable(
+  "weigh_ins",
+  {
+    day: date("day", { mode: "string" }).primaryKey(),
+    kg: numeric("kg", { precision: 4, scale: 1, mode: "number" }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("weigh_ins_day", sql`${t.day} >= '2020-01-01'`), check("weigh_ins_kg", sql`${t.kg} between 30 and 250`)],
+);
+
 /** Hours of the day to remind at, in the app's time zone. Null turns a reminder off. */
 export const reminderSettings = pgTable(
   "reminder_settings",
@@ -300,5 +335,7 @@ export const analyses = pgTable("analyses", {
 });
 
 export type Analysis = typeof analyses.$inferSelect;
+export type Profile = typeof profile.$inferSelect;
+export type WeighIn = typeof weighIns.$inferSelect;
 export type ExerciseLog = typeof exerciseLogs.$inferSelect;
 export type Activity = typeof activities.$inferSelect;

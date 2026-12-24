@@ -5,7 +5,7 @@ import { RunTargets } from "@/components/run-targets";
 import { Card, TextLink } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
-import { planFor, planSimulation, reviewWorkout } from "@/lib/training/conditioning";
+import { planFor, planSimulation, reviewWorkout, type Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import type { AdviceLevel } from "@/lib/training/readiness";
 import { RunPlanCard } from "./run-plan-card";
@@ -17,6 +17,7 @@ export function ActivitySection({
   day,
   session,
   workouts,
+  heart,
   today,
   level,
   cycle,
@@ -26,6 +27,7 @@ export function ActivitySection({
   session: CardioSession;
   /** Up to and including `day`, newest first. */
   workouts: readonly Activity[];
+  heart: Heart;
   today: string;
   /** This morning's advice, when `day` is today. */
   level: AdviceLevel | null;
@@ -33,9 +35,9 @@ export function ActivitySection({
   cycle: Cycle;
 }) {
   const saved = workouts.find((workout) => workout.day === day && workout.session === session);
-  const plan = session === "match_sim" ? null : planFor(session, workouts, cycle);
+  const plan = session === "match_sim" ? null : planFor(session, workouts, heart, cycle);
   // Speeds come first before a run and last after it.
-  const simulation = session === "match_sim" ? planSimulation(workouts, cycle, saved ? null : level) : null;
+  const simulation = session === "match_sim" ? planSimulation(workouts, heart, cycle, saved ? null : level) : null;
   const run = simulation ? <RunPlanCard key={simulation.kind} simulation={simulation} done={saved !== undefined} day={day ?? today} today={today} /> : null;
   const edit = `/activity?session=${session}&day=${day}`;
 
@@ -50,7 +52,7 @@ export function ActivitySection({
           </div>
           <Stats activity={saved} />
           <Zones activity={saved} />
-          <Remarks remarks={reviewWorkout(saved, workouts.filter((workout) => workout !== saved))} />
+          <Remarks remarks={reviewWorkout(saved, workouts.filter((workout) => workout !== saved), heart)} />
         </Card>
       ) : day !== null && day <= today ? (
         <Card className="flex flex-col gap-3">

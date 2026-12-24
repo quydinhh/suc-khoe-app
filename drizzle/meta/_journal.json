@@ -71,6 +71,13 @@
       "when": 1798107034095,
       "tag": "0009_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798125002038,
+      "tag": "0010_profile",
+      "breakpoints": true
     }
   ]
 }

@@ -14,8 +14,12 @@ const TABLES = {
   analyses: "analyses",
   planSettings: "plan_settings",
   reminderSettings: "reminder_settings",
+  profile: "profile",
+  weighIns: "weigh_ins",
 };
-const VERSIONS = [1, 2, 3];
+const VERSIONS = [1, 2, 3, 4];
+/** The version of the file that first had a list. Before it there was no table for it either. */
+const SINCE = { profile: 4, weighIns: 4 };
 // 0008_kg_per_side. Files of versions 1 and 2 do not say which migration they were made after; all of them fit this one.
 const MIGRATION_BEFORE_VERSION_3 = 1798080539714;
 
@@ -38,6 +42,7 @@ if (!knownMigrations().includes(madeAfter)) {
   process.exit(1);
 }
 
+const lists = Object.entries(TABLES).filter(([list]) => file.version >= (SINCE[list] ?? 1));
 const column = (field) => field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const toRow = (item) => Object.fromEntries(Object.entries(item).map(([field, value]) => [column(field), value]));
 
@@ -51,11 +56,11 @@ if ((await appliedMigrations(client)).some((applied) => applied > madeAfter)) {
 await applyMigrations(url, madeAfter);
 try {
   await client.query("begin");
-  for (const table of Object.values(TABLES)) {
+  for (const [, table] of lists) {
     const { rowCount } = await client.query(`select 1 from ${table} limit 1`);
     if (rowCount > 0) throw new Error(`${table} already holds data. Restore into a new, empty database.`);
   }
-  for (const [list, table] of Object.entries(TABLES)) {
+  for (const [list, table] of lists) {
     const rows = file[list].map(toRow);
     if (rows.length > 0) {
       // Only the columns in the file, so ones added since then get their default.

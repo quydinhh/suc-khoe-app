@@ -2,9 +2,11 @@ import "server-only";
 import { listCheckinsSince } from "@/lib/checkins";
 import { addDays } from "@/lib/dates";
 import { listPlanDays } from "@/lib/plan/week";
+import { getHeart } from "@/lib/profile";
 import { now } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
 import { dailyNotes, unrecovered, type CoachNote } from "@/lib/training/coach";
+import type { Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftTargets, type LiftTarget } from "@/lib/training/next";
@@ -22,25 +24,27 @@ export type CoachToday = {
   advice: Advice | null;
   lifts: LiftTarget[];
   activities: Awaited<ReturnType<typeof listActivities>>;
+  heart: Heart;
   logs: Awaited<ReturnType<typeof listLogsSince>>;
 };
 
 /** Everything the coach has to say about today. `plan` and `checkin` are today's rows; the plan must exist already. */
 export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | undefined): Promise<CoachToday> {
   const { day, time } = now();
-  const [days, checkins, activities, logs, cycle] = await Promise.all([
+  const [days, checkins, activities, logs, cycle, heart] = await Promise.all([
     listPlanDays(addDays(day, -7), addDays(day, 1)),
     listCheckinsSince(addDays(day, -HISTORY_DAYS)),
     listActivities(day),
     listLogsSince(addDays(day, -HISTORY_DAYS)),
     getCycle(day, day),
+    getHeart(day),
   ]);
 
   const trains = plan !== null && !plan.busy && !plan.done;
-  const advice = trains ? trainingAdvice(plan.session, morningState(day, checkin, days, unrecovered(activities, day, time, plan.session) !== null)) : null;
+  const advice = trains ? trainingAdvice(plan.session, morningState(day, checkin, days, unrecovered(activities, heart, day, time, plan.session) !== null)) : null;
   const earlier = logs.filter((log) => log.day < day);
   const lifts = plan && !plan.busy ? liftTargets(plan.session, { history: earlier, day, level: advice?.level ?? null, cycle, tired: tiredDays(checkins) }) : [];
   const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);
 
-  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, logs, increases }), advice, lifts, activities, logs };
+  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, heart, logs, increases }), advice, lifts, activities, heart, logs };
 }

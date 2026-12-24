@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
-import { planEasy, planSimulation, type Workout } from "./conditioning";
+import { planEasy, planSimulation, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { clock, DEFAULT_FAST, formatLength, inclineFor, locate, speedsFor, stagesFor, timeline, totalSeconds } from "./run";
+
+/** Nothing known besides the workouts. */
+const NO_HEART: Heart = { watchMax: null, ageMax: null, resting: null };
 
 function run(day: string, numbers: Partial<Workout>): Workout {
   return {
@@ -103,26 +106,26 @@ describe("timeline", () => {
 
 describe("planning the next run", () => {
   it("starts from a fixed speed and says so", () => {
-    const plan = planSimulation([], week(1));
+    const plan = planSimulation([], NO_HEART, week(1));
     expect(plan).toMatchObject({ kind: "bursts", burst: DEFAULT_FAST, size: { short: false, extra: 0 }, pulse: null });
     expect(plan.reason).toContain("khởi điểm");
   });
 
   it("goes easier on a poor morning", () => {
     const runs = [run("2026-11-10", { topSpeed: 9, ...EASY })];
-    expect(planSimulation(runs, week(1), "full").burst).toBe(10);
-    expect(planSimulation(runs, week(1), "steady")).toMatchObject({ burst: 9, size: { short: false }, reason: "Hôm nay giữ tốc độ lần trước." });
-    expect(planSimulation(runs, week(1), "reduced")).toMatchObject({ burst: 8, size: { short: true }, reason: "Sáng nay còn mệt: chậm hơn lần trước 1 km/h." });
+    expect(planSimulation(runs, NO_HEART, week(1), "full").burst).toBe(10);
+    expect(planSimulation(runs, NO_HEART, week(1), "steady")).toMatchObject({ burst: 9, size: { short: false }, reason: "Hôm nay giữ tốc độ lần trước." });
+    expect(planSimulation(runs, NO_HEART, week(1), "reduced")).toMatchObject({ burst: 8, size: { short: true }, reason: "Sáng nay còn mệt: chậm hơn lần trước 1 km/h." });
   });
 
   it("does not take a speed at its word that is far above the ones before", () => {
     const speeds = (...topSpeeds: number[]) => topSpeeds.map((topSpeed, index) => run(`2026-11-${10 + index}`, { topSpeed, ...EASY })).reverse();
-    const odd = planSimulation(speeds(10.5, 11, 16.2), week(2));
+    const odd = planSimulation(speeds(10.5, 11, 16.2), NO_HEART, week(2));
     expect(odd).toMatchObject({ burst: 13, reason: "Lần trước ghi 16,2 km/h, cao bất thường nên chỉ tăng từng bước." });
-    expect(planSimulation(speeds(10.5, 11.5, 12, 12.5), week(2))).toMatchObject({ burst: 13.5, reason: expect.stringContaining("nên tăng 1 km/h") });
+    expect(planSimulation(speeds(10.5, 11.5, 12, 12.5), NO_HEART, week(2))).toMatchObject({ burst: 13.5, reason: expect.stringContaining("nên tăng 1 km/h") });
     // The odd one stays capped once it is no longer the last.
-    expect(planSimulation(speeds(10.5, 11, 16.2, 11.5), week(2)).burst).toBe(13);
-    expect(planSimulation(speeds(18), week(1)).burst).toBe(13.5);
+    expect(planSimulation(speeds(10.5, 11, 16.2, 11.5), NO_HEART, week(2)).burst).toBe(13);
+    expect(planSimulation(speeds(18), NO_HEART, week(1)).burst).toBe(13.5);
   });
 
   it("takes turns between the three runs without falling back in speed", () => {
@@ -130,17 +133,17 @@ describe("planning the next run", () => {
     const bursts = run("2026-11-10", { topSpeed: 11, ...hard });
     const long = run("2026-11-17", { topSpeed: 10, ...hard });
     const hill = run("2026-11-24", { topSpeed: 8.5, ...hard });
-    expect(planSimulation([bursts], week(4))).toMatchObject({ kind: "long", burst: 11.5 });
-    expect(planSimulation([long, bursts], week(4))).toMatchObject({ kind: "hill", burst: 11.5 });
-    expect(planSimulation([hill, long, bursts], week(4))).toMatchObject({ kind: "bursts", burst: 11.5 });
+    expect(planSimulation([bursts], NO_HEART, week(4))).toMatchObject({ kind: "long", burst: 11.5 });
+    expect(planSimulation([long, bursts], NO_HEART, week(4))).toMatchObject({ kind: "hill", burst: 11.5 });
+    expect(planSimulation([hill, long, bursts], NO_HEART, week(4))).toMatchObject({ kind: "bursts", burst: 11.5 });
   });
 
   it("holds the speed after a run to exhaustion", () => {
-    expect(planSimulation([run("2026-11-10", { topSpeed: 11, effort: 10 })], week(2)).burst).toBe(11);
+    expect(planSimulation([run("2026-11-10", { topSpeed: 11, effort: 10 })], NO_HEART, week(2)).burst).toBe(11);
   });
 
   it("adds only half a step after a run that felt very hard or left no numbers to judge it by", () => {
-    const after = (metrics: Parameters<typeof run>[1]) => planSimulation([run("2026-11-10", { topSpeed: 11, ...metrics })], week(2));
+    const after = (metrics: Parameters<typeof run>[1]) => planSimulation([run("2026-11-10", { topSpeed: 11, ...metrics })], NO_HEART, week(2));
     expect(after(EASY)).toMatchObject({ burst: 12, reason: expect.stringContaining("nên tăng 1 km/h") });
     expect(after({ ...EASY, effort: 9 })).toMatchObject({ burst: 11.5, reason: expect.stringContaining("bạn thấy rất nặng") });
     expect(after({})).toMatchObject({ kind: "bursts", burst: 11.5, reason: expect.stringContaining("Chưa đủ số") });
@@ -151,17 +154,17 @@ describe("planning the next run", () => {
 
 describe("a training cycle", () => {
   it("adds rounds from week to week and halves the light one", () => {
-    const minutes = (number: number, kind: "bursts" | "long") => totalSeconds(timeline(stagesFor(kind, planSimulation([], week(number)).size))) / 60;
+    const minutes = (number: number, kind: "bursts" | "long") => totalSeconds(timeline(stagesFor(kind, planSimulation([], NO_HEART, week(number)).size))) / 60;
     expect([1, 2, 3, 4, 5, 6].map((number) => minutes(number, "bursts"))).toEqual([37, 41, 41, 45, 22, 37]);
     expect([1, 4, 5].map((number) => minutes(number, "long"))).toEqual([38, 45, 24]);
-    expect(planEasy([], week(3)).title).toBe("40 phút nhẹ");
+    expect(planEasy([], NO_HEART, week(3)).title).toBe("40 phút nhẹ");
   });
 
   it("holds the speed in a light week and ignores that run afterwards", () => {
     const build = run("2026-11-24", { topSpeed: 11, ...EASY });
-    expect(planSimulation([build], week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true } });
+    expect(planSimulation([build], NO_HEART, week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true } });
     const light = run("2026-12-01", { topSpeed: 14 });
-    expect(planSimulation([light, build], week(6))).toMatchObject({ burst: 12 });
+    expect(planSimulation([light, build], NO_HEART, week(6))).toMatchObject({ burst: 12 });
   });
 
   it("climbs steeper every cycle, but never so steep that it turns into a walk", () => {

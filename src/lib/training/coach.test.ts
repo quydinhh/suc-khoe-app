@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
 import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
-import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Workout } from "./conditioning";
+import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
 import { sessionResult } from "./results";
+
+/** Nothing known besides the workouts. */
+const NO_HEART: Heart = { watchMax: null, ageMax: null, resting: null };
 
 const EMPTY = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, null])) as ActivityMetrics;
 
@@ -47,8 +50,8 @@ describe("workout review", () => {
     const hard = { ...MATCH, avgHr: 160, maxHr: 190 };
     const light = workout("2026-11-24", "football", { avgHr: 125, maxHr: 150, aerobicEffect: 2, zone3Minutes: 5, zone4Minutes: 1, zone5Minutes: 0 });
     expect(peakHr([light, hard])).toBe(190);
-    expect(planFor("zone2", [light, hard], CYCLE)?.targets[0].value).toBe("122–144");
-    expect(reviewWorkout(light, [hard])[0].text).toContain("66% mức tối đa");
+    expect(planFor("zone2", [light, hard], NO_HEART, CYCLE)?.targets[0].value).toBe("122–144");
+    expect(reviewWorkout(light, [hard], NO_HEART)[0].text).toContain("66% mức tối đa");
     // On its own the light match does not show how high the heart can go.
     expect(peakHr([light])).toBeNull();
     // Without averages or zones there is no reason to doubt the higher one.
@@ -58,24 +61,24 @@ describe("workout review", () => {
 
   it("does not judge a session by its own peak", () => {
     const first = workout("2026-11-17", "football", { avgHr: 128, maxHr: 150 });
-    expect(reviewWorkout(first, [])).toEqual([]);
-    expect(reviewWorkout(workout("2026-11-18", "match_sim", { maxHr: 120, effort: 9 }), [])).toEqual([]);
+    expect(reviewWorkout(first, [], NO_HEART)).toEqual([]);
+    expect(reviewWorkout(workout("2026-11-18", "match_sim", { maxHr: 120, effort: 9 }), [], NO_HEART)).toEqual([]);
   });
 
   it("says when an easy run was too easy", () => {
-    const easy = (avgHr: number) => reviewWorkout(workout("2026-11-18", "zone2", { avgHr }), [MATCH])[0].text;
+    const easy = (avgHr: number) => reviewWorkout(workout("2026-11-18", "zone2", { avgHr }), [MATCH], NO_HEART)[0].text;
     expect(easy(101)).toContain("nhẹ hơn vùng 115–137");
     expect(easy(125)).toContain("đúng vùng nhẹ");
     expect(easy(150)).toContain("cao hơn vùng nhẹ");
   });
 
   it("tells an easy run apart from one that replaces a match", () => {
-    expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("Còn nhẹ so với trận thật") }]);
-    expect(reviewWorkout(HARD_RUN, [MATCH])).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
+    expect(reviewWorkout(EASY_RUN, [MATCH], NO_HEART)).toMatchObject([{ tone: "watch", text: expect.stringContaining("Còn nhẹ so với trận thật") }]);
+    expect(reviewWorkout(HARD_RUN, [MATCH], NO_HEART)).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
   });
 
   it("does not take a missing zone for zero minutes", () => {
-    const run = (metrics: Partial<Workout>) => reviewWorkout(workout("2026-11-18", "match_sim", { zone5Minutes: 4, ...metrics }), [MATCH]);
+    const run = (metrics: Partial<Workout>) => reviewWorkout(workout("2026-11-18", "match_sim", { zone5Minutes: 4, ...metrics }), [MATCH], NO_HEART);
     expect(run({})).toEqual([]);
     expect(run({ zone4Minutes: 9 })[0].text).toContain("13 phút ở ngưỡng lactate trở lên, đủ nặng");
     // The average decides instead, not a short peak.
@@ -83,19 +86,19 @@ describe("workout review", () => {
     expect(run({ avgHr: 120, maxHr: 178 })[0]).toMatchObject({ tone: "watch", text: expect.stringContaining("Trung bình 120, còn trận gần nhất là 160.") });
     // A run can beat the match on average and still fall short on hard minutes.
     expect(run({ avgHr: 165, zone3Minutes: 3, zone4Minutes: 3 })[0].text).toBe("Còn nhẹ so với trận thật. Mới 10 phút ở ngưỡng lactate trở lên.");
-    expect(reviewWorkout({ ...MATCH, zone3Minutes: null }, []).map(({ text }) => text)).toEqual(["Ít nhất 22 phút ở ngưỡng lactate trở lên."]);
+    expect(reviewWorkout({ ...MATCH, zone3Minutes: null }, [], NO_HEART).map(({ text }) => text)).toEqual(["Ít nhất 22 phút ở ngưỡng lactate trở lên."]);
   });
 
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
-    expect(planSimulation([MATCH, EASY_RUN], CYCLE)).toMatchObject({ kind: "bursts", burst: 10 });
-    expect(planSimulation([MATCH, HARD_RUN], CYCLE).kind).toBe("long");
-    expect(planFor("match_sim", [MATCH, EASY_RUN], CYCLE)?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
+    expect(planSimulation([MATCH, EASY_RUN], NO_HEART, CYCLE)).toMatchObject({ kind: "bursts", burst: 10 });
+    expect(planSimulation([MATCH, HARD_RUN], NO_HEART, CYCLE).kind).toBe("long");
+    expect(planFor("match_sim", [MATCH, EASY_RUN], NO_HEART, CYCLE)?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
   });
 
   it("takes easy running and match targets from the peak", () => {
-    expect(planFor("zone2", [MATCH], CYCLE)?.targets[0].value).toBe("115–137");
-    expect(planFor("football", [MATCH], CYCLE)?.targets).toHaveLength(3);
-    expect(planFor("zone2", [], CYCLE)).toMatchObject({ title: "35 phút nhẹ", targets: [] });
+    expect(planFor("zone2", [MATCH], NO_HEART, CYCLE)?.targets[0].value).toBe("115–137");
+    expect(planFor("football", [MATCH], NO_HEART, CYCLE)?.targets).toHaveLength(3);
+    expect(planFor("zone2", [], NO_HEART, CYCLE)).toMatchObject({ title: "35 phút nhẹ", targets: [] });
   });
 });
 
@@ -107,7 +110,7 @@ const DAYS: CoachDay[] = [
   { day: "2026-11-20", session: "strength_b", busy: false, done: false },
 ];
 
-const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], logs: [], increases: [], ...values });
+const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], heart: NO_HEART, logs: [], increases: [], ...values });
 const titles = (values: Partial<CoachInput>) => dailyNotes(input(values)).map((note) => note.title);
 
 describe("dailyNotes", () => {
@@ -117,20 +120,20 @@ describe("dailyNotes", () => {
   });
 
   it("warns before a hard session within two days of a match", () => {
-    expect(unrecovered([MATCH], "2026-11-19", "09:00", "football")).toBe(MATCH);
-    expect(unrecovered([MATCH], "2026-11-20", "09:00", "strength_b")).toBeNull();
+    expect(unrecovered([MATCH], NO_HEART, "2026-11-19", "09:00", "football")).toBe(MATCH);
+    expect(unrecovered([MATCH], NO_HEART, "2026-11-20", "09:00", "strength_b")).toBeNull();
     // Today's own match is not what the legs still feel.
     const today = { ...MATCH, day: "2026-11-19", startTime: "07:00" };
-    expect(unrecovered([today, MATCH], "2026-11-19", "12:00", "football")).toBe(MATCH);
+    expect(unrecovered([today, MATCH], NO_HEART, "2026-11-19", "12:00", "football")).toBe(MATCH);
     // But it is before lifting in the evening.
-    expect(unrecovered([today, MATCH], "2026-11-19", "18:00", "strength_b")).toBe(today);
+    expect(unrecovered([today, MATCH], NO_HEART, "2026-11-19", "18:00", "strength_b")).toBe(today);
     const evening = { day: "2026-11-19", time: "18:00", days: [{ day: "2026-11-19", session: "strength_b" as const, busy: false, done: false }] };
     expect(titles({ ...evening, workouts: [today] })[0]).toBe("Chân chưa hồi hết sau đá banh hôm nay");
     expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
   });
 
   it("does not count an easy run as a match", () => {
-    const ran = (metrics: Partial<Workout>) => unrecovered([{ ...EASY_RUN, day: "2026-11-18", ...metrics }, MATCH], "2026-11-19", "09:00", "strength_b");
+    const ran = (metrics: Partial<Workout>) => unrecovered([{ ...EASY_RUN, day: "2026-11-18", ...metrics }, MATCH], NO_HEART, "2026-11-19", "09:00", "strength_b");
     // The match of the day before is still found behind it.
     expect(ran({})).toBe(MATCH);
     expect(ran({ effort: 9 })).toMatchObject({ session: "match_sim" });

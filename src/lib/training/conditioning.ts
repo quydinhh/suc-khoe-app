@@ -27,8 +27,10 @@ export type Remark = { tone: "good" | "watch"; text: string };
 const MATCH_SHARE = 0.85;
 /** The lowest average of a match among the studies in that review. */
 const LOWEST_MATCH_SHARE = 0.83;
-/** Moderate intensity as the ACSM defines it (Garber et al. 2011). */
+/** Moderate intensity as the ACSM defines it (Garber et al. 2011), for when no resting heart rate is known. */
 export const EASY_BAND = [0.64, 0.76] as const;
+/** The same easy zone as on the watch, which counts from the resting heart rate up. Daniels' easy runs are the same 59 to 74%. */
+const EASY_RESERVE = [0.59, 0.74] as const;
 /** Four-minute intervals aim for this band, as in Helgerud et al. 2001. */
 export const INTERVAL_BAND = [0.9, 0.95] as const;
 /** Where the heart rate should end up in a run that replaces a match. */
@@ -46,6 +48,21 @@ const VERY_HARD = 9;
 /** Peaks of two hard sessions differ by a few beats. One that stands out further is more likely a slip of the watch. */
 const PEAK_SPREAD = 8;
 
+/** How far the limit by age is usually off, either way (Tanaka's formula in the comparison behind `maxHrByAge`). */
+const AGE_ERROR = 11;
+
+/** What is known about the owner's heart besides their workouts. */
+export type Heart = {
+  /** The highest heart rate the watch is set to. */
+  watchMax: number | null;
+  /** The same by age, a rough guess. */
+  ageMax: number | null;
+  /** Of the last mornings. */
+  resting: number | null;
+};
+
+export type HeartLimit = { max: number; from: "watch" | "sessions" | "age" };
+
 /** Whether a session got near the limit. A match without the numbers to tell gets the benefit of the doubt. */
 function wasHard(w: Workout): boolean {
   const enough = enoughHardMinutes(w);
@@ -53,30 +70,70 @@ function wasHard(w: Workout): boolean {
   return w.session === "football" && enough === null && w.aerobicEffect === null;
 }
 
+const hardSessions = (workouts: readonly Workout[]) => workouts.filter((w) => w.maxHr !== null && wasHard(w));
+
+const isConfirmed = (w: Workout, hard: readonly Workout[]) => hard.some((other) => other !== w && Math.abs((other.maxHr as number) - (w.maxHr as number)) <= PEAK_SPREAD);
+
 /**
- * The heart rate limit that every zone follows from: the highest peak of the
+ * The heart rate limit as far as the workouts show it: the highest peak of the
  * hard sessions. An easier match says nothing against a higher peak. A peak far
  * above its own average, with no other session near it, only counts as far as
  * that average goes. Without a hard session there is nothing to go by.
  */
 export function peakHr(workouts: readonly Workout[]): number | null {
-  const hard = workouts.filter((w) => w.maxHr !== null && wasHard(w));
+  const hard = hardSessions(workouts);
   if (hard.length === 0) return null;
   const peaks = hard.map((w) => {
     const peak = w.maxHr as number;
-    const confirmed = hard.some((other) => other !== w && Math.abs((other.maxHr as number) - peak) <= PEAK_SPREAD);
-    return confirmed || w.avgHr === null ? peak : Math.min(peak, Math.round(w.avgHr / LOWEST_MATCH_SHARE));
+    return isConfirmed(w, hard) || w.avgHr === null ? peak : Math.min(peak, Math.round(w.avgHr / LOWEST_MATCH_SHARE));
   });
   return Math.max(...peaks, ...workouts.flatMap((w) => w.avgHr ?? []));
 }
 
-/** The limit to judge `w` by, or null without another hard session: compared with itself every session looks hard. */
-function limitFor(w: Workout, others: readonly Workout[]): number | null {
-  return peakHr(others) === null ? null : peakHr([w, ...others]);
+/**
+ * The limit that every zone follows from. What the watch is set to comes first,
+ * so that the app and the watch name the same numbers, unless two hard sessions
+ * went higher. Without it the workouts decide, but someone who never went all
+ * out has a low peak, so the limit by age keeps it from ending up far too low.
+ */
+export function heartLimit(workouts: readonly Workout[], { watchMax, ageMax }: Heart): HeartLimit | null {
+  if (watchMax !== null) {
+    const hard = hardSessions(workouts);
+    const proven = Math.max(0, ...hard.filter((w) => isConfirmed(w, hard)).map((w) => w.maxHr as number));
+    return proven > watchMax ? { max: proven, from: "sessions" } : { max: watchMax, from: "watch" };
+  }
+  const peak = peakHr(workouts);
+  if (peak === null) return ageMax === null ? null : { max: ageMax, from: "age" };
+  const lowest = ageMax === null ? 0 : ageMax - AGE_ERROR;
+  return peak >= lowest ? { max: peak, from: "sessions" } : { max: lowest, from: "age" };
+}
+
+/**
+ * The limit to judge how hard `w` was, or null when there is only a guess: by
+ * age it can be too far off, and compared with itself every session looks hard.
+ */
+function limitFor(w: Workout, others: readonly Workout[], heart: Heart): number | null {
+  if (heart.watchMax === null && peakHr(others) === null) return null;
+  const limit = heartLimit([w, ...others], heart);
+  return limit === null || limit.from === "age" ? null : limit.max;
 }
 
 export function heartBand(peak: number, [low, high]: readonly [number, number]): [number, number] {
   return [Math.round(peak * low), Math.round(peak * high)];
+}
+
+/** Where an easy run belongs. The watch's next zone starts one beat above it. */
+export function easyBand(max: number, resting: number | null): [number, number] {
+  if (resting === null) return heartBand(max, EASY_BAND);
+  const [low, next] = EASY_RESERVE.map((share) => Math.round(resting + share * (max - resting)));
+  return [low, next - 1];
+}
+
+/** Says in one line what the zones were worked out from. */
+function basisOf({ max, from }: HeartLimit, { watchMax, resting }: Heart): string {
+  if (from === "watch") return resting === null ? `Tính từ nhịp tim tối đa trên đồng hồ (${max}).` : "Zone 2 là vùng “Ưa khí cơ bản” trên đồng hồ.";
+  if (watchMax !== null) return `Bạn từng lên tới ${max}, cao hơn mức cài trên đồng hồ (${watchMax}).`;
+  return `Tính từ nhịp tim tối đa ước tính${from === "age" ? " theo tuổi" : ""} (${max}).`;
 }
 
 type HardZones = Pick<ActivityMetrics, "zone3Minutes" | "zone4Minutes" | "zone5Minutes">;
@@ -105,9 +162,9 @@ export function pulseDrop(w: Pick<ActivityMetrics, "hrEnd" | "hrAfter">): number
 const percent = (value: number, of: number) => Math.round((value / of) * 100);
 
 /** What a coach would say about one match or run. `others` are the owner's other workouts, newest first. */
-export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] {
+export function reviewWorkout(w: Workout, others: readonly Workout[], heart: Heart): Remark[] {
   const remarks: Remark[] = [];
-  const peak = limitFor(w, others);
+  const peak = limitFor(w, others, heart);
   const hard = hardMinutes(w);
 
   if (w.session === "football") {
@@ -126,8 +183,10 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
 
   if (w.session === "match_sim") remarks.push(...reviewSimulation(w, others, peak));
 
-  if (w.session === "zone2" && w.avgHr !== null && peak !== null) {
-    const [low, high] = heartBand(peak, EASY_BAND);
+  // Held against the zone the app had asked for, which this run itself had no part in.
+  const easyLimit = heartLimit(others, heart);
+  if (w.session === "zone2" && w.avgHr !== null && easyLimit !== null) {
+    const [low, high] = easyBand(easyLimit.max, heart.resting);
     remarks.push(
       w.avgHr > high
         ? { tone: "watch", text: `Nhịp tim ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại.` }
@@ -168,9 +227,9 @@ function isMatchLike(w: Workout, peak: number | null): boolean | null {
 }
 
 /** Whether a session leaves the legs heavy for days. A match always does, a run only when it was not clearly easier than one. */
-export function isTaxing(w: Workout, others: readonly Workout[]): boolean {
+export function isTaxing(w: Workout, others: readonly Workout[], heart: Heart): boolean {
   if (w.session !== "match_sim") return w.session === "football";
-  return (w.effort ?? 0) >= VERY_HARD || isMatchLike(w, limitFor(w, others)) !== false;
+  return (w.effort ?? 0) >= VERY_HARD || isMatchLike(w, limitFor(w, others, heart)) !== false;
 }
 
 export type RunPlan = {
@@ -187,7 +246,7 @@ export type Simulation = {
   burst: number;
   size: RunSize;
   reason: string;
-  /** Heart rate to end up at, per kind of run. Null without a match or hard run to go by. */
+  /** Heart rate to end up at, per kind of run. Null without any limit to go by. */
   pulse: Record<RunKind, string> | null;
 };
 
@@ -223,11 +282,11 @@ const WEEKLY = [
  * the last one is light. `workouts` are newest first, `level` is this
  * morning's advice for a run today: only a fresh one gets faster.
  */
-export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level: AdviceLevel | null = null): Simulation {
-  const peak = peakHr(workouts);
+export function planSimulation(workouts: readonly Workout[], heart: Heart, cycle: Cycle, level: AdviceLevel | null = null): Simulation {
+  const limit = heartLimit(workouts, heart);
   const runs = workouts.filter((w) => w.session === "match_sim" && !isLightDay(w.day, cycle));
   const last = runs[0];
-  const lastWasHard = last ? isMatchLike(last, limitFor(last, workouts.filter((w) => w !== last))) : false;
+  const lastWasHard = last ? isMatchLike(last, limitFor(last, workouts.filter((w) => w !== last), heart)) : false;
   const felt = last?.effort ?? 0;
   const strained = felt >= 10;
   const kind = lastWasHard ? RUN_KINDS[runs.length % RUN_KINDS.length] : "bursts";
@@ -243,7 +302,7 @@ export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level
     burst,
     size: { short: tired || cycle.light, extra: WEEKLY[cycle.week - 1].extra, incline: inclineFor(cycle.number, burst) },
     reason: reason(),
-    pulse: peak === null ? null : pulsesFrom(peak),
+    pulse: limit === null ? null : pulsesFrom(limit.max),
   };
 
   function reason(): string {
@@ -283,28 +342,28 @@ function simulationPlan({ kind, burst, size, reason, pulse }: Simulation): RunPl
 }
 
 /** The next easy session: only its length and the heart rate to stay under matter. */
-export function planEasy(workouts: readonly Workout[], cycle: Cycle): RunPlan {
-  const peak = peakHr(workouts);
+export function planEasy(workouts: readonly Workout[], heart: Heart, cycle: Cycle): RunPlan {
+  const limit = heartLimit(workouts, heart);
   const title = `${WEEKLY[cycle.week - 1].easy} phút nhẹ`;
-  if (peak === null) return { title, text: "Vẫn nói chuyện thoải mái được là đúng sức.", targets: [] };
-  const [low, high] = heartBand(peak, EASY_BAND);
+  const feel = "Vẫn nói chuyện thoải mái được là đúng sức.";
+  if (limit === null) return { title, text: feel, targets: [] };
   return {
     title,
-    text: `Tính từ nhịp tim tối đa ước tính (${peak}).`,
-    targets: [{ label: "Giữ nhịp tim", value: `${low}–${high}` }],
+    text: `${basisOf(limit, heart)} ${feel}`,
+    targets: [{ label: "Giữ nhịp tim", value: easyBand(limit.max, heart.resting).join("–") }],
   };
 }
 
 /** A match shows how high the heart can go, which sets the pace of every other run. */
-export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
-  const peak = peakHr(workouts);
-  if (peak === null) return null;
-  const band = (range: readonly [number, number]) => heartBand(peak, range).join("–");
+export function planFromMatch(workouts: readonly Workout[], heart: Heart): RunPlan | null {
+  const limit = heartLimit(workouts, heart);
+  if (limit === null) return null;
+  const band = (range: readonly [number, number]) => heartBand(limit.max, range).join("–");
   return {
     title: "Vùng nhịp tim của bạn",
-    text: `Tính từ nhịp tim tối đa ước tính (${peak}), khác cách chia vùng của đồng hồ.`,
+    text: basisOf(limit, heart),
     targets: [
-      { label: "Zone 2", value: band(EASY_BAND) },
+      { label: "Zone 2", value: easyBand(limit.max, heart.resting).join("–") },
       { label: "Chạy mô phỏng trận", value: band(MATCH_BAND) },
       { label: "4 × 4 phút, từ phút thứ 2", value: band(INTERVAL_BAND) },
     ],
@@ -312,7 +371,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
 }
 
 /** The numbers that belong to a session's next run or, for a match, to the runs around it. `workouts` are newest first. */
-export function planFor(session: CardioSession, workouts: readonly Workout[], cycle: Cycle, level: AdviceLevel | null = null): RunPlan | null {
-  if (session === "football") return planFromMatch(workouts);
-  return session === "match_sim" ? simulationPlan(planSimulation(workouts, cycle, level)) : planEasy(workouts, cycle);
+export function planFor(session: CardioSession, workouts: readonly Workout[], heart: Heart, cycle: Cycle, level: AdviceLevel | null = null): RunPlan | null {
+  if (session === "football") return planFromMatch(workouts, heart);
+  return session === "match_sim" ? simulationPlan(planSimulation(workouts, heart, cycle, level)) : planEasy(workouts, heart, cycle);
 }

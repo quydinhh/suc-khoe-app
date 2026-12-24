@@ -14,6 +14,7 @@ import { coachToday } from "@/lib/coach-data";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
 import { getPlanDay, isEditableDay } from "@/lib/plan/week";
+import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
 import { sessionResult } from "@/lib/training/results";
@@ -49,7 +50,7 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const [{ days, cycle, notes, advice, lifts, activities, logs }, analysis] = await Promise.all([coachToday(plan, checkin), getAnalysis(day)]);
+  const [{ days, cycle, notes, advice, lifts, activities, heart, logs }, analysis, name] = await Promise.all([coachToday(plan, checkin), getAnalysis(day), getName()]);
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
@@ -61,7 +62,7 @@ async function TodayContent() {
 
   return (
     <>
-      <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
+      <p className="-mt-3 text-sm wrap-anywhere text-muted">{name ? `Chào ${name} · ${formatDayVi(day)}` : formatDayVi(day)}</p>
 
       {missing.length > 0 ? <QuickUpdate today={day} missing={missing} /> : null}
 
@@ -99,7 +100,7 @@ async function TodayContent() {
           advice={advice}
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
-          run={cardio && cardio !== "football" ? planFor(cardio, activities, cycle, advice?.level) : null}
+          run={cardio && cardio !== "football" ? planFor(cardio, activities, heart, cycle, advice?.level) : null}
           result={result}
         />
       ) : null}

@@ -3,15 +3,22 @@ import { daysBetween } from "@/lib/dates";
 const WIDTH = 72;
 const HEIGHT = 28;
 const PAD = 4;
-/** The full height stands for at least this share of the highest value, so one more kilogram does not look like twenty. */
-const MIN_SPAN = 0.15;
 
 /** A small trend line, oldest first, with room for the days in between. Decorative: the numbers are always listed next to it. */
-export function Sparkline({ trend, className = "" }: { trend: readonly { day: string; value: number }[]; className?: string }) {
+export function Sparkline({
+  trend,
+  minSpan = 0.15,
+  className = "",
+}: {
+  trend: readonly { day: string; value: number }[];
+  /** The full height stands for at least this share of the highest value, so one more kilogram does not look like twenty. */
+  minSpan?: number;
+  className?: string;
+}) {
   if (trend.length < 2) return null;
   const values = trend.map(({ value }) => value);
   const [low, high] = [Math.min(...values), Math.max(...values)];
-  const span = Math.max(high - low, high * MIN_SPAN) || 1;
+  const span = Math.max(high - low, high * minSpan) || 1;
   const first = trend[0].day;
   const days = daysBetween(first, trend[trend.length - 1].day);
   const points = trend.map(({ day, value }) => ({

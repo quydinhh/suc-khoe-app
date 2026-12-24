@@ -74,22 +74,31 @@ export function formatNumberVi(value: number): string {
 /** "1.240" or "1,240". Only whole numbers can be written this way: 6,450 km is a distance. */
 const GROUPED = /^\d{1,3}(?:[.,]\d{3})+$/;
 
-/** A typed number with a decimal comma or point. Empty means "not measured". */
+export type NumberRange = { min: number; max: number; decimals: number };
+
+/** A typed number with a decimal comma or point, or null when it is none or outside the range. */
+export function readNumberVi(value: string, { min, max, decimals }: NumberRange): number | null {
+  const whole = decimals === 0;
+  const parsed = Number(whole && GROUPED.test(value) ? value.replace(/[.,]/g, "") : value.replace(",", "."));
+  if (value === "" || !Number.isFinite(parsed) || parsed < min || parsed > max || (whole && !Number.isInteger(parsed))) return null;
+  return Number(parsed.toFixed(decimals));
+}
+
+/** Empty means "not measured". */
 function optionalNumber(key: ActivityKey) {
-  const { label, min, max, decimals } = ACTIVITY_FIELDS[key];
+  const field = ACTIVITY_FIELDS[key];
   return z
     .string()
     .trim()
     .default("")
     .transform((value, ctx) => {
       if (value === "") return null;
-      const whole = decimals === 0;
-      const parsed = Number(whole && GROUPED.test(value) ? value.replace(/[.,]/g, "") : value.replace(",", "."));
-      if (!Number.isFinite(parsed) || !limitsAllow(key, parsed) || (whole && !Number.isInteger(parsed))) {
-        ctx.addIssue({ code: "custom", message: `${label} phải là số ${whole ? "nguyên " : ""}từ ${min} đến ${max}.` });
+      const read = readNumberVi(value, field);
+      if (read === null) {
+        ctx.addIssue({ code: "custom", message: `${field.label} phải là số ${field.decimals === 0 ? "nguyên " : ""}từ ${field.min} đến ${field.max}.` });
         return z.NEVER;
       }
-      return Number(parsed.toFixed(decimals));
+      return read;
     });
 }
 

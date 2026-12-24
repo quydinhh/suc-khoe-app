@@ -9,12 +9,14 @@ import { Sparkline } from "@/components/sparkline";
 import { Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { isBackupDue } from "@/lib/backup";
+import { weightNear, type Weight } from "@/lib/body";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, formatDayShortVi, formatDayVi, weekStart } from "@/lib/dates";
 import { lastExportDay } from "@/lib/export";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, listPlanDays } from "@/lib/plan/week";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
+import { listWeights } from "@/lib/profile";
 import { setupDay } from "@/lib/setup";
 import { today } from "@/lib/today";
 import { listActivities, listLogsSince } from "@/lib/training-log";
@@ -24,6 +26,7 @@ import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
 import { LOADS } from "@/lib/training/loads";
 import { workingSets } from "@/lib/training/progression";
 import { formatActivity, formatLog } from "@/lib/training/results";
+import { WeightCard } from "../profile/weight-card";
 
 export const metadata: Metadata = { title: "Tiến bộ" };
 
@@ -47,7 +50,7 @@ async function Progress() {
   const day = today();
   const monday = weekStart(day);
   const lastMonday = addDays(monday, -DAYS_IN_WEEK);
-  const [week, lastWeek, logs, activities, firstDay, lastExport] = await Promise.all([
+  const [week, lastWeek, logs, activities, firstDay, lastExport, weights] = await Promise.all([
     getWeek(monday, day),
     // Up to the same weekday, or every week would look like a bad one until Sunday.
     listPlanDays(lastMonday, addDays(day, -DAYS_IN_WEEK)),
@@ -55,6 +58,7 @@ async function Progress() {
     listActivities(day, HISTORY_DAYS),
     setupDay(),
     lastExportDay(),
+    listWeights(addDays(day, -HISTORY_DAYS)),
   ]);
   const days = week?.days ?? [];
   const current = weekStats(days, logs, activities);
@@ -77,7 +81,8 @@ async function Progress() {
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
       {isBackupDue(lastExport, day) ? <Backup last={lastExport} /> : null}
-      <Lifts lifts={liftHistories(logs)} />
+      <WeightCard weights={weights} />
+      <Lifts lifts={liftHistories(logs)} weights={weights} />
       <Workouts activities={activities} />
     </>
   );
@@ -96,6 +101,7 @@ function Backup({ last }: { last: string | null }) {
 }
 
 const number = new Intl.NumberFormat("vi-VN");
+const ratio = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 /** "2/3 buổi đủ số" when a sum leaves some of the matches and runs out. */
 const coverage = (known: number, { workouts: { total } }: WeekStats) => (known < total ? `${known}/${total} buổi đủ số` : null);
@@ -125,7 +131,7 @@ function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekSt
   );
 }
 
-function Lifts({ lifts }: { lifts: LiftHistory[] }) {
+function Lifts({ lifts, weights }: { lifts: LiftHistory[]; weights: readonly Weight[] }) {
   return (
     <Card>
       <h2 className="font-semibold">Mức tạ từng bài</h2>
@@ -135,7 +141,7 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
         <ul className="mt-1 divide-y divide-border">
           {lifts.map((lift) => (
             <li key={lift.exercise}>
-              <Lift lift={lift} />
+              <Lift lift={lift} weights={weights} />
             </li>
           ))}
         </ul>
@@ -144,7 +150,7 @@ function Lifts({ lifts }: { lifts: LiftHistory[] }) {
   );
 }
 
-function Lift({ lift }: { lift: LiftHistory }) {
+function Lift({ lift, weights }: { lift: LiftHistory; weights: readonly Weight[] }) {
   const newest = [...lift.logs].reverse();
   const [first, latest] = [lift.trend[0], lift.trend[lift.trend.length - 1]];
   const change = latest.value - first.value;
@@ -152,6 +158,8 @@ function Lift({ lift }: { lift: LiftHistory }) {
   const unit = load.kind === "weight" && load.hint.startsWith("mỗi") ? `kg ${load.hint}` : "kg";
   // A day of long sets has no estimate, so the number can be older than the newest log.
   const when = latest.day === newest[0].day ? "" : ` (${formatDayMonth(latest.day)})`;
+  // Only where the number is the whole load: a machine or a bar of unknown weight compares with nothing.
+  const body = lift.basis === "max" && load.kind === "weight" && load.bar ? weightNear(weights, latest.day) : null;
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -167,6 +175,7 @@ function Lift({ lift }: { lift: LiftHistory }) {
         {lift.basis === "amount" ? null : (
           <p>
             {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(latest.value)} {unit}{when}
+            {body === null ? "" : `, bằng ${ratio.format(latest.value / body)} lần cân nặng`}
             {change === 0 ? "" : `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg từ ${formatDayMonth(first.day)}`}.
           </p>
         )}

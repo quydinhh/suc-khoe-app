@@ -1,6 +1,6 @@
 import { daysBetween, formatDayShortVi, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, isStrength, SESSION_LABEL, sessionInText, type Session } from "@/lib/plan/sessions";
-import { hardMinutes, hasHardZones, isTaxing, reviewWorkout, type Workout } from "./conditioning";
+import { hardMinutes, hasHardZones, isTaxing, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
 import { countsPerSide, LOADS } from "./loads";
@@ -22,6 +22,7 @@ export type CoachInput = {
   nights: readonly { day: string; sleepMinutes: number | null }[];
   /** Newest first. */
   workouts: readonly Workout[];
+  heart: Heart;
   logs: readonly ExerciseSetLog[];
   /** Names of today's lifts that are due for more weight. */
   increases: readonly string[];
@@ -45,15 +46,15 @@ const RECOVERY_HOURS = 48;
  * not back yet. `session` is the one coming up on `day`: its own numbers of that
  * day are not what the legs still feel, but another session of the day is.
  */
-export function unrecovered(workouts: readonly Workout[], day: string, time: string, session: Session): Workout | null {
-  const workout = workouts.find((w) => (w.day < day || (w.day === day && w.session !== session)) && isTaxing(w, workouts.filter((other) => other !== w)));
+export function unrecovered(workouts: readonly Workout[], heart: Heart, day: string, time: string, session: Session): Workout | null {
+  const workout = workouts.find((w) => (w.day < day || (w.day === day && w.session !== session)) && isTaxing(w, workouts.filter((other) => other !== w), heart));
   if (!workout) return null;
   const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000;
   return wallClock(day, time) - end < RECOVERY_HOURS * HOUR_MS ? workout : null;
 }
 
 /** What a coach would bring up today, most important first. Pure. */
-export function dailyNotes({ day, time, days, nights, workouts, logs, increases }: CoachInput): CoachNote[] {
+export function dailyNotes({ day, time, days, nights, workouts, heart, logs, increases }: CoachInput): CoachNote[] {
   const notes: CoachNote[] = [];
   const today = days.find((row) => row.day === day);
   const trainsToday = today !== undefined && !today.busy && !today.done && today.session !== "rest";
@@ -77,7 +78,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
     });
   }
 
-  const hard = trainsToday && GUIDES[today.session].load >= 2 ? unrecovered(workouts, day, time, today.session) : null;
+  const hard = trainsToday && GUIDES[today.session].load >= 2 ? unrecovered(workouts, heart, day, time, today.session) : null;
   if (hard && today) {
     notes.push({
       tone: "watch",
@@ -107,7 +108,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
 
   const latest = workouts[0];
   if (latest && daysBetween(latest.day, day) <= 2) {
-    const remarks = reviewWorkout(latest, workouts.slice(1));
+    const remarks = reviewWorkout(latest, workouts.slice(1), heart);
     const main = remarks.find((remark) => remark.tone === "watch") ?? remarks[0];
     if (main) {
       notes.push({

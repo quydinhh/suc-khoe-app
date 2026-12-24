@@ -11,9 +11,10 @@ import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
 import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import { isEditableDay, listPlanDays } from "@/lib/plan/week";
+import { getHeart } from "@/lib/profile";
 import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
 import { unrecovered } from "@/lib/training/coach";
-import type { Workout as Activity } from "@/lib/training/conditioning";
+import type { Heart, Workout as Activity } from "@/lib/training/conditioning";
 import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
@@ -46,12 +47,12 @@ async function loadLogging(session: Logging["session"], day: string, live: boole
   return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live };
 }
 
-/** `workouts` matter to matches and runs only. */
-async function adviceFor(session: Session, day: string, workouts: readonly Activity[]): Promise<Advice | null> {
+/** `workouts` and `heart` matter to matches and runs only. */
+async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart): Promise<Advice | null> {
   const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
   const current = clock();
   const time = day === current.day ? current.time : "23:59";
-  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, time, session) !== null));
+  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, heart, day, time, session) !== null));
 }
 
 /** What the plan has put on the day this session was brought forward from. */
@@ -77,10 +78,11 @@ async function Workout({ params, searchParams }: Props) {
   const from = dayParam(query.from);
   const moved = day === now && from !== null ? await movedNote(session, from) : null;
   const cycle = await getCycle(day ?? now, now);
-  const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
+  const until = day !== null && day < now ? day : now;
+  const [workouts, heart] = await Promise.all([isCardioSession(session) ? listActivities(until) : [], getHeart(until)]);
   // A session trained past midnight goes on as it began.
   const live = day !== null && isStillOn(day);
-  const advice = live ? await adviceFor(session, day, workouts) : null;
+  const advice = live ? await adviceFor(session, day, workouts, heart) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
   const tone = TONE_CLASS[guide.tone];
@@ -121,7 +123,7 @@ async function Workout({ params, searchParams }: Props) {
 
       {advice ? <AdviceNote advice={advice} /> : null}
 
-      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} today={now} level={advice?.level ?? null} cycle={cycle} /> : null}
+      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} heart={heart} today={now} level={advice?.level ?? null} cycle={cycle} /> : null}
 
       {day === null && session !== "rest" ? (
         <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface font-semibold text-accent">

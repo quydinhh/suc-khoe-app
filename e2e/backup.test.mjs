@@ -77,6 +77,8 @@ before(async () => {
   await app.sql("insert into analyses (day, session, headline, points) values ($1, 'rest', 'Ngủ sớm', $2)", [day(-1), JSON.stringify([{ tone: "act", text: "Ngủ trước 23:00" }])]);
   await app.sql("insert into plan_settings (default_football_days, default_coach_days, coach_day_mode) values ('{1,3}', '{0,2,4}', 'light')");
   await app.sql("insert into reminder_settings (morning_hour, evening_hour) values (7, 21)");
+  await app.sql("insert into profile (name, birth_year, sex, height_cm, max_hr) values ('Minh', 1990, 'male', 180, 200)");
+  await app.sql("insert into weigh_ins (day, kg) values ($1, 80.4), ($2, 81)", [day(-1), day(-9)]);
   // Decides on the start of the cycle.
   await app.open(page, "/plan");
 });
@@ -89,7 +91,7 @@ test("the progress page offers a copy until one is taken", async () => {
   await app.open(page, "/progress");
   await page.getByRole("heading", { name: "Bản sao dữ liệu" }).waitFor();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Tải dữ liệu về máy" }).click()]);
-  assert.equal(JSON.parse(readFileSync(await download.path(), "utf8")).version, 3);
+  assert.equal(JSON.parse(readFileSync(await download.path(), "utf8")).version, 4);
   await page.getByRole("heading", { name: "Bản sao dữ liệu" }).waitFor({ state: "detached" });
 
   await app.sql("update app_state set value = $1 where key = 'exported_on'", [day(-7)]);
@@ -138,13 +140,27 @@ test("a copy with a bad number is refused whole", async () => {
 });
 
 test("a copy from before it named its migration or the cycle start still loads", async () => {
-  const { cycleStart, migration, ...file } = JSON.parse(readFileSync(join(folder, "copy.json"), "utf8"));
-  assert.ok(migration);
+  const { cycleStart, migration, profile, weighIns, ...file } = JSON.parse(readFileSync(join(folder, "copy.json"), "utf8"));
+  assert.ok(migration && profile.length === 1 && weighIns.length === 2);
   const { code, printed } = await inNewDatabase(() => runScript(RESTORE, write("old.json", { ...file, version: 1 })));
   assert.equal(code, 0, printed);
 
   await app.open(page, "/plan");
   assert.equal(await app.sql("select value from app_state where key = 'cycle_anchor'"), cycleStart);
+});
+
+test("a copy from before the profile still loads", async () => {
+  const { profile, weighIns, ...file } = JSON.parse(readFileSync(join(folder, "copy.json"), "utf8"));
+  assert.ok(profile.length === 1 && weighIns.length === 2);
+  const { entries } = JSON.parse(readFileSync("drizzle/meta/_journal.json", "utf8"));
+  const before = { ...file, version: 3, migration: entries.find(({ tag }) => tag === "0009_limits").when };
+  const { code, printed } = await inNewDatabase(() => runScript(RESTORE, write("version3.json", before)));
+  assert.equal(code, 0, printed);
+
+  const { version, migration } = await exported();
+  const { exportedAt, ...old } = before;
+  assert.ok(exportedAt);
+  assert.deepEqual(await exported(), { ...old, version, migration, profile: [], weighIns: [] });
 });
 
 test("numbers from before a migration that changes them are changed too, later ones are not", async () => {

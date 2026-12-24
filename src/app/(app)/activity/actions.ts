@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
+import { getHeart } from "@/lib/profile";
 import { today } from "@/lib/today";
 import { deleteActivity, getActivity, getTwin, listActivities, saveActivity } from "@/lib/training-log";
 import { reviewWorkout, type Remark } from "@/lib/training/conditioning";
@@ -42,9 +43,9 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   revalidatePath("/", "layout");
   if (parsed.value.source === "manual") redirect(href);
 
-  const [workout, workouts] = await Promise.all([getActivity(day, session), listActivities(now)]);
+  const [workout, workouts, heart] = await Promise.all([getActivity(day, session), listActivities(now), getHeart(now)]);
   const others = workouts.filter((other) => other.day !== day || other.session !== session);
-  return { errors: [], doubts: [], saved: { remarks: workout ? reviewWorkout(workout, others) : [], href } };
+  return { errors: [], doubts: [], saved: { remarks: workout ? reviewWorkout(workout, others, heart) : [], href } };
 }
 
 /** Deletes one match or run and opens the day it was on. */

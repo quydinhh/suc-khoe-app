@@ -1,7 +1,7 @@
 import "server-only";
 import { asc, sql } from "drizzle-orm";
 import { inTransaction, type Transaction } from "@/db";
-import { activities, analyses, dailyCheckins, exerciseLogs, planDays, planSettings, reminderSettings } from "@/db/schema";
+import { activities, analyses, dailyCheckins, exerciseLogs, planDays, planSettings, profile, reminderSettings, weighIns } from "@/db/schema";
 import { CYCLE_ANCHOR_KEY, readState, writeState } from "@/lib/app-state";
 import { now } from "@/lib/today";
 
@@ -35,11 +35,13 @@ export async function exportData() {
       analyses: await tx.select().from(analyses).orderBy(asc(analyses.day)),
       planSettings: await tx.select().from(planSettings),
       reminderSettings: await tx.select().from(reminderSettings),
+      profile: await tx.select().from(profile),
+      weighIns: await tx.select().from(weighIns).orderBy(asc(weighIns.day)),
       cycleStart: await readState(CYCLE_ANCHOR_KEY, tx),
     }),
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
-  return { day, file: { app: "suc-khoe", version: 3, exportedAt: `${day} ${time}`, ...data } };
+  return { day, file: { app: "suc-khoe", version: 4, exportedAt: `${day} ${time}`, ...data } };
 }
 
 /** Says what the numbers meant when the file was made, so an old copy can be brought up to date. */

@@ -13,6 +13,7 @@ Hiện có:
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
 - Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
+- Hồ sơ trong Cài đặt (tên, năm sinh, giới tính, chiều cao, nhịp tim tối đa trên đồng hồ) và cân nặng, mục nào cũng có thể để trống.
 - Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt. Quá 7 ngày chưa tải thì app nhắc ở trang Tiến bộ và trong thông báo tối Chủ nhật.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
 - Tab "Coach": toàn bộ app coach Siết dáng dành cho PT, mở được khi mất mạng.
@@ -96,8 +97,9 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 - `readiness.ts`: mức tập trong ngày từ điểm sẵn sàng, giấc ngủ và các buổi vừa tập.
 - `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM) và tính trên tổng tạ, kể cả đòn và cả hai bên. Tạ nhỏ mà nấc kế tiếp vượt 10% thì phải làm được nhiều lần hơn, tính theo công thức Epley. Mức giảm làm tròn về nấc tạ gần nhất, không dưới thanh đòn 20 kg. Hụt hai buổi liền hoặc bỏ một bài hơn 3 tuần thì giảm khoảng 10%. Nghỉ tạ hơn 2 tuần thì giữ mức cũ, hơn 4 tuần giảm khoảng 20%, hơn 8 tuần giảm khoảng 40%. Buổi tập lúc mệt hoặc trong tuần nhẹ không bị tính là hụt.
 - `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tuần bắt đầu lưu ở `app_state`, khóa `cycle_anchor`; chỉ tính lại khi nghỉ quá 3 tuần, nên nhập bù hay xóa buổi cũ không làm lệch chu kỳ. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
-- `conditioning.ts`: vùng nhịp tim tính từ mức cao nhất của các buổi nặng; trận nhẹ không kéo mức này xuống. Một đỉnh đứng riêng (lệch quá 8 nhịp) và cao xa so với nhịp trung bình của chính buổi đó thì chỉ được tính tới mức mà nhịp trung bình cho phép, vì đồng hồ có thể đo nhầm. Thiếu số của một vùng thì coi là chưa biết, không coi là 0. Tốc độ chạy cũng chỉ tăng từng bước.
+- `conditioning.ts`: nhịp tim tối đa lấy theo thứ tự: mức cài trên đồng hồ (chỉ vượt lên khi hai buổi nặng cùng cao hơn), mức cao nhất của các buổi nặng, rồi mới tới ước tính theo tuổi. Mức theo tuổi chỉ dùng để đặt mục tiêu, không dùng để chấm một buổi nặng hay nhẹ. Zone 2 là 59–74% HRR, cùng vùng "Ưa khí cơ bản" của Huawei Health, với nhịp tim nghỉ là trung vị của 7 sáng gần nhất; chưa có nhịp tim nghỉ thì dùng 64–76% nhịp tối đa. Trận nhẹ không kéo mức tối đa xuống. Một đỉnh đứng riêng (lệch quá 8 nhịp) và cao xa so với nhịp trung bình của chính buổi đó thì chỉ được tính tới mức mà nhịp trung bình cho phép, vì đồng hồ có thể đo nhầm. Thiếu số của một vùng thì coi là chưa biết, không coi là 0. Tốc độ chạy cũng chỉ tăng từng bước.
 - `coach.ts`: lời nhắc trong ngày và nhận xét tuần. Trong 48 giờ sau một trận, hoặc một buổi chạy không nhẹ hơn hẳn trận, chân được coi là chưa hồi, kể cả khi trận đó diễn ra cùng ngày. Tổng tuần luôn nói rõ có bao nhiêu buổi đủ số.
+- `../body.ts`: nhịp tim tối đa theo tuổi (Tanaka), năng lượng khi nghỉ (Mifflin-St Jeor) và xu hướng cân nặng (ít nhất 3 lần cân cách nhau từ 10 ngày).
 
 ## Ghi hiệp tập khi mất mạng
 
