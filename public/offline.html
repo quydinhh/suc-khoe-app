@@ -28,7 +28,11 @@
 <script>
   const reload = () => location.reload();
   document.getElementById("retry").addEventListener("click", reload);
-  addEventListener("online", reload);
+  // Phones say they are online a moment before anything can be reached, so ask the app itself.
+  const check = () => fetch("/api/health", { cache: "no-store" }).then(({ ok }) => (ok ? reload() : later()), later);
+  const later = () => void (navigator.onLine && setTimeout(check, 3000));
+  addEventListener("online", check);
+  later();
   try {
     document.getElementById("sets").hidden = !localStorage.getItem("unsent-sets");
   } catch {}

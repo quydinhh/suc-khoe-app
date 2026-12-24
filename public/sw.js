@@ -2,7 +2,7 @@
 // Nothing else is saved here: the app always loads fresh, and coach-sw.js looks after the coach page.
 const OFFLINE_PAGE = "/offline.html";
 /** Needs a new number whenever offline.html changes, or phones keep the old copy. */
-const CACHE = "offline-v1";
+const CACHE = "offline-v2";
 
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
