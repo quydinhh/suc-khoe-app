@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "npm run db:migrate && npm run build",
+  "buildCommand": "npm run build && npm run db:migrate",
   "ignoreCommand": "node scripts/vercel-ignore.mjs",
   "regions": [
     "sin1"

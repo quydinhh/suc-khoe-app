@@ -43,6 +43,15 @@ export function day(offset = 0) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(instant);
 }
 
+/** Runs one of the project's scripts and returns its exit code and everything it printed. */
+export async function runScript(path, ...args) {
+  const child = spawn(process.execPath, [path, ...args], { env: { ...process.env, DATABASE_URL: databaseUrl() } });
+  let printed = "";
+  for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (printed += chunk));
+  const [code] = await once(child, "close");
+  return { code, printed };
+}
+
 export async function startApp() {
   const url = databaseUrl();
   const { chromium } = loadBrowsers();

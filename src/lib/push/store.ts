@@ -5,8 +5,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { pushSubscriptions, reminderSettings, sentReminders } from "@/db/schema";
 import { ensureState } from "@/lib/app-state";
+import { isBackupDue } from "@/lib/backup";
 import { getCheckin, hasWatchNumbers } from "@/lib/checkins";
 import { weekdayIndex, weekStart } from "@/lib/dates";
+import { lastExportDay } from "@/lib/export";
 import { isStrength } from "@/lib/plan/sessions";
 import { getWeek } from "@/lib/plan/week";
 import { now } from "@/lib/today";
@@ -92,11 +94,12 @@ export async function runReminders(): Promise<void> {
   const plan = week?.days.find((row) => row.day === day);
   if (!week || !plan) return;
 
-  const [hours, checkin, logs, workouts, sent] = await Promise.all([
+  const [hours, checkin, logs, workouts, lastExport, sent] = await Promise.all([
     getReminderHours(),
     getCheckin(day),
     listLogsOn(day),
     listActivities(day, 0),
+    lastExportDay(),
     db().select({ kind: sentReminders.kind }).from(sentReminders).where(eq(sentReminders.day, day)),
   ]);
   const training = week.days.filter((row) => row.session !== "rest");
@@ -113,6 +116,7 @@ export async function runReminders(): Promise<void> {
       done: plan.done,
       recorded: isStrength(plan.session) ? logs.length > 0 : plan.session === "zone2" || workouts.length > 0,
       week: { done: training.filter((row) => row.done).length, planned: training.length },
+      backupDue: isBackupDue(lastExport, day),
     },
     new Set(sent.map((row) => row.kind)),
   );

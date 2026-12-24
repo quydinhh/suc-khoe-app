@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { noteExportAction } from "@/app/(app)/export-actions";
 
 type Status = "idle" | "loading" | "failed";
 
@@ -15,8 +16,10 @@ export function ExportButton() {
       // A session that has ended answers with the sign-in page.
       if (!response.ok || response.redirected) throw new Error(`Export answered ${response.status}`);
       const name = /filename="(.+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "suc-khoe.json";
-      await handOver(new File([await response.blob()], name, { type: "application/json" }));
+      const saved = await handOver(new File([await response.blob()], name, { type: "application/json" }));
       setStatus("idle");
+      // The file is what matters: without this the app only asks for a copy again too early.
+      if (saved) await noteExportAction().catch((error: unknown) => console.error("The export was not noted", error));
     } catch (error) {
       console.error("Export failed", error);
       setStatus("failed");
@@ -42,15 +45,15 @@ export function ExportButton() {
   );
 }
 
-/** An app on the iPhone Home Screen has no downloads, so there the share sheet saves the file. */
-async function handOver(file: File): Promise<void> {
+/** An app on the iPhone Home Screen has no downloads, so there the share sheet saves the file. False when the owner closes it. */
+async function handOver(file: File): Promise<boolean> {
   if (navigator.maxTouchPoints > 0 && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
-      return;
+      return true;
     } catch (error) {
       // Closing the sheet is the owner's choice, not a failure.
-      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (error instanceof DOMException && error.name === "AbortError") return false;
     }
   }
   const url = URL.createObjectURL(file);
@@ -59,4 +62,5 @@ async function handOver(file: File): Promise<void> {
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return true;
 }

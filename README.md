@@ -13,12 +13,12 @@ Hiện có:
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
 - Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
-- Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt.
+- Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt. Quá 7 ngày chưa tải thì app nhắc ở trang Tiến bộ và trong thông báo tối Chủ nhật.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
 - Tab "Coach": toàn bộ app coach Siết dáng dành cho PT, mở được khi mất mạng.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
-Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, khôi phục từ file đã tải về.
+Chưa có: ăn uống tính calo, điểm phục hồi riêng của app.
 
 ## Stack
 
@@ -67,6 +67,18 @@ Chỉ cần `DATABASE_URL`. Trang `/setup` đặt mật khẩu cho chủ app và
 - Có đặt `SETUP_TOKEN`: `/setup` không có thời hạn nhưng đòi đúng mã này. Dùng khi không thể đặt mật khẩu ngay sau khi deploy.
 
 Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
+
+## Khôi phục từ file đã tải về
+
+Chỉ nạp vào database trống; database đã có dữ liệu thì script dừng và không ghi gì. Làm trước khi mở `/setup`, vì app tự tạo lịch tuần ngay lần mở đầu tiên.
+
+```powershell
+$env:DATABASE_URL = "postgresql://..."   # database mới, trống
+npm run db:migrate
+npm run db:restore -- suc-khoe-2026-12-24.json
+```
+
+File không chứa mật khẩu và các khóa của app, nên sau đó cần đặt mật khẩu ở `/setup`, bật lại thông báo và tạo lại mã trong mục "Claude phân tích". Dữ liệu tab Coach nằm ở database khác, không có trong file này.
 
 ## Đọc ảnh Huawei Health
 
@@ -130,6 +142,7 @@ Tab Coach là app [Siết dáng](https://github.com/quydinhh/siet-dang) chạy n
 | `npm run sync:coach` | Sinh lại `public/coach` từ repo `siet-dang`. |
 | `npm run db:generate` | Sinh migration SQL từ `src/db/schema.ts`. |
 | `npm run db:migrate` | Áp migration trong `drizzle/` vào database. |
+| `npm run db:restore` | Nạp file đã tải về vào một database trống. |
 
 ### Test trên trình duyệt
 
@@ -178,6 +191,7 @@ public/coach/       Tab Coach, sinh bởi scripts/sync-coach.mjs
 public/coach-sw.js  Service worker của tab Coach: bản offline và thông báo cho PT
 public/exercises/   Hình bài tập: `<id>.webp` chuyển động, `-still` một khung, `-thumb` ảnh vuông nhỏ
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
+scripts/restore.mjs Nạp file đã tải về vào database trống. Thêm bảng mới thì sửa cả đây lẫn src/lib/export.ts
 ```
 
 ## Bảo mật
@@ -195,7 +209,7 @@ scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có 
 
 Cấu hình nằm trong `vercel.json`:
 
-- Build command: `npm run db:migrate && npm run build`, nên migration chạy trước mỗi lần build production.
+- Build command: `npm run build && npm run db:migrate`, nên build hỏng thì database chưa bị đổi. Bản cũ vẫn chạy thêm vài giây với database mới, vì vậy migration chỉ nên thêm cột hoặc bảng. Hai lần deploy cùng lúc thì lần sau chờ lần trước migrate xong.
 - Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
 - Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật. Việc này do `scripts/vercel-ignore.mjs` quyết định theo `VERCEL_ENV`.
 

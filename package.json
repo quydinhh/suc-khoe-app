@@ -14,7 +14,8 @@
     "test:e2e": "node --test --test-concurrency=1 \"e2e/*.test.mjs\"",
     "sync:coach": "node scripts/sync-coach.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/migrate.mjs"
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:restore": "node scripts/restore.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/vie": "^1.0.0",

@@ -13,8 +13,16 @@ if (!url) {
 // Without SETUP_TOKEN, first-run setup is open for this long after a deploy.
 const SETUP_WINDOW_MINUTES = 60;
 
+// Drizzle does not lock, so two deploys at once could run a migration twice.
+const MIGRATION_LOCK = 7200;
+
 const pool = new pg.Pool({ connectionString: url, max: 1 });
+// Held in an open transaction of its own, which also works behind Neon's pooler.
+const lock = new pg.Client({ connectionString: url });
+await lock.connect();
 try {
+  await lock.query("begin");
+  await lock.query("select pg_advisory_xact_lock($1)", [MIGRATION_LOCK]);
   await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
   console.log("Migrations applied.");
 
@@ -33,4 +41,5 @@ try {
   if (rows.length > 0) console.log(`No password yet: /setup is open until ${rows[0].value}.`);
 } finally {
   await pool.end();
+  await lock.end();
 }

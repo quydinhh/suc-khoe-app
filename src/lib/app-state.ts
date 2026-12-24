@@ -7,6 +7,8 @@ export const SESSION_SECRET_KEY = "session_secret";
 export const SESSION_VERSION_KEY = "session_version";
 /** Written by scripts/migrate.mjs on every deploy while the app has no password. */
 export const SETUP_DEADLINE_KEY = "setup_open_until";
+/** The Monday the training cycles count from. */
+export const CYCLE_ANCHOR_KEY = "cycle_anchor";
 
 export type Writer = Pick<ReturnType<typeof db>, "insert">;
 

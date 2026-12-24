@@ -4,7 +4,7 @@ import { db, type Transaction } from "@/db";
 import { activities, exerciseLogs, type Activity, type ExerciseLog } from "@/db/schema";
 import { isCardioSession, type ActivityInput, type CardioSession } from "@/lib/activity-form";
 import { noteRemoval } from "@/lib/analysis/freshness";
-import { readState, writeState } from "@/lib/app-state";
+import { CYCLE_ANCHOR_KEY, readState, writeState } from "@/lib/app-state";
 import { addDays } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
 import { changePlan, isEditableDay, planDayToChange, updateDay } from "@/lib/plan/week";
@@ -85,13 +85,11 @@ export async function lastLiftBefore(day: string): Promise<string | null> {
   return row?.day ?? null;
 }
 
-const ANCHOR_KEY = "cycle_anchor";
-
 /** The training cycle `day` falls in. Its start is worked out once and then kept, until a long break starts it over. */
 export async function getCycle(day: string, today: string): Promise<Cycle> {
-  const stored = await readState(ANCHOR_KEY);
+  const stored = await readState(CYCLE_ANCHOR_KEY);
   const anchor = stored === null ? cycleAnchor(await trainedDays(), today) : keepAnchor(stored, await lastTrainedBefore(today), today);
-  if (anchor !== stored) await writeState(ANCHOR_KEY, anchor);
+  if (anchor !== stored) await writeState(CYCLE_ANCHOR_KEY, anchor);
   return cycleOn(day, anchor);
 }
 

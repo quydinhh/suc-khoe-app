@@ -27,6 +27,7 @@ export type DayStatus = {
   /** Sets were logged or a workout picture was saved for today's session. */
   recorded: boolean;
   week: { done: number; planned: number };
+  backupDue: boolean;
 };
 
 /** A run of the schedule can be missed, so a reminder stays due for a while. After that it would only confuse. */
@@ -69,7 +70,9 @@ export function dueReminders(hours: ReminderHours, status: DayStatus, sent: Read
     reminders.push({
       kind: "weekly",
       title: "Tổng kết tuần",
-      body: `Tuần này bạn tập ${status.week.done}/${status.week.planned} buổi. Xem nhận xét và mức cho tuần sau.`,
+      body: `Tuần này bạn tập ${status.week.done}/${status.week.planned} buổi. ${
+        status.backupDue ? "Xem nhận xét và tải dữ liệu về máy để có bản sao." : "Xem nhận xét và mức cho tuần sau."
+      }`,
       url: "/progress",
     });
   }

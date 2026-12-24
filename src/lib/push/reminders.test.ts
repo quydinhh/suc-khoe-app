@@ -11,6 +11,7 @@ const STATUS: DayStatus = {
   done: false,
   recorded: false,
   week: { done: 0, planned: 5 },
+  backupDue: false,
 };
 
 const kinds = (status: Partial<DayStatus>, sent: ReminderKind[] = [], hours = DEFAULT_REMINDER_HOURS) =>
@@ -48,5 +49,13 @@ describe("dueReminders", () => {
   it("adds the weekly summary on Sunday and respects reminders that are off", () => {
     expect(kinds({ hour: 21, isSunday: true, done: true, recorded: true, checkedIn: true })).toEqual(["weekly"]);
     expect(kinds({}, [], { morningHour: null, trainingHour: null, eveningHour: null })).toEqual([]);
+  });
+
+  it("asks for a copy of the data in the weekly summary, and only when one is due", () => {
+    const sunday: DayStatus = { ...STATUS, hour: 21, isSunday: true, done: true, recorded: true, checkedIn: true };
+    const [without] = dueReminders(DEFAULT_REMINDER_HOURS, sunday, new Set());
+    const [withCopy] = dueReminders(DEFAULT_REMINDER_HOURS, { ...sunday, backupDue: true }, new Set());
+    expect(without.body).not.toContain("tải dữ liệu");
+    expect(withCopy.body).toContain("tải dữ liệu");
   });
 });

@@ -3,12 +3,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CoachNotes } from "@/components/coach-notes";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
+import { ExportButton } from "@/components/export-button";
 import { SessionIcon } from "@/components/session-badge";
 import { Sparkline } from "@/components/sparkline";
 import { Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
+import { isBackupDue } from "@/lib/backup";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, formatDayShortVi, formatDayVi, weekStart } from "@/lib/dates";
+import { lastExportDay } from "@/lib/export";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
 import { getWeek, listPlanDays } from "@/lib/plan/week";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
@@ -44,13 +47,14 @@ async function Progress() {
   const day = today();
   const monday = weekStart(day);
   const lastMonday = addDays(monday, -DAYS_IN_WEEK);
-  const [week, lastWeek, logs, activities, firstDay] = await Promise.all([
+  const [week, lastWeek, logs, activities, firstDay, lastExport] = await Promise.all([
     getWeek(monday, day),
     // Up to the same weekday, or every week would look like a bad one until Sunday.
     listPlanDays(lastMonday, addDays(day, -DAYS_IN_WEEK)),
     listLogsSince(addDays(day, -HISTORY_DAYS)),
     listActivities(day, HISTORY_DAYS),
     setupDay(),
+    lastExportDay(),
   ]);
   const days = week?.days ?? [];
   const current = weekStats(days, logs, activities);
@@ -71,9 +75,22 @@ async function Progress() {
         {previous && day < addDays(monday, DAYS_IN_WEEK - 1) ? <p className="text-xs text-muted">Tuần trước chỉ tính tới {formatDayVi(day).split(",")[0]}.</p> : null}
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
+      {isBackupDue(lastExport, day) ? <Backup last={lastExport} /> : null}
       <Lifts lifts={liftHistories(logs)} />
       <Workouts activities={activities} />
     </>
+  );
+}
+
+function Backup({ last }: { last: string | null }) {
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-semibold">Bản sao dữ liệu</h2>
+        <span className="text-sm text-muted">{last === null ? "Chưa có" : `Lần cuối ${formatDayMonth(last)}`}</span>
+      </div>
+      <ExportButton />
+    </Card>
   );
 }
 
