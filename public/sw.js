@@ -1,4 +1,15 @@
 // Shows the reminders the server pushes. It does not cache anything: the app always loads fresh.
+// Only the coach page works offline (see coach-sw.js), so without a connection every page leads there.
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
+  event.respondWith(
+    fetch(event.request).catch(async (error) => {
+      if (await caches.match("/coach")) return Response.redirect("/coach?offline");
+      throw error;
+    }),
+  );
+});
+
 self.addEventListener("push", (event) => {
   const { title, body, url } = event.data.json();
   event.waitUntil(self.registration.showNotification(title, { body, icon: "/icon-192.png", data: { url } }));

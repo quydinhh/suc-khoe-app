@@ -13,6 +13,7 @@ Hiện có:
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
+- Tab "Coach": toàn bộ app coach Siết dáng dành cho PT, mở được khi mất mạng.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
 Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
@@ -98,6 +99,16 @@ App không gọi AI. Claude chạy bên ngoài theo lịch, bằng gói của ch
 
 Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy mã trong Cài đặt, mục "Claude phân tích".
 
+## Tab Coach
+
+Tab Coach là app [Siết dáng](https://github.com/quydinhh/siet-dang) chạy ngay trong app này. Học viên vẫn dùng app Siết dáng riêng, không vào được app này.
+
+- Nguồn duy nhất là `index.html` của repo `siet-dang`. Sửa ở đó, rồi chạy `npm run sync:coach -- <đường dẫn tới index.html>` để sinh lại `public/coach`. Không sửa tay trong `public/coach`.
+- Phần chỉ dành cho tab Coach trong nguồn đi theo cờ `EMBED` (thẻ `html` có `data-embed`).
+- Dữ liệu coach nằm ở máy chủ và database riêng của Siết dáng. PT nhập mã một lần, mã lưu trên máy đó; không ghi mã hay dữ liệu học viên vào repo này.
+- `next.config.ts` đặt Content-Security-Policy riêng cho `/coach`: chỉ chạy script của chính trang và chỉ gọi máy chủ coach.
+- `public/coach-sw.js` giữ bản offline và nhận thông báo cho PT, tách khỏi `public/sw.js`.
+
 ## Lệnh
 
 | Lệnh | Việc |
@@ -107,6 +118,7 @@ Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy 
 | `npm run typecheck` | Kiểm tra kiểu. |
 | `npm run lint` | ESLint. |
 | `npm test` | Unit test (Vitest). |
+| `npm run sync:coach` | Sinh lại `public/coach` từ repo `siet-dang`. |
 | `npm run db:generate` | Sinh migration SQL từ `src/db/schema.ts`. |
 | `npm run db:migrate` | Áp migration trong `drizzle/` vào database. |
 
@@ -115,7 +127,7 @@ Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy 
 ```
 src/
   app/
-    (app)/          Các trang sau đăng nhập: Hôm nay, Lịch tuần, Giáo án, Bài tập, Nhập liệu, Tiến bộ, Cài đặt
+    (app)/          Các trang sau đăng nhập: Hôm nay, Lịch tuần, Giáo án, Bài tập, Nhập số liệu, Tiến bộ, Cài đặt
     login/, setup/  Đăng nhập và thiết lập mật khẩu lần đầu
     api/health/     Health check (không chạm database)
     api/reminders/  Gửi các thông báo tới giờ
@@ -130,7 +142,9 @@ src/
     watch/          Đọc ảnh Huawei Health
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
-public/sw.js        Service worker, chỉ để hiện thông báo
+public/sw.js        Service worker: hiện thông báo, mất mạng thì đưa về tab Coach
+public/coach/       Tab Coach, sinh bởi scripts/sync-coach.mjs
+public/coach-sw.js  Service worker của tab Coach: bản offline và thông báo cho PT
 public/exercises/   Hình bài tập: `<id>.webp` chuyển động, `-still` một khung, `-thumb` ảnh vuông nhỏ
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 ```

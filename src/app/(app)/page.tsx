@@ -20,7 +20,7 @@ import { sessionResult } from "@/lib/training/results";
 import { today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
-import { QuickUpdate } from "./quick-update";
+import { missingToday, QuickUpdate } from "./quick-update";
 
 export const metadata: Metadata = { title: "Hôm nay" };
 
@@ -56,17 +56,14 @@ async function TodayContent() {
     yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && isEditableDay(yesterday.day, day) ? yesterday : null;
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const result = plan ? sessionResult(plan, logs, activities) : null;
+  const missing = missingToday({ needsNumbers: !hasWatchNumbers(checkin), workout: cardio && !result ? cardio : null });
   const metrics = checkin ? metricsOf(checkin) : [];
 
   return (
     <>
       <p className="-mt-3 text-sm text-muted">{formatDayVi(day)}</p>
 
-      <QuickUpdate
-        today={day}
-        needsNumbers={!hasWatchNumbers(checkin)}
-        workout={cardio && !result ? cardio : null}
-      />
+      {missing.length > 0 ? <QuickUpdate today={day} missing={missing} /> : null}
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
@@ -128,6 +125,8 @@ async function TodayContent() {
           {checkin.note ? <p className="text-sm text-muted">{checkin.note}</p> : null}
         </Card>
       ) : null}
+
+      {missing.length === 0 ? <QuickUpdate today={day} missing={missing} /> : null}
 
       {history.length > 0 ? (
         <Card className="py-1!">
