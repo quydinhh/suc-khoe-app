@@ -61,5 +61,32 @@ test("deleting takes two taps and takes the match off the plan", async () => {
   await page.waitForURL(/workouts\/football/);
   assert.equal(await activities(), "");
   assert.match(await planned(TODAY), /false$/);
+});
+
+test("the same session saved as another kind changes its kind instead of counting twice", async () => {
+  await app.open(page, `/activity?day=${YESTERDAY}&session=match_sim`);
+  await save({ startTime: "06:15", durationMinutes: "40", avgHr: "150" });
+  await page.waitForURL(/workouts\/match_sim/);
+
+  await app.open(page, `/activity?day=${YESTERDAY}&session=zone2`);
+  await save({ startTime: "06:15", durationMinutes: "41" });
+  await page.getByText("Buổi lúc 06:15 đã lưu là").waitFor();
+  assert.equal(await activities(), `${YESTERDAY} match_sim 40`);
+  await page.getByRole("button", { name: "Vẫn lưu" }).click();
+  await page.waitForURL(/workouts\/zone2/);
+  assert.equal(await activities(), `${YESTERDAY} zone2 41`);
+  assert.equal(await app.sql("select avg_hr from activities"), "150", "what the second form left empty stays");
+  assert.equal(await planned(YESTERDAY), "zone2 true");
+});
+
+test("two sessions of a day that began at different times are both kept, without a question", async () => {
+  await app.open(page, `/activity?day=${YESTERDAY}&session=match_sim`);
+  await save({ startTime: "18:15", durationMinutes: "30" });
+  await page.waitForURL(/workouts\/match_sim/);
+  // Without a start there is nothing to compare.
+  await app.open(page, `/activity?day=${YESTERDAY}&session=football`);
+  await save({ durationMinutes: "50" });
+  await page.waitForURL(/workouts\/football/);
+  assert.equal(await activities(), `${YESTERDAY} football 50\n${YESTERDAY} match_sim 30\n${YESTERDAY} zone2 41`);
   assert.deepEqual(app.pageErrors, []);
 });

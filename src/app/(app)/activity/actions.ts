@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt } from "@/lib/activity-form";
+import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
-import { deleteActivity, getActivity, listActivities, saveActivity } from "@/lib/training-log";
+import { deleteActivity, getActivity, getTwin, listActivities, saveActivity } from "@/lib/training-log";
 import { reviewWorkout, type Remark } from "@/lib/training/conditioning";
 
 export type ActivityState = { errors: string[]; doubts: string[]; saved: { remarks: Remark[]; href: string } | null };
@@ -26,14 +26,17 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   if (day > now) return { errors: ["Không thể nhập cho ngày trong tương lai."], doubts: [], saved: null };
 
   const edited = parseActivityId(formData.get(EDITED_FIELD));
-  const movedFrom = edited && activityId(edited) !== activityId(parsed.value) ? edited : null;
-  const existing = await getActivity(day, session);
+  // A form opened from a saved activity already says which one it corrects.
+  const [existing, twin] = await Promise.all([getActivity(day, session), edited ? undefined : getTwin(parsed.value)]);
+  const movedFrom = edited && activityId(edited) !== activityId(parsed.value) ? edited : (twin ?? null);
   const isSaved = existing !== undefined && isSameActivity(parsed.value, existing);
   const doubts = activityDoubts(parsed.value);
   if (existing && !isSaved && (movedFrom || !edited)) doubts.push(replacementDoubt(session, existing));
+  if (twin) doubts.push(retypeDoubt(session, twin));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
-  await saveActivity(isSaved && !edited && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value, movedFrom, now);
+  const known = twin ?? (isSaved && !edited && parsed.value.source === "screenshot" ? existing : undefined);
+  await saveActivity(known ? fillGaps(parsed.value, known) : parsed.value, movedFrom, now);
 
   const href = `/workouts/${session}?day=${day}`;
   revalidatePath("/", "layout");

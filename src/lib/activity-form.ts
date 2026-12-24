@@ -168,6 +168,11 @@ export function replacementDoubt(session: CardioSession, saved: SavedActivity): 
   return `Ngày này đã có buổi ${[sessionInText(session), ...details].filter(Boolean).join(" ")}. Lưu là thay buổi đó.`;
 }
 
+/** Asks before a saved activity changes its kind. */
+export function retypeDoubt(session: CardioSession, saved: Pick<ActivityInput, "session" | "startTime">): string {
+  return `Buổi lúc ${saved.startTime?.slice(0, 5)} đã lưu là ${sessionInText(saved.session)}. Lưu là đổi buổi đó thành ${sessionInText(session)}.`;
+}
+
 /** A second picture of an activity may show less of it. What was known stays. */
 export function fillGaps(input: ActivityInput, saved: ActivityMetrics & Pick<ActivityInput, "effort">): ActivityInput {
   const metrics = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, input[key] ?? saved[key]])) as ActivityMetrics;

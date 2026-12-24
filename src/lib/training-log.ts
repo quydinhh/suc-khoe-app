@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, lt, max, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, max, ne, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db";
 import { activities, exerciseLogs, type Activity, type ExerciseLog } from "@/db/schema";
 import { isCardioSession, type ActivityInput, type CardioSession } from "@/lib/activity-form";
@@ -114,6 +114,16 @@ export async function getActivity(day: string, session: CardioSession): Promise<
     .select()
     .from(activities)
     .where(and(eq(activities.day, day), eq(activities.session, session)));
+  return rows[0];
+}
+
+/** The activity of another kind that began at the same time. Nobody does two at once, so it is the same one saved as something else. */
+export async function getTwin({ day, session, startTime }: Pick<ActivityInput, "day" | "session" | "startTime">): Promise<Activity | undefined> {
+  if (startTime === null) return undefined;
+  const rows = await db()
+    .select()
+    .from(activities)
+    .where(and(eq(activities.day, day), ne(activities.session, session), eq(activities.startTime, startTime)));
   return rows[0];
 }
 
