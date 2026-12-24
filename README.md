@@ -12,11 +12,13 @@ Hiện có:
 - Trang "Tiến bộ": tổng kết tuần, mức tạ từng bài, các trận và buổi chạy.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
+- Bản phân tích mỗi sáng do Claude viết từ bên ngoài, xem mục "Claude phân tích".
+- Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
 - Tab "Coach": toàn bộ app coach Siết dáng dành cho PT, mở được khi mất mạng.
 - Manifest và icon để cài lên màn hình chính iPhone.
 
-Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, AI phân tích.
+Chưa có: ăn uống tính calo, điểm phục hồi riêng của app, khôi phục từ file đã tải về.
 
 ## Stack
 
@@ -78,10 +80,15 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
 Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 
-- `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM). Hụt hai buổi liền hoặc nghỉ hơn 3 tuần thì giảm khoảng 10%. Điểm sẵn sàng thấp thì bớt hiệp và bớt tạ.
-- `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tính từ thứ Hai của tuần tập đầu tiên, nghỉ quá 3 tuần thì tính lại; không lưu trong database. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
-- `conditioning.ts`: lấy nhịp tim cao nhất từng ghi ở các buổi nặng để tính vùng cho Zone 2, chạy mô phỏng trận và 4 × 4 phút.
+- `readiness.ts`: mức tập trong ngày từ điểm sẵn sàng, giấc ngủ và các buổi vừa tập.
+- `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM) và tính trên tổng tạ, kể cả đòn và cả hai bên. Hụt hai buổi liền hoặc bỏ một bài hơn 3 tuần thì giảm khoảng 10%. Nghỉ tạ hơn 2 tuần thì giữ mức cũ, hơn 4 tuần giảm khoảng 20%, hơn 8 tuần giảm khoảng 40%. Buổi tập lúc mệt hoặc trong tuần nhẹ không bị tính là hụt.
+- `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tuần bắt đầu lưu ở `app_state`, khóa `cycle_anchor`; chỉ tính lại khi nghỉ quá 3 tuần, nên nhập bù hay xóa buổi cũ không làm lệch chu kỳ. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
+- `conditioning.ts`: vùng nhịp tim tính từ mức cao nhất mà một buổi nặng thứ hai cũng đạt gần tới (lệch không quá 8 nhịp), để một lần đồng hồ đo nhầm không đẩy các vùng lên. Tốc độ chạy cũng chỉ tăng từng bước.
 - `coach.ts`: lời nhắc trong ngày và nhận xét tuần.
+
+## Ghi hiệp tập khi mất mạng
+
+`src/lib/training/set-queue.ts` cất mỗi thay đổi vào `localStorage` trước rồi mới gửi. Chưa gửi được thì giữ lại, gửi khi có mạng hoặc ở lần mở app sau. Hiệp thiếu số kí không được gửi, và số đã lưu trên server giữ nguyên.
 
 ## Thông báo
 
@@ -118,9 +125,29 @@ Tab Coach là app [Siết dáng](https://github.com/quydinhh/siet-dang) chạy n
 | `npm run typecheck` | Kiểm tra kiểu. |
 | `npm run lint` | ESLint. |
 | `npm test` | Unit test (Vitest). |
+| `npm run test:e2e` | Test trên trình duyệt, xem mục dưới. |
 | `npm run sync:coach` | Sinh lại `public/coach` từ repo `siet-dang`. |
 | `npm run db:generate` | Sinh migration SQL từ `src/db/schema.ts`. |
 | `npm run db:migrate` | Áp migration trong `drizzle/` vào database. |
+
+### Test trên trình duyệt
+
+Các test trong `e2e/` mở bản build thật bằng Chromium: ghi hiệp tập, trận đấu, lịch tuần, đọc ảnh, đăng nhập, mất mạng, và mọi màn hình ở năm bề rộng. Test **xóa sạch database của nó** trước mỗi file, nên chỉ chịu chạy với database trên máy có tên kết thúc bằng `_e2e`.
+
+Playwright không nằm trong `package.json`. Cài một lần, không ghi vào dự án:
+
+```powershell
+npm install --no-save playwright
+npx playwright install chromium
+```
+
+Tạo một database trống tên `suckhoe_e2e` trên Postgres local, rồi:
+
+```powershell
+$env:E2E_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/suckhoe_e2e"
+npm run build
+npm run test:e2e
+```
 
 ## Cấu trúc
 
@@ -132,6 +159,7 @@ src/
     api/health/     Health check (không chạm database)
     api/reminders/  Gửi các thông báo tới giờ
     api/coach/      Số liệu cho Claude đọc và nơi nhận bản phân tích
+    api/export/     File JSON chứa toàn bộ dữ liệu, chỉ khi đã đăng nhập
     manifest.ts     Web app manifest (PWA)
   components/       UI dùng chung
   db/               Drizzle schema và kết nối
@@ -142,7 +170,9 @@ src/
     watch/          Đọc ảnh Huawei Health
   proxy.ts          Chuyển hướng người chưa đăng nhập về /login
 drizzle/            Migration SQL
-public/sw.js        Service worker: hiện thông báo, mất mạng thì đưa về tab Coach
+e2e/                Test trên trình duyệt, chỉ dùng số bịa
+public/sw.js        Service worker: hiện thông báo, mất mạng thì hiện offline.html
+public/offline.html Trang mất mạng. Sửa trang này thì tăng số `offline-v…` trong sw.js
 public/coach/       Tab Coach, sinh bởi scripts/sync-coach.mjs
 public/coach-sw.js  Service worker của tab Coach: bản offline và thông báo cho PT
 public/exercises/   Hình bài tập: `<id>.webp` chuyển động, `-still` một khung, `-thumb` ảnh vuông nhỏ
@@ -153,9 +183,10 @@ scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có 
 
 - Mật khẩu băm bằng scrypt (`node:crypto`), không lưu dạng thô.
 - Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày. Khóa ký lấy từ `SESSION_SECRET`, hoặc do app tự sinh và lưu trong bảng `app_state` (ai đọc được database thì vốn đã đọc được toàn bộ dữ liệu).
+- Mỗi phiên mang số `session_version` trong `app_state`. "Đăng xuất mọi máy" và đổi mật khẩu tăng số này, nên cookie cũ trên máy khác hết hiệu lực ngay.
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
-- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 30 lần mỗi 15 phút tính chung. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
-
+- Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 200 lần mỗi 15 phút tính chung. Địa chỉ đã bị chặn không làm tăng số tính chung, để người lạ khó khóa chủ app ở ngoài. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.
+- `next.config.ts` đặt Content-Security-Policy: trang chỉ chạy script và chỉ gửi dữ liệu trong chính app này. `'wasm-unsafe-eval'` và `blob:` là cho bộ đọc ảnh. Script inline vẫn được phép vì trang dựng sẵn của Next.js không gắn nonce được.
 - `/api/coach` chỉ nhận mã kết nối tạo trong Cài đặt. Database chỉ giữ SHA-256 của mã, nên mã hiện đúng một lần.
 - `/api/reminders` không cần đăng nhập: nó không nhận dữ liệu, không trả thông tin gì và gửi mỗi lời nhắc một lần mỗi ngày. Địa chỉ thiết bị nhận thông báo chỉ được chấp nhận nếu thuộc dịch vụ push của Apple, Google, Mozilla hoặc Microsoft.
 

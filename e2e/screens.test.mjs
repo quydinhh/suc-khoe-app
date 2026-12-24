@@ -1,0 +1,66 @@
+// Every screen with two months of made-up numbers, from a small phone to a wide desktop.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { day, startApp } from "./app.mjs";
+
+const WIDTHS = [375, 430, 768, 1366, 1920];
+const DAYS = 60;
+let app, page;
+
+async function addNumbers() {
+  for (let ago = DAYS; ago > 0; ago--) {
+    const date = day(-ago);
+    await app.sql(
+      `insert into daily_checkins (day, sleep_minutes, sleep_score, resting_hr, hrv_ms, readiness)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [date, 380 + (ago % 9) * 12, 70 + (ago % 20), 52 + (ago % 6), 45 + (ago % 15), 65 + (ago % 25)],
+    );
+    if (ago % 7 === 1) {
+      const sets = JSON.stringify([8, 8, 7].map((amount) => ({ kg: 60 + Math.floor((DAYS - ago) / 7) * 2.5, amount, at: null })));
+      await app.sql("insert into exercise_logs (day, exercise, session, sets, rir) values ($1, 'back-squat', 'strength_a', $2, 2)", [date, sets]);
+    }
+    if (ago % 7 === 4) {
+      await app.sql(
+        `insert into activities (day, session, start_time, duration_minutes, distance_km, calories, avg_hr, max_hr)
+         values ($1, 'football', '19:00', 65, 5.8, 640, 152, 184)`,
+        [date],
+      );
+    }
+  }
+  // Worked out again from the numbers above.
+  await app.sql("delete from app_state where key = 'cycle_anchor'");
+}
+
+before(async () => {
+  app = await startApp();
+  ({ page } = await app.newDevice());
+  await app.setUp(page);
+  await addNumbers();
+});
+after(() => app?.close());
+
+const screens = [
+  "/",
+  "/plan",
+  "/progress",
+  "/exercises",
+  "/settings",
+  "/checkin",
+  "/activity",
+  `/workouts/strength_a?day=${day()}`,
+  `/workouts/match_sim?day=${day()}`,
+  `/workouts/football?day=${day(-4)}`,
+];
+
+for (const path of screens) {
+  test(`${path.split("?")[0]} fits every width`, async () => {
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 844 });
+      await app.open(page, path);
+      await page.locator("main h1, main h2").first().waitFor();
+      const content = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(content <= width, `${content} px of content at ${width} px`);
+    }
+    assert.deepEqual(app.pageErrors, []);
+  });
+}
