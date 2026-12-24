@@ -1,19 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
 import { SessionResultView } from "@/components/session-result";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
-import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
+import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
 import type { SessionResult } from "@/lib/training/results";
-import { planAction } from "./actions";
 import { setDayOpen, useOpenDays } from "./open-days";
 import { WeekOverview } from "./week-overview";
 
@@ -56,7 +54,7 @@ export function WeekPlanner({
   notes: string[];
   editable: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
+  const [state, formAction, pending] = usePlanAction();
   const coachDays = days.flatMap((day, index) => (day.coach ? [index] : []));
 
   return (

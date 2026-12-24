@@ -17,10 +17,12 @@ import {
   type ActivityKey,
 } from "@/lib/activity-form";
 import { formatDayVi, isIsoDay } from "@/lib/dates";
+import { withRetry } from "@/lib/lost-answer";
 import { SESSION_LABEL, sessionInText } from "@/lib/plan/sessions";
 import { saveActivityAction, type ActivityState } from "./actions";
 
 const INITIAL: ActivityState = { errors: [], doubts: [], saved: null };
+const save = withRetry(saveActivityAction);
 
 /** Shown as plain numbers, so checking a picture takes one look. */
 const HEADLINES = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "recoveryHours"] as const satisfies ActivityKey[];
@@ -49,7 +51,7 @@ export function ActivityForm({
   /** Called when the owner moves on after saving. */
   onLeave?: () => void;
 }) {
-  const [state, formAction, pending] = useActionState(saveActivityAction, INITIAL);
+  const [state, formAction, pending] = useActionState(save, INITIAL);
   const [values, setValues] = useState(initial);
   const [unsure, setUnsure] = useState<ReadonlySet<string>>(() => new Set(review));
   const [open, setOpen] = useState(source === "manual" || review.length > 0);

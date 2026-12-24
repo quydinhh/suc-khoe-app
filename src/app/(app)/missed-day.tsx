@@ -1,15 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
-import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
+import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
 import { Card } from "@/components/ui";
 import { planOp } from "@/lib/plan/form";
 import { sessionInText, type Session } from "@/lib/plan/sessions";
-import { planAction } from "./plan/actions";
 
 /** Asks about yesterday's session while nobody said whether it happened. */
 export function MissedDay({ day, session }: { day: string; session: Session }) {
-  const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
+  const [state, formAction, pending] = usePlanAction();
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="font-semibold">Hôm qua có lịch {sessionInText(session)}. Bạn có tập không?</h2>

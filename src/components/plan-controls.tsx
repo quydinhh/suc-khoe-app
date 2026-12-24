@@ -1,7 +1,14 @@
-import type { ReactNode } from "react";
-import type { PlanActionState } from "@/app/(app)/plan/actions";
+import { useActionState, type ReactNode } from "react";
+import { planAction, type PlanActionState } from "@/app/(app)/plan/actions";
+import { withRetry } from "@/lib/lost-answer";
 
-export const PLAN_ACTION_INITIAL: PlanActionState = { message: null, changes: [], errors: [] };
+const INITIAL: PlanActionState = { message: null, changes: [], errors: [] };
+const changePlan = withRetry(planAction);
+
+/** State, action and pending flag for a form of `OpButton`s. */
+export function usePlanAction() {
+  return useActionState(changePlan, INITIAL);
+}
 
 /** What the last plan change did, including every session the re-plan moved. */
 export function PlanStatus({ state }: { state: PlanActionState }) {

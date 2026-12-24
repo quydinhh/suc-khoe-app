@@ -68,8 +68,9 @@ async function applyDayOp(op: Exclude<PlanOp, { kind: "coach_week" }>, now: stri
     patch = op.session ? { manual: true, session: op.session } : { manual: false };
     message = op.session ? `Đã đổi ${label} thành ${SESSION_LABEL[op.session]}.` : `${label} do app tự xếp lại.`;
   } else if (op.kind === "train") {
-    if (row.session !== "rest") return fail(`${label} đã có ${SESSION_LABEL[row.session]}.`);
-    const session = await suggestTraining(op.day, now);
+    // A session picked by hand means the same tap arrived twice.
+    if (row.session !== "rest" && !row.manual) return fail(`${label} đã có ${SESSION_LABEL[row.session]}.`);
+    const session = row.session === "rest" ? await suggestTraining(op.day, now) : row.session;
     patch = { manual: true, session };
     message = `${label} tập ${SESSION_LABEL[session]}.`;
   } else {

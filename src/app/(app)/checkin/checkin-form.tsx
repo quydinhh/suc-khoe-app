@@ -19,6 +19,7 @@ import {
 } from "@/lib/checkin-form";
 import { hasMetrics } from "@/components/photo-inbox-button";
 import { formatDayVi } from "@/lib/dates";
+import { withRetry } from "@/lib/lost-answer";
 import { useSteadyForm } from "@/lib/use-steady-form";
 import { fillInbox, takeCheckin, useInbox, type Inbox } from "@/lib/watch/inbox";
 import type { WatchKey, WatchReading } from "@/lib/watch/parse";
@@ -28,6 +29,7 @@ import { deleteCheckinAction, saveCheckin } from "./actions";
 import { ScreenshotReader } from "./screenshot-reader";
 
 const FORM_ID = "checkin-form";
+const save = withRetry(saveCheckin);
 const DETAIL_DURATIONS = ["deepMinutes", "lightMinutes", "remMinutes", "napMinutes"] as const satisfies DurationKey[];
 const DETAIL_NUMBERS = [
   { key: "awakenings", hint: "lần" },
@@ -103,7 +105,7 @@ export function CheckinEditor({
 }
 
 function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDay: string; inbox: Inbox | null }) {
-  const [state, formAction, pending] = useActionState(saveCheckin, { errors: [], doubts: [] });
+  const [state, formAction, pending] = useActionState(save, { errors: [], doubts: [] });
   const [values, setValues] = useState<CheckinFormValues>(saved);
   const [marks, setMarks] = useState<Marks>({});
   const [summary, setSummary] = useState<string[]>([]);

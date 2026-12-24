@@ -28,12 +28,12 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   const edited = parseActivityId(formData.get(EDITED_FIELD));
   const movedFrom = edited && activityId(edited) !== activityId(parsed.value) ? edited : null;
   const existing = await getActivity(day, session);
-  const isSame = existing !== undefined && !edited && isSameActivity(parsed.value, existing);
+  const isSaved = existing !== undefined && isSameActivity(parsed.value, existing);
   const doubts = activityDoubts(parsed.value);
-  if (existing && (movedFrom || !(edited || isSame))) doubts.push(replacementDoubt(session, existing));
+  if (existing && !isSaved && (movedFrom || !edited)) doubts.push(replacementDoubt(session, existing));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
-  await saveActivity(isSame && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value, movedFrom);
+  await saveActivity(isSaved && !edited && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value, movedFrom);
   if (movedFrom) await unmarkTrained(movedFrom.day, movedFrom.session, now);
   await markTrained(day, session, now);
 

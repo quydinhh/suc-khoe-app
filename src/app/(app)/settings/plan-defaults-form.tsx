@@ -2,14 +2,16 @@
 
 import { useActionState } from "react";
 import { FormError, PrimaryButton } from "@/components/ui";
+import { withRetry } from "@/lib/lost-answer";
 import type { PlanDefaults } from "@/lib/plan/form";
 import { COACH_DAY_MODES, COACH_DAY_MODE_LABEL } from "@/lib/plan/sessions";
 import { savePlanDefaults } from "../plan/actions";
 
+const save = withRetry(savePlanDefaults);
 const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
-  const [state, formAction, pending] = useActionState(savePlanDefaults, { saved: false, errors: [] });
+  const [state, formAction, pending] = useActionState(save, { saved: false, errors: [] });
 
   return (
     <form action={formAction} className="flex flex-col gap-5">

@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { ExerciseThumb } from "@/components/exercise";
 import { SessionResultView } from "@/components/session-result";
 import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card, TextLink } from "@/components/ui";
-import { OpButton, PLAN_ACTION_INITIAL, PlanStatus } from "@/components/plan-controls";
+import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import type { RunPlan } from "@/lib/training/conditioning";
@@ -20,7 +19,6 @@ import { LOADS } from "@/lib/training/loads";
 import { formatKg } from "@/lib/training/progression";
 import type { Advice, Feeling } from "@/lib/training/readiness";
 import type { SessionResult } from "@/lib/training/results";
-import { planAction } from "./actions";
 import { FeelingButtons } from "./feeling-buttons";
 
 export type TodayPlan = {
@@ -55,7 +53,7 @@ export function TodayPlanCard({
   /** What has been recorded of the session so far. */
   result: SessionResult | null;
 }) {
-  const [state, formAction, pending] = useActionState(planAction, PLAN_ACTION_INITIAL);
+  const [state, formAction, pending] = usePlanAction();
   const guide = guideFor(plan.session, cycle);
   const items = plan.busy ? [] : mainPrescriptions(plan.session, cycle);
   const strength = isStrength(plan.session);
