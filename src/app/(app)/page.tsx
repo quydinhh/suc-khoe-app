@@ -109,7 +109,7 @@ async function TodayContent() {
       {checkin && (metrics.length > 0 || checkin.note) ? (
         <Card className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Số liệu sáng nay</h2>
+            <h2 className="font-semibold">Số liệu hôm nay</h2>
             <TextLink href={`/checkin?day=${day}`}>Sửa</TextLink>
           </div>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -150,10 +150,11 @@ async function TodayContent() {
   );
 }
 
-function metricsOf({ readiness, sleepMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes }: DailyCheckin) {
+function metricsOf({ readiness, sleepMinutes, napMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes }: DailyCheckin) {
   return [
     { label: "Điểm sẵn sàng", value: readiness === null ? null : `${readiness} · ${readinessBand(readiness).label}` },
     { label: "Giấc ngủ", value: sleepMinutes === null ? null : formatDurationVi(sleepMinutes) },
+    { label: "Ngủ ngắn", value: napMinutes ? formatDurationVi(napMinutes) : null },
     { label: "Điểm giấc ngủ", value: sleepScore },
     { label: "Nhịp tim nghỉ", value: restingHr === null ? null : `${restingHr} bpm` },
     { label: "HRV", value: hrvMs === null ? null : `${hrvMs} ms` },

@@ -5,7 +5,7 @@ import { day, startApp } from "./app.mjs";
 
 let app, page;
 
-/** Draws a screen laid out like the heart rate page of Huawei Health, with made-up numbers. */
+/** Draws a screen laid out like the heart rate page of Huawei Health, plus a nap, with made-up numbers. */
 async function drawHeartRate(date) {
   const [, month, dayOfMonth] = date.split("-").map(Number);
   const text = (content, x, y, size, side = "left") =>
@@ -21,6 +21,8 @@ async function drawHeartRate(date) {
       ${text("52-131 nhịp/phút", 84, 1600, 42, "right")}
       ${text("Nhịp tim khi nghỉ ngơi", 88, 1780, 42)}
       ${text("58 nhịp/phút", 84, 1780, 42, "right")}
+      ${text("Giấc ngủ ngắn", 88, 1960, 42)}
+      ${text("35 phút", 88, 2030, 42)}
     </body>`,
   );
   const picture = await canvas.screenshot();
@@ -50,7 +52,8 @@ test("a screenshot fills the form without leaving the phone", async () => {
 
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
-  assert.equal(await app.sql("select day::text, resting_hr from daily_checkins"), `${day()} 58`);
+  assert.equal(await app.sql("select day::text, resting_hr, nap_minutes from daily_checkins"), `${day()} 58 35`);
+  await page.locator("dl", { hasText: "Ngủ ngắn" }).getByText("35 phút").waitFor();
 });
 
 test("all data can be downloaded as one file", async () => {
