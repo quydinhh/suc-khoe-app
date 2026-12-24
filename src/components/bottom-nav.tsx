@@ -3,24 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-
-const TABS = [
-  { href: "/", label: "Hôm nay", icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  {
-    href: "/plan",
-    label: "Lịch tuần",
-    icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
-    // Session guides and the exercise library are reached from the plan.
-    also: ["/workouts", "/exercises"],
-  },
-  { href: "/checkin", label: "Nhập liệu", icon: "M12 5v14M5 12h14", also: ["/activity"] },
-  { href: "/progress", label: "Tiến bộ", icon: "M4 19h16M5 15l4.5-5 3.5 3 6-7M14.5 6H19v4.5" },
-  {
-    href: "/settings",
-    label: "Cài đặt",
-    icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4",
-  },
-] satisfies { href: string; label: string; icon: string; also?: string[] }[];
+import { TABS } from "./tabs";
 
 export function BottomNav() {
   return (
@@ -43,11 +26,11 @@ function Tabs({ pathname }: { pathname: string }) {
     >
       <ul className="mx-auto flex max-w-md">
         {TABS.map((tab) => {
-          const active =
-            tab.href === "/" ? pathname === "/" : [tab.href, ...(tab.also ?? [])].some((path) => pathname.startsWith(path));
+          const active = (tab.href !== "/" && pathname.startsWith(tab.href)) || pathname === tab.href || (tab.also ?? []).some((path) => pathname.startsWith(path));
+          const Anchor = tab.external ? "a" : Link;
           return (
             <li key={tab.href} className="flex-1">
-              <Link
+              <Anchor
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
@@ -67,7 +50,7 @@ function Tabs({ pathname }: { pathname: string }) {
                   <path d={tab.icon} />
                 </svg>
                 {tab.label}
-              </Link>
+              </Anchor>
             </li>
           );
         })}
