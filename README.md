@@ -12,7 +12,7 @@ Hiện có:
 - Trang "Tiến bộ": tổng kết tuần, mức tạ từng bài, các trận và buổi chạy.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
-- Bản phân tích mỗi sáng do Claude viết từ bên ngoài, xem mục "Claude phân tích".
+- Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
 - Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt.
 - Giáo án từng buổi (khởi động, bài chính, bài thay thế, bổ trợ, thả lỏng) và thư viện bài tập có hình chuyển động.
 - Tab "Coach": toàn bộ app coach Siết dáng dành cho PT, mở được khi mất mạng.
@@ -102,7 +102,8 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 App không gọi AI. Claude chạy bên ngoài theo lịch, bằng gói của chủ app, và dùng `/api/coach`:
 
 - `GET /api/coach` trả số liệu các tuần gần nhất, lịch tập và đề xuất của app cho hôm nay.
-- `PUT /api/coach` nhận `{ "headline": "…", "points": [{ "tone": "good" | "watch" | "act", "text": "…" }] }`, tối đa 3 ý. Bản phân tích hiện ở trang Hôm nay, bản đầu tiên trong ngày được gửi kèm thông báo.
+- `PUT /api/coach` nhận `{ "headline": "…", "points": [{ "tone": "good" | "watch" | "act", "text": "…" }] }`, tối đa 3 ý. Bản phân tích hiện ở trang Hôm nay. Bản đầu tiên trong ngày, và bản viết lại sau khi có số liệu mới, được gửi kèm thông báo.
+- `todayAnalysis` trong kết quả `GET` là bản đã viết hôm nay (hoặc `null`). `newNumbers: true` nghĩa là sau bản đó đã có thêm số liệu đồng hồ, trận đấu hoặc buổi chạy, nên cần đọc lại.
 
 Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy mã trong Cài đặt, mục "Claude phân tích".
 

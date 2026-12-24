@@ -13,6 +13,11 @@ export function now(): { day: string; time: string } {
   return { day: dayInTimeZone(instant, env().APP_TIMEZONE), time: timeInTimeZone(instant, env().APP_TIMEZONE) };
 }
 
+/** The local time of an instant, as "HH:MM". */
+export function clockTime(instant: Date): string {
+  return timeInTimeZone(instant, env().APP_TIMEZONE);
+}
+
 /** An evening's training can run past midnight, until this time. */
 const NIGHT_ENDS = "04:00";
 

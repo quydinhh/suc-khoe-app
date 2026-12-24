@@ -17,7 +17,7 @@ import { getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
 import { sessionResult } from "@/lib/training/results";
-import { today } from "@/lib/today";
+import { clockTime, today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
 import { missingToday, QuickUpdate } from "./quick-update";
@@ -70,7 +70,7 @@ async function TodayContent() {
       {analysis && (analysis.session === null || analysis.session === plan?.session) ? (
         <Card className="flex flex-col gap-3">
           <div>
-            <p className="text-xs font-medium text-accent">Claude nhận xét</p>
+            <p className="text-xs font-medium text-accent">Claude nhận xét lúc {clockTime(analysis.updatedAt)}</p>
             <h2 className="font-semibold">{analysis.headline}</h2>
           </div>
           <Remarks remarks={analysis.points} />

@@ -34,12 +34,15 @@ export async function deleteCheckin(day: string): Promise<void> {
   await db().delete(dailyCheckins).where(eq(dailyCheckins.day, day));
 }
 
-/** Sets only how the owner feels, leaving the watch's numbers of the day alone. `null` takes it back. */
+/**
+ * Sets only how the owner feels. The watch's numbers of the day stay, and so does
+ * `updatedAt`, which tells when those came in. `null` takes the feeling back.
+ */
 export async function saveFeeling(day: string, feeling: Feeling | null): Promise<void> {
   await db()
     .insert(dailyCheckins)
     .values({ day, feeling })
-    .onConflictDoUpdate({ target: dailyCheckins.day, set: { feeling, updatedAt: sql`now()` } });
+    .onConflictDoUpdate({ target: dailyCheckins.day, set: { feeling } });
 }
 
 /** Whether the morning's watch numbers are in, as opposed to only a feeling. */
