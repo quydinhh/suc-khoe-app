@@ -1,7 +1,12 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { BottomNav } from "@/components/bottom-nav";
+import { DayWatch } from "@/components/day-watch";
 import { RestTimerBar } from "@/components/rest-timer-bar";
 import { RunScreen } from "@/components/run-screen";
 import { UnsentSets } from "@/components/unsent-sets";
+import { env } from "@/lib/env";
+import { today } from "@/lib/today";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -13,6 +18,14 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <RestTimerBar />
       <BottomNav />
       <RunScreen />
+      <Suspense fallback={null}>
+        <CurrentDay />
+      </Suspense>
     </>
   );
+}
+
+async function CurrentDay() {
+  await connection();
+  return <DayWatch day={today()} timeZone={env().APP_TIMEZONE} />;
 }

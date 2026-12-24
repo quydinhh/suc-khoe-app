@@ -145,9 +145,15 @@ export function activityDoubts(activity: ActivityMetrics): string[] {
   return doubts;
 }
 
-/** Marks a form that corrects a saved activity, so saving it again does not ask. */
+/** Names the saved activity a form corrects, so changing its day or kind moves it instead of adding a second one. */
 export const EDITED_FIELD = "edited";
-export const activityId = ({ day, session }: Pick<ActivityInput, "day" | "session">) => `${day} ${session}`;
+type ActivityId = Pick<ActivityInput, "day" | "session">;
+export const activityId = ({ day, session }: ActivityId) => `${day} ${session}`;
+
+export function parseActivityId(value: unknown): ActivityId | null {
+  const [day, session, ...rest] = typeof value === "string" ? value.split(" ") : [];
+  return day !== undefined && isIsoDay(day) && isCardioSession(session) && rest.length === 0 ? { day, session } : null;
+}
 
 type SavedActivity = Pick<ActivityInput, "startTime" | "durationMinutes">;
 

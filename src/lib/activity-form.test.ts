@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityDoubts, activityFormValues, fillGaps, isSameActivity, parseActivityForm, replacementDoubt, type ActivityInput } from "./activity-form";
+import { activityDoubts, activityFormValues, activityId, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt, type ActivityInput } from "./activity-form";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -84,5 +84,10 @@ describe("a second activity on one day", () => {
   it("keeps what an earlier picture showed", () => {
     const again = input({ startTime: "18:00", durationMinutes: "71", source: "screenshot" });
     expect(fillGaps(again, saved)).toMatchObject({ durationMinutes: 71, avgHr: 150, effort: 7, source: "screenshot" });
+  });
+
+  it("is found again by its day and kind", () => {
+    expect(parseActivityId(activityId(saved))).toEqual({ day: saved.day, session: "football" });
+    for (const value of [null, "", "2026-11-14", "2026-13-40 football", "2026-11-14 strength_a", "2026-11-14 football x"]) expect(parseActivityId(value)).toBeNull();
   });
 });

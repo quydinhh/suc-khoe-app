@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState, type ComponentProps, type FormEvent } from "react";
+import { DeleteButton } from "@/components/delete-button";
 import { Doubts } from "@/components/doubts";
 import { Chevron } from "@/components/exercise";
+import { NewDayNote } from "@/components/new-day-note";
 import { Card, Field, FormError, PrimaryButton, TextInput } from "@/components/ui";
 import {
   DURATIONS,
@@ -17,11 +19,12 @@ import {
 } from "@/lib/checkin-form";
 import { hasMetrics } from "@/components/photo-inbox-button";
 import { formatDayVi } from "@/lib/dates";
+import { useSteadyForm } from "@/lib/use-steady-form";
 import { fillInbox, takeCheckin, useInbox, type Inbox } from "@/lib/watch/inbox";
 import type { WatchKey, WatchReading } from "@/lib/watch/parse";
 import type { ScreenshotReadings } from "@/lib/watch/read-screenshots";
 import { InboxActivities, type SessionsByDay } from "../activity/inbox-activities";
-import { saveCheckin } from "./actions";
+import { deleteCheckinAction, saveCheckin } from "./actions";
 import { ScreenshotReader } from "./screenshot-reader";
 
 const FORM_ID = "checkin-form";
@@ -59,29 +62,42 @@ function describe(reading: WatchReading): string[] {
 
 /** The morning form, plus a form for every match or run found among the picked pictures. */
 export function CheckinEditor({
-  saved,
+  saved: latest,
   version,
+  isToday,
   maxDay,
   sessions,
 }: {
   saved: CheckinFormValues;
+  /** "new" while nothing is saved for the day. */
   version: string;
+  isToday: boolean;
   maxDay: string;
   sessions: SessionsByDay;
 }) {
   const inbox = useInbox();
   const reading = inbox?.checkin;
+  const { start, isKept, moveOn, touch } = useSteadyForm({ day: latest.day, version, isToday, saved: latest }, Boolean(reading));
+  const { saved } = start;
   const fits = reading ? reading.day === null || reading.day === saved.day : false;
 
   return (
     <>
       <InboxActivities sessions={sessions} today={maxDay} />
+      {isKept ? <NewDayNote day={saved.day} onMoveOn={moveOn} /> : null}
       {/*
         The form keeps its values in state, and Next keeps visited routes mounted
         (Activity). Remounting when the day or its saved data changes stops a
         revisit from showing stale values.
       */}
-      <CheckinForm key={`${saved.day}:${version}`} saved={saved} maxDay={maxDay} inbox={fits ? inbox : null} />
+      <div onInput={touch} className="contents">
+        <CheckinForm key={`${saved.day}:${start.version}`} saved={saved} maxDay={maxDay} inbox={fits ? inbox : null} />
+      </div>
+      {start.version === "new" ? null : (
+        <DeleteButton key={saved.day} action={deleteCheckinAction} name="day" value={saved.day}>
+          Xóa số liệu ngày này
+        </DeleteButton>
+      )}
     </>
   );
 }
@@ -145,7 +161,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
       onChange: (event) => {
         const { value } = event.target;
         setValues((current) => ({ ...current, [name]: value }));
-        if (metric) setMarks((current) => ({ ...current, [metric]: undefined }));
+        if (mark) setMarks((current) => ({ ...current, [metric as WatchKey]: undefined }));
       },
       className: mark === "review" ? "border-intense! ring-1 ring-intense" : mark === "read" ? "border-accent!" : "",
     };

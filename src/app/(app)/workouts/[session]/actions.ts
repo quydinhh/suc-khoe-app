@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireOwner } from "@/lib/dal";
 import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
-import { markTrained, saveLog } from "@/lib/training-log";
+import { hasLifts, markTrained, saveLog, unmarkTrained } from "@/lib/training-log";
 import { EXERCISE_IDS, type ExerciseId } from "@/lib/training/exercises";
 import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { MAX_SETS } from "@/lib/training/progression";
@@ -46,6 +46,7 @@ export async function saveSets(input: SetsInput): Promise<SaveResult> {
   if (load.kind === "weight" && sets.some((set) => set.kg === null)) return { ok: false, reason: "invalid" };
   await saveLog({ day, session, exercise, sets, rir });
   if (sets.some((set) => !set.warmup)) await markTrained(day, session, now);
+  else if (!(await hasLifts(day, session))) await unmarkTrained(day, session, now);
   revalidatePath("/", "layout");
   return { ok: true };
 }

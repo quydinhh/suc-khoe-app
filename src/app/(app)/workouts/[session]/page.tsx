@@ -17,7 +17,7 @@ import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
 import { morningState, tiredDays, trainingAdvice, type Advice } from "@/lib/training/readiness";
-import { now as clock, today } from "@/lib/today";
+import { isStillOn, now as clock, today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
 import { SetEntries } from "./set-logger";
@@ -35,20 +35,22 @@ export default function WorkoutPage({ params, searchParams }: Props) {
   );
 }
 
-async function loadLogging(session: Logging["session"], day: string, now: string, level: Logging["level"], cycle: Cycle): Promise<Logging> {
+async function loadLogging(session: Logging["session"], day: string, live: boolean, level: Logging["level"], cycle: Cycle): Promise<Logging> {
   const [history, logged, checkins, lastLift] = await Promise.all([
     listLogsBefore(day, loggableExercises(session)),
     listLogsOn(day),
     listCheckinsSince(addDays(day, -HISTORY_DAYS)),
     lastLiftBefore(day),
   ]);
-  return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live: day === now };
+  return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live };
 }
 
 /** `workouts` matter to matches and runs only. */
 async function adviceFor(session: Session, day: string, workouts: readonly Activity[]): Promise<Advice | null> {
   const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
-  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, clock().time) !== null));
+  const current = clock();
+  const time = day === current.day ? current.time : "23:59";
+  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, time) !== null));
 }
 
 /** What the plan has put on the day this session was brought forward from. */
@@ -75,8 +77,10 @@ async function Workout({ params, searchParams }: Props) {
   const moved = day === now && from !== null ? await movedNote(session, from) : null;
   const cycle = await getCycle(day ?? now, now);
   const workouts = isCardioSession(session) ? await listActivities(day !== null && day < now ? day : now) : [];
-  const advice = day === now ? await adviceFor(session, now, workouts) : null;
-  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, now, advice?.level ?? null, cycle) : null;
+  // A session trained past midnight goes on as it began.
+  const live = day !== null && isStillOn(day);
+  const advice = live ? await adviceFor(session, day, workouts) : null;
+  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
   const tone = TONE_CLASS[guide.tone];
   // The lifts or the run plan are what the page is for. Everything around them starts folded.

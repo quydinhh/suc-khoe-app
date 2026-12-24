@@ -30,6 +30,10 @@ export async function upsertCheckin(input: CheckinInput): Promise<void> {
     });
 }
 
+export async function deleteCheckin(day: string): Promise<void> {
+  await db().delete(dailyCheckins).where(eq(dailyCheckins.day, day));
+}
+
 /** Sets only how the owner feels, leaving the watch's numbers of the day alone. `null` takes it back. */
 export async function saveFeeling(day: string, feeling: Feeling | null): Promise<void> {
   await db()

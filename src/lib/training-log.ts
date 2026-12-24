@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, lt, max, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activities, exerciseLogs, type Activity, type ExerciseLog } from "@/db/schema";
-import type { ActivityInput, CardioSession } from "@/lib/activity-form";
+import { isCardioSession, type ActivityInput, type CardioSession } from "@/lib/activity-form";
 import { readState, writeState } from "@/lib/app-state";
 import { addDays } from "@/lib/dates";
 import type { Session } from "@/lib/plan/sessions";
@@ -110,14 +110,31 @@ export async function getActivity(day: string, session: CardioSession): Promise<
   return rows[0];
 }
 
-export async function saveActivity(input: ActivityInput): Promise<void> {
-  await db()
-    .insert(activities)
-    .values(input)
-    .onConflictDoUpdate({
-      target: [activities.day, activities.session],
-      set: { ...input, updatedAt: sql`now()` },
-    });
+type ActivityKeyColumns = Pick<ActivityInput, "day" | "session">;
+
+const isActivity = ({ day, session }: ActivityKeyColumns) => and(eq(activities.day, day), eq(activities.session, session));
+
+/** Saves one activity. `movedFrom` is where it was before its day or kind was corrected. */
+export async function saveActivity(input: ActivityInput, movedFrom: ActivityKeyColumns | null = null): Promise<void> {
+  await db().transaction(async (tx) => {
+    if (movedFrom) await tx.delete(activities).where(isActivity(movedFrom));
+    await tx
+      .insert(activities)
+      .values(input)
+      .onConflictDoUpdate({
+        target: [activities.day, activities.session],
+        set: { ...input, updatedAt: sql`now()` },
+      });
+  });
+}
+
+export async function deleteActivity(activity: ActivityKeyColumns): Promise<void> {
+  await db().delete(activities).where(isActivity(activity));
+}
+
+/** Whether any main set of a strength session is left on the day. */
+export async function hasLifts(day: string, session: Session): Promise<boolean> {
+  return mainSetsOnly(await listLogsOn(day)).some((log) => log.session === session);
 }
 
 /**
@@ -137,8 +154,22 @@ export async function markTrained(day: string, session: Session, today: string):
   const strengthStillDue = (row.session === "strength_a" || row.session === "strength_b") && !row.busy;
   if (row.done || strengthStillDue) return;
   if (session === "football") {
-    await updateDay(day, { busy: false, football: true, manual: false, session, done: true }, today);
+    // `manual` tells it from a planned match, should the record be deleted.
+    await updateDay(day, { busy: false, football: true, manual: true, session, done: true }, today);
   } else if (!row.football) {
     await updateDay(day, { busy: false, manual: true, session, done: true }, today);
   }
+}
+
+/**
+ * Takes the finished mark back once nothing is recorded of the session any
+ * more. A lift stays planned, since a set is often only taken back to correct
+ * it. After a match or run the day is the planner's again, and a match nobody
+ * had planned goes with its record.
+ */
+export async function unmarkTrained(day: string, session: Session, today: string): Promise<void> {
+  if (day > today || !isEditableDay(day, today)) return;
+  const row = await getPlanDay(day, today);
+  if (!row?.done || row.busy || row.session !== session) return;
+  await updateDay(day, { done: false, ...(isCardioSession(session) ? { manual: false, football: row.football && !row.manual } : {}) }, today);
 }

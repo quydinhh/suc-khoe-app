@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkinDoubts, parseCheckinForm } from "@/lib/checkin-form";
-import { saveFeeling, upsertCheckin } from "@/lib/checkins";
+import { deleteCheckin, saveFeeling, upsertCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
+import { isIsoDay } from "@/lib/dates";
 import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
 import { FEELINGS, type Feeling } from "@/lib/training/readiness";
@@ -22,6 +23,16 @@ export async function saveCheckin(_prev: CheckinFormState, formData: FormData): 
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts };
 
   await upsertCheckin(parsed.value);
+  redirect("/");
+}
+
+/** Deletes everything entered for one morning. */
+export async function deleteCheckinAction(formData: FormData): Promise<void> {
+  await requireOwner();
+  const day = formData.get("day");
+  if (typeof day !== "string" || !isIsoDay(day)) return;
+  await deleteCheckin(day);
+  revalidatePath("/", "layout");
   redirect("/");
 }
 

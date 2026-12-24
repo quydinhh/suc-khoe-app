@@ -25,15 +25,20 @@ async function ActivityContent({ searchParams }: Pick<PageProps<"/activity">, "s
   await requireOwner();
   const maxDay = today();
   const params = await searchParams;
-  const day = typeof params.day === "string" && isIsoDay(params.day) && params.day <= maxDay ? params.day : maxDay;
+  const picked = typeof params.day === "string" && isIsoDay(params.day) && params.day <= maxDay ? params.day : null;
+  const day = picked ?? maxDay;
   const session = isCardioSession(params.session) ? params.session : "football";
   const [saved, sessions] = await Promise.all([getActivity(day, session), recentSessions(maxDay)]);
 
   return (
     <ActivityEditor
-      key={`${day}:${session}:${saved ? saved.updatedAt.getTime() : "new"}`}
-      initial={activityFormValues({ day, session, startTime: saved?.startTime, effort: saved?.effort }, saved ?? {})}
-      edited={saved ? activityId({ day, session }) : undefined}
+      latest={{
+        day,
+        version: `${session}:${saved ? saved.updatedAt.getTime() : "new"}`,
+        isToday: picked === null,
+        values: activityFormValues({ day, session, startTime: saved?.startTime, effort: saved?.effort }, saved ?? {}),
+        edited: saved ? activityId({ day, session }) : undefined,
+      }}
       sessions={sessions}
       maxDay={maxDay}
     />

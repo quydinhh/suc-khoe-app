@@ -139,7 +139,7 @@ function DayCard({
     day.isToday ? "Hôm nay" : null,
     day.busy ? "Báo nghỉ" : null,
     day.coach ? "Làm coach" : null,
-    day.manual && !day.busy ? "Tự chọn" : null,
+    day.manual && !day.busy && !day.football ? "Tự chọn" : null,
     day.done ? "Đã tập" : null,
   ].filter((tag) => tag !== null);
 
