@@ -75,6 +75,8 @@ export const dailyCheckins = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check("daily_checkins_day", sql`${t.day} >= '2020-01-01'`),
+    check("daily_checkins_source", sql`${t.source} in ('manual', 'screenshot')`),
     check("daily_checkins_sleep_minutes", sql`${t.sleepMinutes} between 0 and 1440`),
     check("daily_checkins_sleep_score", sql`${t.sleepScore} between 0 and 100`),
     check("daily_checkins_resting_hr", sql`${t.restingHr} between 25 and 150`),
@@ -182,6 +184,10 @@ export const exerciseLogs = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.day, t.exercise] }),
+    check("exercise_logs_day", sql`${t.day} >= '2020-01-01'`),
+    check("exercise_logs_session", sql`${t.session} in ('strength_a', 'strength_b')`),
+    // A day without sets has no row. `case`, because jsonb_array_length fails on anything but an array.
+    check("exercise_logs_sets", sql`case when jsonb_typeof(${t.sets}) = 'array' then jsonb_array_length(${t.sets}) > 0 else false end`),
     check("exercise_logs_rir", sql`${t.rir} between 0 and 4`),
   ],
 );
@@ -220,8 +226,28 @@ export const activities = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.day, t.session] }),
+    check("activities_day", sql`${t.day} >= '2020-01-01'`),
+    check("activities_source", sql`${t.source} in ('manual', 'screenshot')`),
     check("activities_session", sql`${t.session} in ('football', 'match_sim', 'zone2')`),
     check("activities_effort", sql`${t.effort} between 1 and 10`),
+    // The same limits as ACTIVITY_FIELDS; schema.test.ts compares them.
+    check("activities_duration_minutes", sql`${t.durationMinutes} between 1 and 600`),
+    check("activities_distance_km", sql`${t.distanceKm} between 0 and 99`),
+    check("activities_calories", sql`${t.calories} between 0 and 5000`),
+    check("activities_active_calories", sql`${t.activeCalories} between 0 and 5000`),
+    check("activities_avg_hr", sql`${t.avgHr} between 40 and 230`),
+    check("activities_max_hr", sql`${t.maxHr} between 40 and 230`),
+    check("activities_aerobic_effect", sql`${t.aerobicEffect} between 0 and 5`),
+    check("activities_anaerobic_effect", sql`${t.anaerobicEffect} between 0 and 5`),
+    check("activities_recovery_hours", sql`${t.recoveryHours} between 0 and 200`),
+    check("activities_zone1_minutes", sql`${t.zone1Minutes} between 0 and 600`),
+    check("activities_zone2_minutes", sql`${t.zone2Minutes} between 0 and 600`),
+    check("activities_zone3_minutes", sql`${t.zone3Minutes} between 0 and 600`),
+    check("activities_zone4_minutes", sql`${t.zone4Minutes} between 0 and 600`),
+    check("activities_zone5_minutes", sql`${t.zone5Minutes} between 0 and 600`),
+    check("activities_hr_end", sql`${t.hrEnd} between 40 and 230`),
+    check("activities_hr_after", sql`${t.hrAfter} between 40 and 230`),
+    check("activities_top_speed", sql`${t.topSpeed} between 1 and 45`),
   ],
 );
 

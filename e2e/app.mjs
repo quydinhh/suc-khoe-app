@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
 
@@ -44,8 +45,13 @@ export function day(offset = 0) {
 }
 
 /** Runs one of the project's scripts and returns its exit code and everything it printed. */
-export async function runScript(path, ...args) {
-  const child = spawn(process.execPath, [path, ...args], { env: { ...process.env, DATABASE_URL: databaseUrl() } });
+export function runScript(path, ...args) {
+  return runScriptIn(".", path, ...args);
+}
+
+/** The same, with the migrations in `folder` instead of the project's own. */
+export async function runScriptIn(folder, path, ...args) {
+  const child = spawn(process.execPath, [resolve(path), ...args], { cwd: folder, env: { ...process.env, DATABASE_URL: databaseUrl() } });
   let printed = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (printed += chunk));
   const [code] = await once(child, "close");

@@ -64,6 +64,13 @@
       "when": 1798080539714,
       "tag": "0008_kg_per_side",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798107034095,
+      "tag": "0009_limits",
+      "breakpoints": true
     }
   ]
 }

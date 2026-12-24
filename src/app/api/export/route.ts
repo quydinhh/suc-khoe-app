@@ -5,7 +5,8 @@ import { exportData } from "@/lib/export";
 export async function GET() {
   await requireOwner();
   const { day, file } = await exportData();
-  return Response.json(file, {
-    headers: { "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="suc-khoe-${day}.json"` },
+  // As a stream, because Vercel refuses any other answer over 4.5 MB.
+  return new Response(new Blob([JSON.stringify(file)]).stream(), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="suc-khoe-${day}.json"` },
   });
 }

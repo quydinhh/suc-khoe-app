@@ -1,9 +1,9 @@
-// Loads a file made by "Tải dữ liệu về máy" into an empty database:
-//   npm run db:migrate
+// Loads a file made by "Tải dữ liệu về máy" into a new database:
 //   npm run db:restore -- suc-khoe-2026-12-24.json
-// It refuses a database that already holds data, so it can never overwrite any.
+// It makes the tables itself. A database that already holds data is refused, so nothing is ever overwritten.
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { appliedMigrations, applyMigrations, knownMigrations } from "./migrations.mjs";
 
 /** Where each list in the file belongs. src/lib/export.ts writes them. */
 const TABLES = {
@@ -15,7 +15,9 @@ const TABLES = {
   planSettings: "plan_settings",
   reminderSettings: "reminder_settings",
 };
-const VERSIONS = [1, 2];
+const VERSIONS = [1, 2, 3];
+// 0008_kg_per_side. Files of versions 1 and 2 do not say which migration they were made after; all of them fit this one.
+const MIGRATION_BEFORE_VERSION_3 = 1798080539714;
 
 const url = process.env.DATABASE_URL;
 const path = process.argv[2];
@@ -30,11 +32,23 @@ if (file.app !== "suc-khoe" || !VERSIONS.includes(file.version)) {
   process.exit(1);
 }
 
+const madeAfter = file.migration ?? MIGRATION_BEFORE_VERSION_3;
+if (!knownMigrations().includes(madeAfter)) {
+  console.error("This file was made by a newer version of the app. Get the latest code first.");
+  process.exit(1);
+}
+
 const column = (field) => field.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 const toRow = (item) => Object.fromEntries(Object.entries(item).map(([field, value]) => [column(field), value]));
 
 const client = new pg.Client({ connectionString: url });
 await client.connect();
+if ((await appliedMigrations(client)).some((applied) => applied > madeAfter)) {
+  console.error("The tables in this database are newer than the file. Restore into a new database, without running db:migrate first.");
+  process.exit(1);
+}
+// A migration can change what a number means, so the later ones have to run over the restored data.
+await applyMigrations(url, madeAfter);
 try {
   await client.query("begin");
   for (const table of Object.values(TABLES)) {
@@ -62,3 +76,4 @@ try {
 } finally {
   await client.end();
 }
+if (!process.exitCode) await applyMigrations(url);

@@ -74,9 +74,10 @@ Chỉ nạp vào database trống; database đã có dữ liệu thì script d�
 
 ```powershell
 $env:DATABASE_URL = "postgresql://..."   # database mới, trống
-npm run db:migrate
 npm run db:restore -- suc-khoe-2026-12-24.json
 ```
+
+Không chạy `db:migrate` trước. Script tự tạo bảng đúng như lúc file được tải, nạp dữ liệu, rồi mới chạy các migration sau đó, để số cũ được đổi theo nếu cách ghi đã đổi (ví dụ số kí mỗi bên).
 
 File không chứa mật khẩu và các khóa của app, nên sau đó cần đặt mật khẩu ở `/setup`, bật lại thông báo và tạo lại mã trong mục "Claude phân tích". Dữ liệu tab Coach nằm ở database khác, không có trong file này.
 
@@ -142,7 +143,7 @@ Tab Coach là app [Siết dáng](https://github.com/quydinhh/siet-dang) chạy n
 | `npm run sync:coach` | Sinh lại `public/coach` từ repo `siet-dang`. |
 | `npm run db:generate` | Sinh migration SQL từ `src/db/schema.ts`. |
 | `npm run db:migrate` | Áp migration trong `drizzle/` vào database. |
-| `npm run db:restore` | Nạp file đã tải về vào một database trống. |
+| `npm run db:restore` | Tạo bảng và nạp file đã tải về vào một database trống. |
 
 ### Test trên trình duyệt
 
@@ -190,6 +191,7 @@ public/offline.html Trang mất mạng. Sửa trang này thì tăng số `offlin
 public/coach/       Tab Coach, sinh bởi scripts/sync-coach.mjs
 public/coach-sw.js  Service worker của tab Coach: bản offline và thông báo cho PT
 public/exercises/   Hình bài tập: `<id>.webp` chuyển động, `-still` một khung, `-thumb` ảnh vuông nhỏ
+scripts/migrations.mjs Phần chung của hai script dưới: chạy migration và báo khi có cái bị bỏ qua
 scripts/migrate.mjs Chạy migration và mở thời hạn /setup khi chưa có mật khẩu
 scripts/restore.mjs Nạp file đã tải về vào database trống. Thêm bảng mới thì sửa cả đây lẫn src/lib/export.ts
 ```
@@ -209,7 +211,7 @@ scripts/restore.mjs Nạp file đã tải về vào database trống. Thêm bả
 
 Cấu hình nằm trong `vercel.json`:
 
-- Build command: `npm run build && npm run db:migrate`, nên build hỏng thì database chưa bị đổi. Bản cũ vẫn chạy thêm vài giây với database mới, vì vậy migration chỉ nên thêm cột hoặc bảng. Hai lần deploy cùng lúc thì lần sau chờ lần trước migrate xong.
+- Build command: `npm run build && npm run db:migrate`, nên build hỏng thì database chưa bị đổi. Bản cũ vẫn chạy thêm vài giây với database mới, vì vậy migration chỉ nên thêm cột hoặc bảng, không bỏ cột: bản sao đã tải về vẫn cần cột cũ để nạp lại. Hai lần deploy cùng lúc thì lần sau chờ lần trước migrate xong.
 - Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
 - Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật. Việc này do `scripts/vercel-ignore.mjs` quyết định theo `VERCEL_ENV`.
 

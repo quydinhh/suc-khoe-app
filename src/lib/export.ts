@@ -1,6 +1,6 @@
 import "server-only";
-import { asc } from "drizzle-orm";
-import { inTransaction } from "@/db";
+import { asc, sql } from "drizzle-orm";
+import { inTransaction, type Transaction } from "@/db";
 import { activities, analyses, dailyCheckins, exerciseLogs, planDays, planSettings, reminderSettings } from "@/db/schema";
 import { CYCLE_ANCHOR_KEY, readState, writeState } from "@/lib/app-state";
 import { now } from "@/lib/today";
@@ -19,13 +19,15 @@ export async function noteExport(day: string): Promise<void> {
 /**
  * Everything the owner has recorded, for a copy outside the app. The password
  * hash, the app's own keys and the notification addresses stay behind.
- * scripts/restore.mjs reads this file back, so a new table belongs in both.
+ * scripts/restore.mjs reads this file back, so a new table belongs in both;
+ * e2e/backup.test.mjs fails until it is.
  */
 export async function exportData() {
   const { day, time } = now();
   // One snapshot, so a save in the middle cannot leave the file half old and half new.
   const data = await inTransaction(
     async (tx) => ({
+      migration: await lastMigration(tx),
       checkins: await tx.select().from(dailyCheckins).orderBy(asc(dailyCheckins.day)),
       strength: await tx.select().from(exerciseLogs).orderBy(asc(exerciseLogs.day), asc(exerciseLogs.exercise)),
       activities: await tx.select().from(activities).orderBy(asc(activities.day), asc(activities.session)),
@@ -37,5 +39,11 @@ export async function exportData() {
     }),
     { isolationLevel: "repeatable read", accessMode: "read only" },
   );
-  return { day, file: { app: "suc-khoe", version: 2, exportedAt: `${day} ${time}`, ...data } };
+  return { day, file: { app: "suc-khoe", version: 3, exportedAt: `${day} ${time}`, ...data } };
+}
+
+/** Says what the numbers meant when the file was made, so an old copy can be brought up to date. */
+async function lastMigration(tx: Transaction): Promise<number> {
+  const { rows } = await tx.execute<{ last: string }>(sql`select max(created_at) as last from drizzle.__drizzle_migrations`);
+  return Number(rows[0].last);
 }

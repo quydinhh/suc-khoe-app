@@ -16,7 +16,10 @@ export function ExportButton() {
       // A session that has ended answers with the sign-in page.
       if (!response.ok || response.redirected) throw new Error(`Export answered ${response.status}`);
       const name = /filename="(.+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "suc-khoe.json";
-      const saved = await handOver(new File([await response.blob()], name, { type: "application/json" }));
+      const text = await response.text();
+      // A copy that was cut off is worse than none: this throws on one.
+      JSON.parse(text);
+      const saved = await handOver(new File([text], name, { type: "application/json" }));
       setStatus("idle");
       // The file is what matters: without this the app only asks for a copy again too early.
       if (saved) await noteExportAction().catch((error: unknown) => console.error("The export was not noted", error));
