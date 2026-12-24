@@ -72,6 +72,7 @@ async function Progress() {
           </span>
         </div>
         <WeekTiles current={current} previous={previous} />
+        {current.barLeftOut ? <p className="text-xs text-muted">Bài nhập tạ mỗi bên chưa tính thanh đòn.</p> : null}
         {previous && day < addDays(monday, DAYS_IN_WEEK - 1) ? <p className="text-xs text-muted">Tuần trước chỉ tính tới {formatDayVi(day).split(",")[0]}.</p> : null}
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
@@ -96,12 +97,19 @@ function Backup({ last }: { last: string | null }) {
 
 const number = new Intl.NumberFormat("vi-VN");
 
+/** "2/3 buổi đủ số" when a sum leaves some of the matches and runs out. */
+const coverage = (known: number, { workouts: { total } }: WeekStats) => (known < total ? `${known}/${total} buổi đủ số` : null);
+
 function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekStats | null }) {
-  const tiles = [
+  // Nothing known is not the same as zero.
+  const sum = (value: number, known: number, unit: string) => (value === 0 && known === 0 && current.workouts.total > 0 ? "–" : `${number.format(value)} ${unit}`);
+  const before = (value: number, known: number, week: WeekStats) => [number.format(value), coverage(known, week)].filter(Boolean).join(", ");
+  const tiles: { label: string; value: string; note?: string | null; before: string | null }[] = [
     { label: "Đã tập", value: `${current.done}/${current.planned} buổi`, before: previous ? `${previous.done} buổi` : null },
     { label: "Tạ đã nâng", value: `${number.format(current.tonnage)} kg`, before: previous ? number.format(previous.tonnage) : null },
-    { label: "Phút cường độ cao", value: `${current.hardMinutes} phút`, before: previous ? String(previous.hardMinutes) : null },
-    { label: "Calo khi đá và chạy", value: `${number.format(current.calories)} kcal`, before: previous ? number.format(previous.calories) : null },
+    { label: "Phút cường độ cao", value: sum(current.hardMinutes, current.workouts.withZones, "phút"), note: coverage(current.workouts.withZones, current), before: previous ? before(previous.hardMinutes, previous.workouts.withZones, previous) : null },
+    // The watch estimates these from the pulse.
+    { label: "Calo khi đá và chạy", value: sum(current.calories, current.workouts.withCalories, "kcal").replace(/^(?=[1-9])/, "≈ "), note: coverage(current.workouts.withCalories, current), before: previous ? before(previous.calories, previous.workouts.withCalories, previous) : null },
   ];
   return (
     <dl className="grid grid-cols-2 gap-2">
@@ -109,6 +117,7 @@ function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekSt
         <div key={tile.label} className="rounded-xl bg-background px-3 py-2.5">
           <dt className="text-xs text-muted">{tile.label}</dt>
           <dd className="text-lg font-bold">{tile.value}</dd>
+          {tile.note ? <dd className="text-xs text-muted">{tile.note}</dd> : null}
           {tile.before === null ? null : <dd className="text-xs text-muted">Tuần trước {tile.before}</dd>}
         </div>
       ))}

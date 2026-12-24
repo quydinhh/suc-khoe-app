@@ -48,6 +48,23 @@ describe("parseActivityForm", () => {
     expect(doubts({ activeCalories: "700", zone1Minutes: "90" })).toEqual([]);
   });
 
+  it("asks about numbers that no body can reach", () => {
+    const doubts = (values: Record<string, string>) => {
+      const parsed = parseActivityForm(form(values));
+      return parsed.ok ? activityDoubts(parsed.value) : null;
+    };
+    // A real match and a real run.
+    expect(doubts({ durationMinutes: "70", distanceKm: "6,45", calories: "1240", maxHr: "190", topSpeed: "24", hrEnd: "170", hrAfter: "120" })).toEqual([]);
+    expect(doubts({ session: "match_sim", durationMinutes: "40", distanceKm: "6,5", topSpeed: "9" })).toEqual([]);
+    // 6,45 read as 64,5.
+    expect(doubts({ durationMinutes: "70", distanceKm: "64,5" })).toEqual(["64,5 km trong 70 phút là trung bình 55,3 km/h, nhanh bất thường."]);
+    expect(doubts({ session: "zone2", durationMinutes: "60", distanceKm: "28" })).toEqual([]);
+    expect(doubts({ session: "match_sim", durationMinutes: "30", distanceKm: "8", topSpeed: "12" })).toEqual(["8 km trong 30 phút là trung bình 16 km/h, cao hơn tốc độ nhanh nhất 12 km/h."]);
+    expect(doubts({ durationMinutes: "20", calories: "3000" })).toEqual(["3.000 kcal trong 20 phút là nhiều bất thường."]);
+    expect(doubts({ maxHr: "180", hrEnd: "185" })).toEqual(["Nhịp tim lúc dừng 185 cao hơn nhịp tim cao nhất 180."]);
+    expect(doubts({ hrEnd: "150", hrAfter: "160" })).toEqual(["Nhịp tim sau 2 phút nghỉ 160 cao hơn lúc dừng 150."]);
+  });
+
   it("rejects a workout without numbers, impossible numbers and other sessions", () => {
     expect(parseActivityForm(form({})).ok).toBe(false);
     expect(parseActivityForm(form({ avgHr: "400" })).ok).toBe(false);

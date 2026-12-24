@@ -37,7 +37,7 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
   ]);
 
   const trains = plan !== null && !plan.busy && !plan.done;
-  const advice = trains ? trainingAdvice(plan.session, morningState(day, checkin, days, unrecovered(activities, day, time) !== null)) : null;
+  const advice = trains ? trainingAdvice(plan.session, morningState(day, checkin, days, unrecovered(activities, day, time, plan.session) !== null)) : null;
   const earlier = logs.filter((log) => log.day < day);
   const lifts = plan && !plan.busy ? liftTargets(plan.session, { history: earlier, day, level: advice?.level ?? null, cycle, tired: tiredDays(checkins) }) : [];
   const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);

@@ -1,9 +1,9 @@
 import { daysBetween, formatDayShortVi, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, isStrength, SESSION_LABEL, sessionInText, type Session } from "@/lib/plan/sessions";
-import { hardMinutes, reviewWorkout, type Workout } from "./conditioning";
+import { hardMinutes, hasHardZones, isTaxing, reviewWorkout, type Workout } from "./conditioning";
 import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
-import { LOADS } from "./loads";
+import { countsPerSide, LOADS } from "./loads";
 import { tonnage, type SetLog } from "./progression";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
@@ -40,9 +40,13 @@ const wallClock = (day: string, time: string) => Date.parse(`${day}T${time.slice
  */
 const RECOVERY_HOURS = 48;
 
-/** The last match or match-like session before `day`, if it ended so recently that the legs are not back yet. */
-export function unrecovered(workouts: readonly Workout[], day: string, time: string): Workout | null {
-  const workout = workouts.find((w) => w.day < day && isHighIntensity(w.session));
+/**
+ * The last match or match-like session that ended so recently that the legs are
+ * not back yet. `session` is the one coming up on `day`: its own numbers of that
+ * day are not what the legs still feel, but another session of the day is.
+ */
+export function unrecovered(workouts: readonly Workout[], day: string, time: string, session: Session): Workout | null {
+  const workout = workouts.find((w) => (w.day < day || (w.day === day && w.session !== session)) && isTaxing(w, workouts.filter((other) => other !== w)));
   if (!workout) return null;
   const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000;
   return wallClock(day, time) - end < RECOVERY_HOURS * HOUR_MS ? workout : null;
@@ -73,11 +77,11 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
     });
   }
 
-  const hard = unrecovered(workouts, day, time);
-  if (hard && trainsToday && GUIDES[today.session].load >= 2) {
+  const hard = trainsToday && GUIDES[today.session].load >= 2 ? unrecovered(workouts, day, time, today.session) : null;
+  if (hard && today) {
     notes.push({
       tone: "watch",
-      title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${formatDayShortVi(hard.day)}`,
+      title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
       text: isStrength(today.session) ? "Bài chân dừng khi còn làm thêm được 3–4 lần." : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
     });
   }
@@ -88,7 +92,7 @@ export function dailyNotes({ day, time, days, nights, workouts, logs, increases 
     notes.push({
       tone: "watch",
       title: "Bạn đang thiếu ngủ",
-      text: `Trung bình ${formatDurationVi(sleep)}, cần ít nhất 7 giờ. Tối nay ngủ sớm hơn ${formatDurationVi(Math.min(90, Math.ceil((SLEEP_GOAL - sleep) / 15) * 15))}.`,
+      text: `Trung bình ${recent.length} đêm gần đây là ${formatDurationVi(sleep)}, cần ít nhất 7 giờ. Tối nay ngủ sớm hơn ${formatDurationVi(Math.min(90, Math.ceil((SLEEP_GOAL - sleep) / 15) * 15))}.`,
     });
   }
 
@@ -124,6 +128,10 @@ export type WeekStats = {
   done: number;
   /** Kilograms moved in strength work. */
   tonnage: number;
+  /** Whether that leaves out a bar of unknown weight. */
+  barLeftOut: boolean;
+  /** Matches and runs, and how many of them have the numbers behind the two sums below. */
+  workouts: { total: number; withZones: number; withCalories: number };
   /** Minutes at or above the lactate threshold in matches and runs. */
   hardMinutes: number;
   calories: number;
@@ -132,11 +140,20 @@ export type WeekStats = {
 export function weekStats(days: readonly CoachDay[], logs: readonly ExerciseSetLog[], workouts: readonly Workout[]): WeekStats {
   const dates = new Set(days.map((row) => row.day));
   const training = days.filter((row) => row.session !== "rest");
+  const lifted = logs.filter((log) => dates.has(log.day));
   const cardio = workouts.filter((w) => dates.has(w.day));
+  // Ticked off, but no picture was sent.
+  const unrecorded = training.filter((row) => row.done && isHighIntensity(row.session) && !cardio.some((w) => w.day === row.day && w.session === row.session));
   return {
     planned: training.length,
     done: training.filter((row) => row.done).length,
-    tonnage: Math.round(logs.filter((log) => dates.has(log.day)).reduce((sum, log) => sum + tonnage(log.sets, LOADS[log.exercise]), 0)),
+    tonnage: Math.round(lifted.reduce((sum, log) => sum + tonnage(log.sets, LOADS[log.exercise]), 0)),
+    barLeftOut: lifted.some((log) => countsPerSide(LOADS[log.exercise])),
+    workouts: {
+      total: cardio.length + unrecorded.length,
+      withZones: cardio.filter(hasHardZones).length,
+      withCalories: cardio.filter((w) => w.calories !== null).length,
+    },
     hardMinutes: cardio.reduce((sum, w) => sum + (hardMinutes(w) ?? 0), 0),
     calories: cardio.reduce((sum, w) => sum + (w.calories ?? 0), 0),
   };
@@ -158,7 +175,7 @@ export function weekVerdict(days: readonly CoachDay[], day: string): CoachNote[]
   const strength = days.filter((row) => row.done && isStrength(row.session)).length;
   const intense = days.filter((row) => row.done && isHighIntensity(row.session)).length;
   if (strength >= 2 && intense >= 2) {
-    notes.push({ tone: "good", title: "Đủ cả sức mạnh lẫn sức bền", text: "Hai buổi tạ, hai buổi cường độ cao." });
+    notes.push({ tone: "good", title: "Đủ cả sức mạnh lẫn sức bền", text: `${strength} buổi tạ, ${intense} buổi cường độ cao.` });
   }
 
   const left = days.filter((row) => row.day >= day && row.session !== "rest" && !row.busy && !row.done);

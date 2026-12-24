@@ -51,7 +51,7 @@ async function adviceFor(session: Session, day: string, workouts: readonly Activ
   const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
   const current = clock();
   const time = day === current.day ? current.time : "23:59";
-  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, time) !== null));
+  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, day, time, session) !== null));
 }
 
 /** What the plan has put on the day this session was brought forward from. */

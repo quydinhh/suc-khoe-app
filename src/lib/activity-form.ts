@@ -130,10 +130,16 @@ export function parseActivityForm(
 
 /** The watch rounds every zone to whole minutes. */
 const ZONE_TOLERANCE = 5;
+/** Average km/h that nobody keeps up on foot. Zone 2 may be a bike ride, where only the limit of the top speed field holds. */
+const FASTEST_ON_FOOT = 20;
+/** The distance on a treadmill is a guess from the arm swing, so an average may come out a little above the top speed. */
+const SPEED_TOLERANCE = 1.1;
+/** Kilocalories per minute beyond what a trained athlete burns. */
+const MOST_CALORIES = 25;
 
 /** Numbers that are possible on their own but do not fit together. Worth asking about, not wrong for certain. */
-export function activityDoubts(activity: ActivityMetrics): string[] {
-  const { durationMinutes, calories, activeCalories, zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes } = activity;
+export function activityDoubts(activity: ActivityMetrics & Pick<ActivityInput, "session">): string[] {
+  const { durationMinutes, distanceKm, topSpeed, calories, activeCalories, maxHr, hrEnd, hrAfter, zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes } = activity;
   const zones = [zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes].reduce<number>((sum, zone) => sum + (zone ?? 0), 0);
   const doubts: string[] = [];
   if (durationMinutes !== null && zones > durationMinutes + ZONE_TOLERANCE) {
@@ -141,6 +147,21 @@ export function activityDoubts(activity: ActivityMetrics): string[] {
   }
   if (calories !== null && activeCalories !== null && activeCalories > calories) {
     doubts.push(`Calo hoạt động ${displayNumber(activeCalories)} lớn hơn tổng calo ${displayNumber(calories)}.`);
+  }
+  if (durationMinutes && distanceKm !== null) {
+    const average = distanceKm / (durationMinutes / 60);
+    const covered = `${displayNumber(distanceKm)} km trong ${durationMinutes} phút là trung bình ${displayNumber(Math.round(average * 10) / 10)} km/h`;
+    if (average > (activity.session === "zone2" ? ACTIVITY_FIELDS.topSpeed.max : FASTEST_ON_FOOT)) doubts.push(`${covered}, nhanh bất thường.`);
+    else if (topSpeed !== null && average > topSpeed * SPEED_TOLERANCE) doubts.push(`${covered}, cao hơn tốc độ nhanh nhất ${displayNumber(topSpeed)} km/h.`);
+  }
+  if (durationMinutes && calories !== null && calories / durationMinutes > MOST_CALORIES) {
+    doubts.push(`${displayNumber(calories)} kcal trong ${durationMinutes} phút là nhiều bất thường.`);
+  }
+  if (hrEnd !== null && maxHr !== null && hrEnd > maxHr) {
+    doubts.push(`Nhịp tim lúc dừng ${hrEnd} cao hơn nhịp tim cao nhất ${maxHr}.`);
+  }
+  if (hrEnd !== null && hrAfter !== null && hrAfter > hrEnd) {
+    doubts.push(`Nhịp tim sau 2 phút nghỉ ${hrAfter} cao hơn lúc dừng ${hrEnd}.`);
   }
   return doubts;
 }

@@ -117,14 +117,14 @@ const ZONES = [
 ] as const satisfies readonly { key: ActivityKey; color: string }[];
 
 function Zones({ activity }: { activity: Activity }) {
-  const zones = ZONES.map((zone) => ({ ...zone, label: ACTIVITY_FIELDS[zone.key].label, minutes: activity[zone.key] ?? 0 }));
-  if (zones.every((zone) => zone.minutes === 0)) return null;
+  const zones = ZONES.map((zone) => ({ ...zone, label: ACTIVITY_FIELDS[zone.key].label, minutes: activity[zone.key] }));
+  if (zones.every((zone) => !zone.minutes)) return null;
   return (
     <div className="flex flex-col gap-2.5">
-      <h3 className="text-sm font-semibold">Thời gian theo vùng nhịp tim</h3>
+      <h3 className="text-sm font-semibold">Thời gian theo vùng của đồng hồ</h3>
       <div className="flex h-4 gap-0.5" aria-hidden="true">
         {zones.map((zone) =>
-          zone.minutes > 0 ? (
+          zone.minutes ? (
             <span
               key={zone.key}
               title={`${zone.label}: ${zone.minutes} phút`}
@@ -139,7 +139,7 @@ function Zones({ activity }: { activity: Activity }) {
           <li key={zone.key} className="flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${zone.color}`} aria-hidden="true" />
             <span className="flex-1 text-muted">{zone.label}</span>
-            <span className="font-medium tabular-nums">{zone.minutes} phút</span>
+            <span className="font-medium tabular-nums">{zone.minutes === null ? "–" : `${zone.minutes} phút`}</span>
           </li>
         ))}
       </ul>

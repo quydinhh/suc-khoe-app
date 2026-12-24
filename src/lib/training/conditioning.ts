@@ -88,10 +88,13 @@ export function hardMinutes(w: HardZones): number | null {
   return zones.every((zone) => zone === null) ? null : zones.reduce<number>((sum, zone) => sum + (zone ?? 0), 0);
 }
 
+/** Whether the watch gave all the zones that `hardMinutes` adds up. */
+export const hasHardZones = (w: HardZones) => !hardZones(w).includes(null);
+
 /** Whether those minutes are as many as in a match, or null when a missing zone could still make the difference. */
 function enoughHardMinutes(w: HardZones): boolean | null {
   if ((hardMinutes(w) ?? 0) >= MATCH_LIKE_MINUTES) return true;
-  return hardZones(w).includes(null) ? null : false;
+  return hasHardZones(w) ? false : null;
 }
 
 /** Beats the heart slows down in the two minutes after stopping. */
@@ -117,7 +120,7 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
       );
     }
     if (hard !== null && hard > 0) {
-      remarks.push({ tone: "good", text: `${hardZones(w).includes(null) ? "Ít nhất " : ""}${hard} phút ở ngưỡng lactate trở lên.` });
+      remarks.push({ tone: "good", text: `${hasHardZones(w) ? "" : "Ít nhất "}${hard} phút ở ngưỡng lactate trở lên.` });
     }
   }
 
@@ -162,6 +165,12 @@ function isMatchLike(w: Workout, peak: number | null): boolean | null {
   if (enough !== null) return enough;
   // The average, because a short burst is enough for a high peak.
   return w.avgHr !== null && peak !== null ? w.avgHr >= peak * LOWEST_MATCH_SHARE : null;
+}
+
+/** Whether a session leaves the legs heavy for days. A match always does, a run only when it was not clearly easier than one. */
+export function isTaxing(w: Workout, others: readonly Workout[]): boolean {
+  if (w.session !== "match_sim") return w.session === "football";
+  return (w.effort ?? 0) >= VERY_HARD || isMatchLike(w, limitFor(w, others)) !== false;
 }
 
 export type RunPlan = {
@@ -293,7 +302,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
   const band = (range: readonly [number, number]) => heartBand(peak, range).join("–");
   return {
     title: "Vùng nhịp tim của bạn",
-    text: `Tính từ nhịp tim tối đa ước tính (${peak}).`,
+    text: `Tính từ nhịp tim tối đa ước tính (${peak}), khác cách chia vùng của đồng hồ.`,
     targets: [
       { label: "Zone 2", value: band(EASY_BAND) },
       { label: "Chạy mô phỏng trận", value: band(MATCH_BAND) },

@@ -117,16 +117,32 @@ describe("dailyNotes", () => {
   });
 
   it("warns before a hard session within two days of a match", () => {
-    expect(unrecovered([MATCH], "2026-11-19", "09:00")).toBe(MATCH);
-    expect(unrecovered([MATCH], "2026-11-20", "09:00")).toBeNull();
+    expect(unrecovered([MATCH], "2026-11-19", "09:00", "football")).toBe(MATCH);
+    expect(unrecovered([MATCH], "2026-11-20", "09:00", "strength_b")).toBeNull();
     // Today's own match is not what the legs still feel.
-    expect(unrecovered([{ ...MATCH, day: "2026-11-19" }, MATCH], "2026-11-19", "12:00")).toBe(MATCH);
+    const today = { ...MATCH, day: "2026-11-19", startTime: "07:00" };
+    expect(unrecovered([today, MATCH], "2026-11-19", "12:00", "football")).toBe(MATCH);
+    // But it is before lifting in the evening.
+    expect(unrecovered([today, MATCH], "2026-11-19", "18:00", "strength_b")).toBe(today);
+    const evening = { day: "2026-11-19", time: "18:00", days: [{ day: "2026-11-19", session: "strength_b" as const, busy: false, done: false }] };
+    expect(titles({ ...evening, workouts: [today] })[0]).toBe("Chân chưa hồi hết sau đá banh hôm nay");
     expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
+  });
+
+  it("does not count an easy run as a match", () => {
+    const ran = (metrics: Partial<Workout>) => unrecovered([{ ...EASY_RUN, day: "2026-11-18", ...metrics }, MATCH], "2026-11-19", "09:00", "strength_b");
+    // The match of the day before is still found behind it.
+    expect(ran({})).toBe(MATCH);
+    expect(ran({ effort: 9 })).toMatchObject({ session: "match_sim" });
+    expect(ran({ zone3Minutes: 8, zone4Minutes: 9 })).toMatchObject({ session: "match_sim" });
+    // Nothing known about it: better to be careful.
+    expect(ran({ avgHr: null, zone4Minutes: null })).toMatchObject({ session: "match_sim" });
   });
 
   it("notices short nights", () => {
     const nights = ["2026-11-16", "2026-11-17", "2026-11-18"].map((day) => ({ day, sleepMinutes: 360 }));
     expect(titles({ nights, days: [] })).toEqual(["Bạn đang thiếu ngủ"]);
+    expect(dailyNotes(input({ nights: nights.slice(1), days: [] }))[0].text).toContain("Trung bình 2 đêm gần đây là 6 giờ, cần ít nhất 7 giờ.");
     expect(titles({ nights: nights.map((night) => ({ ...night, sleepMinutes: 450 })), days: [] })).toEqual([]);
   });
 
@@ -138,7 +154,29 @@ describe("dailyNotes", () => {
 describe("week numbers", () => {
   it("sums what was done within the week only", () => {
     const stats = weekStats(DAYS, [squat("2026-11-16", 60), squat("2026-11-09", 55)], [MATCH, EASY_RUN]);
-    expect(stats).toEqual({ planned: 4, done: 2, tonnage: 960, hardMinutes: 32, calories: 0 });
+    expect(stats).toEqual({
+      planned: 4,
+      done: 2,
+      tonnage: 960,
+      barLeftOut: false,
+      workouts: { total: 1, withZones: 1, withCalories: 0 },
+      hardMinutes: 32,
+      calories: 0,
+    });
+  });
+
+  it("tells how much of the week the sums are based on", () => {
+    const run = workout("2026-11-20", "match_sim", { calories: 500, zone4Minutes: 9 });
+    const bench: ExerciseSetLog = { ...squat("2026-11-16", 20), exercise: "bench-press" };
+    const ticked = [...DAYS.slice(0, 3), { ...DAYS[3], done: true }];
+    const week = [...ticked, { ...DAYS[4], session: "match_sim" as const, done: true }];
+    // A match with zones, one that was only ticked off, and a run with calories but not all zones.
+    expect(weekStats(week, [bench], [run, MATCH])).toMatchObject({ barLeftOut: true, workouts: { total: 3, withZones: 1, withCalories: 1 }, hardMinutes: 41, calories: 500 });
+  });
+
+  it("counts the sessions it praises", () => {
+    const week = (["strength_a", "football", "strength_b", "match_sim", "strength_a"] as const).map((session, index) => ({ day: `2026-11-${16 + index}`, session, busy: false, done: true }));
+    expect(weekVerdict(week, "2026-11-20")).toMatchObject([{ text: "3 buổi tạ, 2 buổi cường độ cao." }]);
   });
 
   it("points out open days", () => {

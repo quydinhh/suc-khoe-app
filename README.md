@@ -97,7 +97,7 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 - `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM) và tính trên tổng tạ, kể cả đòn và cả hai bên. Tạ nhỏ mà nấc kế tiếp vượt 10% thì phải làm được nhiều lần hơn, tính theo công thức Epley. Mức giảm làm tròn về nấc tạ gần nhất, không dưới thanh đòn 20 kg. Hụt hai buổi liền hoặc bỏ một bài hơn 3 tuần thì giảm khoảng 10%. Nghỉ tạ hơn 2 tuần thì giữ mức cũ, hơn 4 tuần giảm khoảng 20%, hơn 8 tuần giảm khoảng 40%. Buổi tập lúc mệt hoặc trong tuần nhẹ không bị tính là hụt.
 - `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tuần bắt đầu lưu ở `app_state`, khóa `cycle_anchor`; chỉ tính lại khi nghỉ quá 3 tuần, nên nhập bù hay xóa buổi cũ không làm lệch chu kỳ. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
 - `conditioning.ts`: vùng nhịp tim tính từ mức cao nhất của các buổi nặng; trận nhẹ không kéo mức này xuống. Một đỉnh đứng riêng (lệch quá 8 nhịp) và cao xa so với nhịp trung bình của chính buổi đó thì chỉ được tính tới mức mà nhịp trung bình cho phép, vì đồng hồ có thể đo nhầm. Thiếu số của một vùng thì coi là chưa biết, không coi là 0. Tốc độ chạy cũng chỉ tăng từng bước.
-- `coach.ts`: lời nhắc trong ngày và nhận xét tuần.
+- `coach.ts`: lời nhắc trong ngày và nhận xét tuần. Trong 48 giờ sau một trận, hoặc một buổi chạy không nhẹ hơn hẳn trận, chân được coi là chưa hồi, kể cả khi trận đó diễn ra cùng ngày. Tổng tuần luôn nói rõ có bao nhiêu buổi đủ số.
 
 ## Ghi hiệp tập khi mất mạng
 
