@@ -7,6 +7,7 @@ import { requireOwner } from "@/lib/dal";
 import { getPlanSettings } from "@/lib/plan/week";
 import { getReminderHours } from "@/lib/push/store";
 import { AnalysisKey } from "./analysis-key";
+import { ExportButton } from "./export-button";
 import { PlanDefaultsForm } from "./plan-defaults-form";
 import { ReminderSettings } from "./reminder-settings";
 
@@ -36,6 +37,12 @@ export default function SettingsPage() {
         <Suspense fallback={<div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-background" />}>
           <ClaudeConnection />
         </Suspense>
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-semibold">Dữ liệu của bạn</h2>
+        <p className="text-sm text-muted">Số liệu sáng, buổi tập và lịch trong một file. Không gồm mật khẩu và tab Coach.</p>
+        <ExportButton />
       </Card>
 
       <Card className="flex flex-col gap-3">
