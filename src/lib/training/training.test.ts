@@ -1,8 +1,8 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SESSIONS, type Session } from "@/lib/plan/sessions";
 import { cycleOn } from "./cycle";
-import { EXERCISE_IDS, exercisePictures } from "./exercises";
+import { EXERCISE_IDS } from "./exercises";
 import { GUIDES, mainExercises, summarizeWeek } from "./guides";
 import { morningState, readinessBand, trainingAdvice, type Feeling, type MorningState } from "./readiness";
 
@@ -11,7 +11,11 @@ const CYCLE = cycleOn("2026-11-16", "2026-11-16");
 
 describe("exercise library", () => {
   it("has every picture of every exercise and no unused ones", () => {
-    const expected = EXERCISE_IDS.flatMap((id) => Object.values(exercisePictures(id)));
+    // The coach page lists the ones it shows in its PIC table; some are only used there.
+    const coachPictures = readFileSync("public/coach/app.js", "utf8").match(/const PIC=\{(.+?)\}/)?.[1].match(/(?<=')[\w-]+(?=')/g);
+    expect(coachPictures).toHaveLength(17);
+    const ids = new Set([...EXERCISE_IDS, ...(coachPictures ?? [])]);
+    const expected = [...ids].flatMap((id) => [`/exercises/${id}.webp`, `/exercises/${id}-still.webp`, `/exercises/${id}-thumb.webp`]);
     const files = readdirSync("public/exercises").map((name) => `/exercises/${name}`);
     expect(files.sort()).toEqual(expected.sort());
   });
