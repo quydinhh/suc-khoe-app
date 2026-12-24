@@ -9,6 +9,25 @@ const securityHeaders = [
 ];
 
 /**
+ * Pages of the app only run its own files and only talk to its own server, so
+ * health data has nowhere else to go. Inline scripts have to stay allowed: pages
+ * built ahead of time cannot carry a nonce. The photo reader is WebAssembly in a
+ * worker that starts from a blob and unpacks itself from a data URL.
+ */
+const appPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "connect-src 'self' data:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "form-action 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/**
  * The coach page runs a script made elsewhere (see scripts/sync-coach.mjs) on the
  * same origin as the owner's health data. It may only run its own file and talk to
  * the coach server, so nothing a trainee types can run as code here.
@@ -41,6 +60,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The dev server needs eval and a socket of its own. For /coach the later rule wins.
+      ...(process.env.NODE_ENV === "production" ? [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: appPolicy }] }] : []),
       { source: "/coach/:path*", headers: [{ key: "Content-Security-Policy", value: coachPolicy }] },
     ];
   },
