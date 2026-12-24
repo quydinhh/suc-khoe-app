@@ -185,7 +185,7 @@ export function combineReadings(screens: readonly (readonly ScreenReading[])[], 
 
   const byKey = groupBy(kept.flatMap((screen) => screen.candidates), (candidate) => candidate.key);
   const settled = new Map([...byKey].map(([key, candidates]) => [key, settle<Value>(candidates)]));
-  checkSleepStages(settled);
+  checkNight(settled, (key) => new Set(byKey.get(key)?.map((candidate) => Number(candidate.value))));
 
   return {
     day,
@@ -196,17 +196,65 @@ export function combineReadings(screens: readonly (readonly ScreenReading[])[], 
   };
 }
 
-/** Deep, light and REM sleep add up to the night, which confirms or questions all four numbers. */
-function checkSleepStages(settled: Map<WatchKey, { value: Value; sure: boolean }>): void {
-  const stages = (["deepMinutes", "lightMinutes", "remMinutes"] satisfies DurationKey[]).map((key) => settled.get(key));
-  if (stages.some((stage) => stage === undefined)) return;
-  const sum = stages.reduce((total, stage) => total + Number(stage?.value), 0);
+type Settled = Map<WatchKey, { value: Value; sure: boolean }>;
+
+const STAGES = ["deepMinutes", "lightMinutes", "remMinutes"] as const satisfies DurationKey[];
+
+/** Huawei Health rounds each number to whole minutes. */
+const agree = (a: number, b: number) => Math.abs(a - b) <= 2;
+
+/**
+ * One misread digit can add hours to a night. The night is on screen three times over: as a total,
+ * as deep, light and REM sleep, and as the time between going to bed and waking up. The number
+ * that two of them support wins. Without such support all numbers involved need a second look.
+ */
+function checkNight(settled: Settled, readingsOf: (key: WatchKey) => ReadonlySet<number>): void {
   const night = settled.get("sleepMinutes");
-  if (!night) {
-    settled.set("sleepMinutes", { value: sum, sure: false });
+  const inBed = minutesInBed(settled);
+  const stages = STAGES.flatMap((key) => settled.get(key) ?? []);
+
+  if (stages.length < STAGES.length) {
+    if (night && inBed !== null && Number(night.value) > inBed + 2) night.sure = false;
     return;
   }
-  // The app rounds each stage to whole minutes.
-  const matches = Math.abs(sum - Number(night.value)) <= 2;
-  for (const entry of [...stages, night]) if (entry) entry.sure = matches;
+
+  // Another pass may have read the digit that this one got wrong.
+  const matching = matchingReadings(settled, readingsOf);
+  if (matching) {
+    for (const [key, value] of matching) settled.set(key, { value, sure: true });
+    return;
+  }
+
+  const sum = stages.reduce((total, stage) => total + Number(stage.value), 0);
+  if (inBed !== null && agree(sum, inBed)) {
+    settled.set("sleepMinutes", { value: sum, sure: true });
+    for (const stage of stages) stage.sure = true;
+    return;
+  }
+
+  const possible = night && (inBed === null || Number(night.value) <= inBed + 2);
+  settled.set("sleepMinutes", { value: possible ? night.value : sum, sure: false });
+  if (night) for (const stage of stages) stage.sure = false;
+}
+
+function minutesInBed(settled: Settled): number | null {
+  const [bed, wake] = (["bedTime", "wakeTime"] as const).map((key) => settled.get(key)?.value);
+  if (typeof bed !== "string" || typeof wake !== "string") return null;
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  return (minutes(wake) - minutes(bed) + 24 * 60) % (24 * 60);
+}
+
+/** The readings of the night and its stages that add up, as close as possible to the settled ones. */
+function matchingReadings(settled: Settled, readingsOf: (key: WatchKey) => ReadonlySet<number>): Map<DurationKey, number> | null {
+  const keys = ["sleepMinutes", ...STAGES] as const;
+  // The settled value first, so the first match changes as few numbers as possible.
+  const options = keys.map((key) => [...new Set([Number(settled.get(key)?.value ?? NaN), ...readingsOf(key)])].filter(Number.isFinite));
+  let best: { values: number[]; changed: number } | null = null;
+  for (const night of options[0]) for (const deep of options[1]) for (const light of options[2]) for (const rem of options[3]) {
+    if (!agree(night, deep + light + rem)) continue;
+    const values = [night, deep, light, rem];
+    const changed = values.filter((value, index) => value !== options[index][0]).length;
+    if (!best || changed < best.changed) best = { values, changed };
+  }
+  return best && new Map(keys.map((key, index) => [key, best.values[index]]));
 }

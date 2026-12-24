@@ -30,7 +30,8 @@ export function TextInput({ className = "", ...props }: ComponentProps<"input">)
   return (
     <input
       {...props}
-      className={`h-12 w-full rounded-xl border border-border bg-background px-3 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 ${className}`}
+      // Safari on iPhone gives date and time inputs a width of their own unless their native look is off.
+      className={`h-12 w-full min-w-0 max-w-full appearance-none rounded-xl border border-border bg-background px-3 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 ${className}`}
     />
   );
 }

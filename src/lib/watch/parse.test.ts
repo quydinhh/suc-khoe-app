@@ -197,6 +197,9 @@ describe("sleep stages as a cross-check", () => {
     expect(result.review).toEqual([]);
   });
 
+  const without = (lines: Line[], ...texts: string[]) => lines.filter(([text]) => !texts.some((part) => text.startsWith(part)));
+  const read = (...passes: Line[][]) => combineReadings([passes.map((lines) => readScreen(boxes(lines)))], TODAY);
+
   it("questions all four numbers when they do not add up", () => {
     const result = readOne(replace("4 giờ 20 phút", "4 giờ 50 phút"));
     expect(result.review.sort()).toEqual(["deepMinutes", "lightMinutes", "remMinutes", "sleepMinutes"]);
@@ -206,6 +209,29 @@ describe("sleep stages as a cross-check", () => {
     const result = readOne(replace("7 giờ 32 phút", "~~"));
     expect(result.metrics.sleepMinutes).toBe(452);
     expect(result.review).toEqual(["sleepMinutes"]);
+  });
+
+  it("takes the pass that read the night right, whichever came first", () => {
+    const wrong = replace("7 giờ 32 phút", "9 giờ 32 phút");
+    for (const passes of [[wrong, NIGHT], [NIGHT, wrong]]) expect(read(...passes)).toMatchObject({ metrics: { sleepMinutes: 452 }, review: [] });
+  });
+
+  it("takes the pass that read a stage right", () => {
+    const result = read(replace("1 giờ 50 phút", "1 giờ 30 phút"), NIGHT);
+    expect(result).toMatchObject({ metrics: { sleepMinutes: 452, deepMinutes: 110 }, review: [] });
+  });
+
+  it("corrects a night that every pass misread when the stages fill the time in bed", () => {
+    const misread = replace("7 giờ 32 phút", "9 giờ 32 phút").map((line): Line => (line[0] === "Thức dậy 06:45" ? ["Thức dậy 06:40", line[1], line[2], line[3], line[4]] : line));
+    expect(read(misread, misread)).toMatchObject({ metrics: { sleepMinutes: 452 }, review: [] });
+  });
+
+  it("does not believe a night longer than the time in bed", () => {
+    // 23:08 to 06:45 is 7 hours 37 minutes, 5 of them awake.
+    const misread = replace("7 giờ 32 phút", "9 giờ 32 phút");
+    expect(read(misread).metrics.sleepMinutes).toBe(452);
+    expect(read(misread).review).toContain("sleepMinutes");
+    expect(read(without(misread, "4 giờ 20")).review).toEqual(["sleepMinutes"]);
   });
 });
 
