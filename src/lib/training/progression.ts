@@ -26,7 +26,7 @@ const LAYOFF_DAYS = 21;
 /** A break from all lifting costs more. The steps are coaching practice, not measured optima. */
 const BREAKS = [
   { days: 56, share: 0.6, reason: "Nghỉ tạ hơn 8 tuần: bắt đầu nhẹ, thấy dễ thì tăng dần trong buổi." },
-  { days: 28, share: 0.8, reason: "Nghỉ tạ hơn 4 tuần nên giảm khoảng 20%." },
+  { days: 28, share: 0.8, reason: "Nghỉ tạ hơn 4 tuần nên bắt đầu nhẹ lại." },
 ] as const;
 /** After a shorter one the weight stays where it was. */
 const PAUSE_DAYS = 14;
@@ -34,11 +34,14 @@ const PAUSE_DAYS = 14;
 const MAX_JUMP = 0.1;
 const BACK_OFF = 0.9;
 
-/** Reps to keep in hand when a weight is worked out for a new rep range. */
+/** Longer sets than this train endurance, not strength. */
+const MOST_REPS = 30;
+/** Reps to keep in hand when a weight is worked out for other reps than the logged ones. */
 const RESERVE = 2;
 
-/** How much of the one-rep maximum is left for a set of `reps`, by Epley's formula. */
+/** The one-rep maximum as a multiple of the weight lifted `reps` times, by Epley's formula, and back. */
 const epley = (reps: number) => 1 + reps / 30;
+const repsAt = (share: number) => (share - 1) * 30;
 
 /** Logs without their warm-up sets, which say nothing about progress. */
 export function mainSetsOnly<T extends { sets: readonly LoggedSet[] }>(logs: readonly T[]): T[] {
@@ -77,6 +80,13 @@ function nextWeight(kg: number, load: Extract<Load, { kind: "weight" }>): number
   const total = totalWeight(kg, load);
   const jump = [load.step, load.grain].find((step) => totalWeight(kg + step, load) - total <= total * MAX_JUMP);
   return jump === undefined ? null : kg + jump;
+}
+
+/** Reps that show the smallest jump is within reach even though it is a large one: then `low` reps fit the heavier weight. */
+function repsBeforeJump(kg: number, load: Extract<Load, { kind: "weight" }>, [low, high]: readonly [number, number]): number {
+  const ratio = totalWeight(kg + load.grain, load) / totalWeight(kg, load);
+  const enough = Math.ceil(repsAt(ratio * epley(low)) - 1e-9) - RESERVE;
+  return Math.min(MOST_REPS, Math.max(high + 2, enough));
 }
 
 /**
@@ -119,22 +129,27 @@ export function suggestNext({
   }
 
   /** The logged weight that makes `share` of what `kg` moves. */
-  const scaled = (kg: number, share: number, grain: number) => roundDown(loggedWeight(totalWeight(kg, load) * share, load), grain);
-  const lighter = (kg: number | null, share = BACK_OFF) =>
-    // An empty bar cannot get lighter.
-    kg === null || kg === 0 || load.kind !== "weight" ? kg : scaled(kg, share, load.grain);
+  const scaled = (kg: number, share: number) => loggedWeight(totalWeight(kg, load) * share, load);
+  /** The nearest weight there is. It stays the same when one step down is far more than asked for, and with an empty bar. */
+  const lighter = (kg: number | null, share = BACK_OFF) => {
+    if (kg === null || kg === 0 || load.kind !== "weight") return kg;
+    const nearest = Math.max(load.grain, Math.round(scaled(kg, share) / load.grain) * load.grain);
+    return Math.min(kg, Math.max(load.bar ?? 0, nearest));
+  };
 
   const sinceLast = daysBetween(last.day, day);
   const { exercise: idle, lifting } = away ?? { exercise: sinceLast, lifting: sinceLast };
   const comeback = BREAKS.find(({ days }) => lifting > days);
   const usual = comeback ? restart(comeback.share, comeback.reason) : phase === "light" ? lightWeek() : progress();
   if (level === "reduced" || level === "recover") {
+    const before = topWeight(last.sets);
+    const kg = comeback ? usual.kg : lighter(before);
     return {
       kind: "lighter",
       sets: Math.max(1, usual.sets - 1),
-      kg: comeback ? usual.kg : lighter(topWeight(last.sets)),
+      kg,
       amount: low,
-      reason: comeback ? `${comeback.reason} Sáng nay còn mệt nên bớt thêm một hiệp.` : "Sáng nay cơ thể còn mệt: bớt một hiệp và giảm khoảng 10% tạ.",
+      reason: comeback ? `${comeback.reason} Sáng nay còn mệt nên bớt thêm một hiệp.` : `Sáng nay cơ thể còn mệt: bớt một hiệp${kg === before ? "" : " và giảm tạ"}.`,
     };
   }
   if (usual.kind === "increase" && (level === "steady" || lifting > PAUSE_DAYS)) {
@@ -160,12 +175,12 @@ export function suggestNext({
     const base = { sets: Math.max(minSets, Math.min(maxSets, Math.max(working.length, minSets))) };
 
     if (idle > LAYOFF_DAYS) {
-      return { ...base, kind: "back_off", kg: lighter(kg), amount: low, reason: "Đã hơn 3 tuần chưa tập bài này nên bắt đầu lại nhẹ hơn một chút." };
+      return { ...base, kind: "back_off", kg: lighter(kg), amount: low, reason: "Đã hơn 3 tuần chưa tập bài này nên bắt đầu lại từ mức thấp." };
     }
 
     if (phase === "new" && kg !== null && load.kind === "weight") {
-      const same = scaled(kg, epley(least) / epley(low + RESERVE), load.grain);
-      const next = Math.min(same, scaled(kg, 1 + MAX_JUMP, load.grain));
+      const share = Math.min(epley(least) / epley(low + RESERVE), 1 + MAX_JUMP);
+      const next = Math.max(Math.min(kg, load.bar ?? 0), roundDown(scaled(kg, share), load.grain));
       const range = low === high ? low : `${low}–${high}`;
       return {
         kind: next > kg ? "increase" : next < kg ? "back_off" : "repeat",
@@ -182,11 +197,12 @@ export function suggestNext({
     }
     if (complete) {
       if (load.kind === "weight" && kg !== null) {
-        const heavier = nextWeight(kg, load) ?? (least >= high + 2 ? kg + load.grain : null);
+        const ready = repsBeforeJump(kg, load, [low, high]);
+        const heavier = nextWeight(kg, load) ?? (least >= ready ? kg + load.grain : null);
         if (heavier !== null) {
           return { ...base, sets: maxSets, kind: "increase", kg: heavier, amount: low, reason: `Lần trước đủ ${high} ${unit} ở mọi hiệp nên tăng tạ.` };
         }
-        return { ...base, kind: "more", kg, amount: high + 2, reason: `Tăng tạ lúc này là quá 10%. Làm được ${high + 2} ${unit} mỗi hiệp rồi mới tăng.` };
+        return { ...base, kind: "more", kg, amount: Math.min(ready, least + 2), reason: `Tăng tạ lúc này là quá 10%. Làm được ${ready} ${unit} mỗi hiệp rồi mới tăng.` };
       }
       const more = least + (load.kind === "hold" ? 5 : 1);
       return { ...base, sets: maxSets, kind: "increase", kg, amount: more, reason: `Lần trước đủ mức ở mọi hiệp nên thêm ${more - least} ${unit}.` };
@@ -196,7 +212,9 @@ export function suggestNext({
       const before = history.filter((log) => log.sets.length > 0)[1];
       const missedTwice = before !== undefined && Math.min(...workingSets(before.sets).map((set) => set.amount)) < low;
       if (missedTwice && kg !== null && load.kind === "weight") {
-        return { ...base, kind: "back_off", kg: lighter(kg), amount: high, reason: `Hai buổi liền có hiệp dưới ${low} ${unit}. Giảm khoảng 10% để lấy lại đà.` };
+        const less = lighter(kg);
+        if (less === kg) return { ...base, kind: "repeat", kg, amount: low, reason: `Hai buổi liền có hiệp dưới ${low} ${unit}. Nấc nhẹ hơn là giảm quá nhiều nên giữ mức này.` };
+        return { ...base, kind: "back_off", kg: less, amount: high, reason: `Hai buổi liền có hiệp dưới ${low} ${unit}. Giảm tạ để lấy lại đà.` };
       }
       return { ...base, kind: "repeat", kg, amount: low, reason: `Lần trước có hiệp dưới ${low} ${unit}. Giữ nguyên và làm đủ trước đã.` };
     }
@@ -211,10 +229,23 @@ export function suggestNext({
   }
 }
 
-/** Estimated one-rep maximum by Epley's formula, from the best set. Rough above 10 reps, so those are left out. A single is no estimate. */
-export function estimatedMax(sets: readonly LoggedSet[]): number | null {
-  const estimates = sets.flatMap(({ kg, amount }) => (kg !== null && amount <= 10 ? kg * (amount === 1 ? 1 : epley(amount)) : []));
-  return estimates.length > 0 ? Math.round(Math.max(...estimates)) : null;
+/** The most reps the estimate below holds for. */
+const ESTIMATE_REPS = 10;
+
+/**
+ * Estimated one-rep maximum by Epley's formula, from the best set. It is meant
+ * for sets to exhaustion, so the reps left after the last set (`rir`) count as
+ * done. Rough above 10 reps: a day of longer sets has no estimate, and a longer
+ * set next to others counts as 10. A single without any left is the maximum.
+ */
+export function estimatedMax(sets: readonly LoggedSet[], rir: number | null = null): number | null {
+  if (!sets.some(({ kg, amount }) => kg !== null && amount <= ESTIMATE_REPS)) return null;
+  const estimates = sets.flatMap(({ kg, amount }, index) => {
+    if (kg === null) return [];
+    const reps = Math.min(amount, ESTIMATE_REPS) + (index === sets.length - 1 ? (rir ?? 0) : 0);
+    return kg * (reps === 1 ? 1 : epley(reps));
+  });
+  return Math.round(Math.max(...estimates));
 }
 
 /** Kilograms moved, with both hands and both legs. A bar of unknown weight is left out. */

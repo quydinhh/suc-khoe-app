@@ -57,17 +57,17 @@ describe("suggestNext", () => {
   it("repeats after one short day and backs off after two", () => {
     const short = log("2026-11-16", sets(60, 6, 5, 4));
     expect(squat([short])).toMatchObject({ kind: "repeat", kg: 60 });
-    expect(squat([short, log("2026-11-13", sets(60, 5, 5, 5))])).toMatchObject({ kind: "back_off", kg: 52.5 });
+    expect(squat([short, log("2026-11-13", sets(60, 5, 5, 5))])).toMatchObject({ kind: "back_off", kg: 55 });
   });
 
   it("starts lighter after three weeks away", () => {
-    expect(squat([log("2026-10-25", sets(60, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 52.5 });
+    expect(squat([log("2026-10-25", sets(60, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 55 });
   });
 
   it("follows how fresh the owner is today", () => {
     const ready = [log("2026-11-16", sets(60, 8, 8, 8))];
     expect(squat(ready, "steady")).toMatchObject({ kind: "repeat", kg: 60 });
-    expect(squat(ready, "reduced")).toMatchObject({ kind: "lighter", kg: 52.5, sets: 2 });
+    expect(squat(ready, "reduced")).toMatchObject({ kind: "lighter", kg: 55, sets: 2, reason: "Sáng nay cơ thể còn mệt: bớt một hiệp và giảm tạ." });
     expect(squat(ready, null)).toMatchObject({ kind: "increase", kg: 65 });
   });
 
@@ -76,6 +76,32 @@ describe("suggestNext", () => {
     expect(suggestNext({ ...plank, history: [log("2026-11-16", sets(null, 50, 50, 45), null)] })).toMatchObject({ kg: null, amount: 50 });
     const pushUp = { target: SQUAT, load: LOADS["push-up"], day: DAY, level: null };
     expect(suggestNext({ ...pushUp, history: [log("2026-11-16", sets(null, 8, 8, 8))] })).toMatchObject({ kind: "increase", amount: 9 });
+  });
+});
+
+describe("light weights, where the smallest step is a big one", () => {
+  const curl = (history: SetLog[], level: AdviceLevel | null = "full") =>
+    suggestNext({ target: { sets: 3, amount: [10, 12] }, load: LOADS["dumbbell-curl"], history, day: DAY, level });
+
+  it("asks for as many reps as the heavier weight takes", () => {
+    // 4 to 5 kg is a quarter more: 10 reps at 5 kg take about 20 at 4 kg, two of them in hand.
+    expect(curl([log("2026-11-16", sets(4, 14, 14, 14))])).toMatchObject({ kind: "more", kg: 4, amount: 16, reason: expect.stringContaining("Làm được 18 lần") });
+    expect(curl([log("2026-11-16", sets(4, 17, 17, 17))])).toMatchObject({ kind: "more", kg: 4, amount: 18 });
+    expect(curl([log("2026-11-16", sets(4, 18, 18, 18))])).toMatchObject({ kind: "increase", kg: 5, amount: 10 });
+    expect(curl([log("2026-11-16", sets(1, 30, 30, 30))])).toMatchObject({ kind: "increase", kg: 2 });
+    expect(curl([log("2026-11-16", sets(10, 12, 12, 12))])).toMatchObject({ kind: "increase", kg: 11 });
+  });
+
+  it("goes down to the nearest weight there is, or not at all", () => {
+    expect(curl([log("2026-11-16", sets(12, 12, 12, 12))], "reduced")).toMatchObject({ kg: 11 });
+    expect(curl([log("2026-11-16", sets(4, 12, 12, 12))], "reduced")).toMatchObject({ kind: "lighter", kg: 4, sets: 2, reason: "Sáng nay cơ thể còn mệt: bớt một hiệp." });
+    const missed = (day: string) => log(day, sets(4, 9, 8, 8));
+    expect(curl([missed("2026-11-16"), missed("2026-11-13")])).toMatchObject({ kind: "repeat", kg: 4, reason: expect.stringContaining("giữ mức này") });
+  });
+
+  it("never goes below the standard bar", () => {
+    expect(squat([log("2026-11-16", sets(20, 8, 8, 8))], "reduced")).toMatchObject({ kind: "lighter", kg: 20 });
+    expect(squat([log("2026-09-24", sets(30, 8, 8, 8))])).toMatchObject({ kind: "back_off", kg: 20 });
   });
 });
 
@@ -194,6 +220,11 @@ describe("set numbers", () => {
     expect(estimatedMax(sets(20, 15))).toBeNull();
     expect(tonnage(sets(60, 8, 8), LOADS["back-squat"])).toBe(960);
     expect(estimatedMax(sets(100, 1))).toBe(100);
+    // Two reps left after the last set: 8 done, 10 possible.
+    expect(estimatedMax(sets(60, 8, 8), 2)).toBe(80);
+    expect(estimatedMax(sets(100, 1), 2)).toBe(110);
+    // A longer set still counts next to a short one.
+    expect(estimatedMax([...sets(60, 5), ...sets(60, 12)])).toBe(80);
     expect(tonnage(sets(20, 10), LOADS["bench-press"])).toBe(400);
     expect(tonnage(sets(20, 10), LOADS["dumbbell-shoulder-press"])).toBe(400);
     expect(tonnage(sets(20, 8), LOADS["bulgarian-split-squat"])).toBe(640);

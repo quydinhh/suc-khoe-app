@@ -27,7 +27,9 @@ export function liftHistories(logs: readonly ExerciseSetLog[]): LiftHistory[] {
     // A weight alone would hide a set that got longer, so the estimated maximum comes first. A day of
     // long sets has none and is left out, rather than changing the yardstick of all the others.
     // The plates on one side are no basis for that estimate.
-    const maxima = countsPerSide(LOADS[exercise]) ? [] : trendOf((log) => estimatedMax(log.sets));
+    // Reps left count only when every day has them, or a day without would look weaker.
+    const complete = own.every((log) => log.rir !== null);
+    const maxima = countsPerSide(LOADS[exercise]) ? [] : trendOf((log) => estimatedMax(log.sets, complete ? log.rir : null));
     if (maxima.length >= Math.min(2, own.length)) return { exercise, logs: own, basis: "max", trend: maxima };
     const weights = trendOf((log) => topWeight(log.sets));
     if (weights.length === own.length) return { exercise, logs: own, basis: "weight", trend: weights };

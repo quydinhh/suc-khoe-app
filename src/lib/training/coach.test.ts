@@ -34,12 +34,32 @@ describe("workout review", () => {
     expect(heartBand(180, [0.6, 0.75])).toEqual([108, 135]);
   });
 
-  it("wants a second hard session to come close to the highest heart rate", () => {
+  it("believes a peak that another hard session or its own average bears out", () => {
     const peaks = (...values: number[]) => peakHr(values.map((maxHr) => ({ ...MATCH, maxHr })));
-    expect(peaks(190, 188, 225)).toBe(190);
-    expect(peaks(185, 191, 196)).toBe(196);
-    expect(peaks(170, 185, 200)).toBe(185);
     expect(peaks(182)).toBe(182);
+    expect(peaks(185, 191, 196)).toBe(196);
+    // An average of 160 speaks for a limit of up to 193.
+    expect(peaks(190, 188, 225)).toBe(193);
+    expect(peaks(225)).toBe(193);
+  });
+
+  it("does not lower the limit after an easier match", () => {
+    const hard = { ...MATCH, avgHr: 160, maxHr: 190 };
+    const light = workout("2026-11-24", "football", { avgHr: 125, maxHr: 150, aerobicEffect: 2, zone3Minutes: 5, zone4Minutes: 1, zone5Minutes: 0 });
+    expect(peakHr([light, hard])).toBe(190);
+    expect(planFor("zone2", [light, hard], CYCLE)?.targets[0].value).toBe("122–144");
+    expect(reviewWorkout(light, [hard])[0].text).toContain("66% mức tối đa");
+    // On its own the light match does not show how high the heart can go.
+    expect(peakHr([light])).toBeNull();
+    // Without averages or zones there is no reason to doubt the higher one.
+    const bare = (maxHr: number) => workout("2026-11-17", "football", { maxHr });
+    expect(peakHr([bare(150), bare(190)])).toBe(190);
+  });
+
+  it("does not judge a session by its own peak", () => {
+    const first = workout("2026-11-17", "football", { avgHr: 128, maxHr: 150 });
+    expect(reviewWorkout(first, [])).toEqual([]);
+    expect(reviewWorkout(workout("2026-11-18", "match_sim", { maxHr: 120, effort: 9 }), [])).toEqual([]);
   });
 
   it("says when an easy run was too easy", () => {
@@ -52,6 +72,18 @@ describe("workout review", () => {
   it("tells an easy run apart from one that replaces a match", () => {
     expect(reviewWorkout(EASY_RUN, [MATCH])).toMatchObject([{ tone: "watch", text: expect.stringContaining("Còn nhẹ so với trận thật") }]);
     expect(reviewWorkout(HARD_RUN, [MATCH])).toMatchObject([{ tone: "good", text: expect.stringContaining("17 phút") }]);
+  });
+
+  it("does not take a missing zone for zero minutes", () => {
+    const run = (metrics: Partial<Workout>) => reviewWorkout(workout("2026-11-18", "match_sim", { zone5Minutes: 4, ...metrics }), [MATCH]);
+    expect(run({})).toEqual([]);
+    expect(run({ zone4Minutes: 9 })[0].text).toContain("13 phút ở ngưỡng lactate trở lên, đủ nặng");
+    // The average decides instead, not a short peak.
+    expect(run({ avgHr: 165, maxHr: 178 })[0]).toMatchObject({ tone: "good", text: "Cường độ đủ nặng để thay một trận." });
+    expect(run({ avgHr: 120, maxHr: 178 })[0]).toMatchObject({ tone: "watch", text: expect.stringContaining("Trung bình 120, còn trận gần nhất là 160.") });
+    // A run can beat the match on average and still fall short on hard minutes.
+    expect(run({ avgHr: 165, zone3Minutes: 3, zone4Minutes: 3 })[0].text).toBe("Còn nhẹ so với trận thật. Mới 10 phút ở ngưỡng lactate trở lên.");
+    expect(reviewWorkout({ ...MATCH, zone3Minutes: null }, []).map(({ text }) => text)).toEqual(["Ít nhất 22 phút ở ngưỡng lactate trở lên."]);
   });
 
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
@@ -128,7 +160,10 @@ describe("week numbers", () => {
     });
     expect(sessionResult(DAYS[0], [], [])).toBeNull();
     const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
-    expect(lift).toMatchObject({ basis: "max", trend: [{ day: "2026-11-09", value: 70 }, { day: "2026-11-16", value: 76 }] });
+    expect(lift).toMatchObject({ basis: "max", trend: [{ day: "2026-11-09", value: 73 }, { day: "2026-11-16", value: 80 }] });
+    // Without reps left on one of the days, none of them count.
+    const [mixed] = liftHistories([squat("2026-11-16", 60), { ...squat("2026-11-09", 55), rir: null }]);
+    expect(mixed.trend).toEqual([{ day: "2026-11-09", value: 70 }, { day: "2026-11-16", value: 76 }]);
   });
 
   it("does not compare an estimated maximum with a plain weight", () => {

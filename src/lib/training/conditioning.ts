@@ -25,6 +25,8 @@ export type Remark = { tone: "good" | "watch"; text: string };
 
 /** Share of the highest heart rate a match-like run should reach. Futsal averages 85–90% (Spyrou et al. 2020). */
 const MATCH_SHARE = 0.85;
+/** The lowest average of a match among the studies in that review. */
+const LOWEST_MATCH_SHARE = 0.83;
 /** Moderate intensity as the ACSM defines it (Garber et al. 2011). */
 export const EASY_BAND = [0.64, 0.76] as const;
 /** Four-minute intervals aim for this band, as in Helgerud et al. 2001. */
@@ -38,29 +40,58 @@ export const PULSE_LABEL: Record<RunKind, string> = {
 };
 /** Minutes at or above the lactate threshold that make a run count as match-like. */
 const MATCH_LIKE_MINUTES = 12;
+/** Out of 10, from here on a session was very hard by the owner's own judgement. */
+const VERY_HARD = 9;
 
 /** Peaks of two hard sessions differ by a few beats. One that stands out further is more likely a slip of the watch. */
 const PEAK_SPREAD = 8;
 
+/** Whether a session got near the limit. A match without the numbers to tell gets the benefit of the doubt. */
+function wasHard(w: Workout): boolean {
+  const enough = enoughHardMinutes(w);
+  if (enough || (w.aerobicEffect ?? 0) >= 3.5 || (w.effort ?? 0) >= VERY_HARD) return true;
+  return w.session === "football" && enough === null && w.aerobicEffect === null;
+}
+
 /**
- * The highest heart rate that a second hard session comes close to, because
- * every zone follows from it. Until there is one the lower peak counts. Easy
- * runs do not get near the limit, so they alone say nothing.
+ * The heart rate limit that every zone follows from: the highest peak of the
+ * hard sessions. An easier match says nothing against a higher peak. A peak far
+ * above its own average, with no other session near it, only counts as far as
+ * that average goes. Without a hard session there is nothing to go by.
  */
 export function peakHr(workouts: readonly Workout[]): number | null {
-  const hard = workouts.filter((w) => w.session === "football" || (w.aerobicEffect ?? 0) >= 3.5 || (w.effort ?? 0) >= 9);
-  const peaks = hard.flatMap((w) => w.maxHr ?? []).sort((a, b) => b - a);
-  return peaks.find((peak, index) => index + 1 < peaks.length && peak - peaks[index + 1] <= PEAK_SPREAD) ?? peaks[1] ?? peaks[0] ?? null;
+  const hard = workouts.filter((w) => w.maxHr !== null && wasHard(w));
+  if (hard.length === 0) return null;
+  const peaks = hard.map((w) => {
+    const peak = w.maxHr as number;
+    const confirmed = hard.some((other) => other !== w && Math.abs((other.maxHr as number) - peak) <= PEAK_SPREAD);
+    return confirmed || w.avgHr === null ? peak : Math.min(peak, Math.round(w.avgHr / LOWEST_MATCH_SHARE));
+  });
+  return Math.max(...peaks, ...workouts.flatMap((w) => w.avgHr ?? []));
+}
+
+/** The limit to judge `w` by, or null without another hard session: compared with itself every session looks hard. */
+function limitFor(w: Workout, others: readonly Workout[]): number | null {
+  return peakHr(others) === null ? null : peakHr([w, ...others]);
 }
 
 export function heartBand(peak: number, [low, high]: readonly [number, number]): [number, number] {
   return [Math.round(peak * low), Math.round(peak * high)];
 }
 
-/** Minutes at or above the lactate threshold, or null when the watch gave no zones. */
-export function hardMinutes(w: Pick<ActivityMetrics, "zone3Minutes" | "zone4Minutes" | "zone5Minutes">): number | null {
-  const zones = [w.zone3Minutes, w.zone4Minutes, w.zone5Minutes];
+type HardZones = Pick<ActivityMetrics, "zone3Minutes" | "zone4Minutes" | "zone5Minutes">;
+const hardZones = (w: HardZones) => [w.zone3Minutes, w.zone4Minutes, w.zone5Minutes];
+
+/** Minutes at or above the lactate threshold as far as they are known, or null when the watch gave no zones. */
+export function hardMinutes(w: HardZones): number | null {
+  const zones = hardZones(w);
   return zones.every((zone) => zone === null) ? null : zones.reduce<number>((sum, zone) => sum + (zone ?? 0), 0);
+}
+
+/** Whether those minutes are as many as in a match, or null when a missing zone could still make the difference. */
+function enoughHardMinutes(w: HardZones): boolean | null {
+  if ((hardMinutes(w) ?? 0) >= MATCH_LIKE_MINUTES) return true;
+  return hardZones(w).includes(null) ? null : false;
 }
 
 /** Beats the heart slows down in the two minutes after stopping. */
@@ -73,7 +104,7 @@ const percent = (value: number, of: number) => Math.round((value / of) * 100);
 /** What a coach would say about one match or run. `others` are the owner's other workouts, newest first. */
 export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] {
   const remarks: Remark[] = [];
-  const peak = peakHr([w, ...others]);
+  const peak = limitFor(w, others);
   const hard = hardMinutes(w);
 
   if (w.session === "football") {
@@ -81,14 +112,16 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
       const share = percent(w.avgHr, peak);
       remarks.push(
         share >= 85
-          ? { tone: "good", text: `Nhịp tim trung bình ${share}% mức cao nhất: đúng cường độ thi đấu.` }
-          : { tone: "good", text: `Nhịp tim trung bình ${share}% mức cao nhất, nhẹ hơn một trận căng (85–90%).` },
+          ? { tone: "good", text: `Nhịp tim trung bình ${share}% mức tối đa: đúng cường độ thi đấu.` }
+          : { tone: "good", text: `Nhịp tim trung bình ${share}% mức tối đa, nhẹ hơn một trận căng (85–90%).` },
       );
     }
-    if (hard !== null && hard > 0) remarks.push({ tone: "good", text: `${hard} phút ở ngưỡng lactate trở lên.` });
+    if (hard !== null && hard > 0) {
+      remarks.push({ tone: "good", text: `${hardZones(w).includes(null) ? "Ít nhất " : ""}${hard} phút ở ngưỡng lactate trở lên.` });
+    }
   }
 
-  if (w.session === "match_sim") remarks.push(...reviewSimulation(w, others, peak, hard));
+  if (w.session === "match_sim") remarks.push(...reviewSimulation(w, others, peak));
 
   if (w.session === "zone2" && w.avgHr !== null && peak !== null) {
     const [low, high] = heartBand(peak, EASY_BAND);
@@ -112,19 +145,23 @@ export function reviewWorkout(w: Workout, others: readonly Workout[]): Remark[] 
   return remarks;
 }
 
-function reviewSimulation(w: Workout, others: readonly Workout[], peak: number | null, hard: number | null): Remark[] {
+function reviewSimulation(w: Workout, others: readonly Workout[], peak: number | null): Remark[] {
+  const matchLike = isMatchLike(w, peak);
+  if (matchLike === null) return [];
+  const minutes = enoughHardMinutes(w) === null ? null : `${hardMinutes(w)} phút ở ngưỡng lactate trở lên`;
+  if (matchLike) return [{ tone: "good", text: minutes ? `${minutes}, đủ nặng để thay một trận.` : "Cường độ đủ nặng để thay một trận." }];
   const match = others.find((other) => other.session === "football" && other.avgHr !== null);
-  if (isMatchLike(w, peak, hard)) {
-    return [{ tone: "good", text: hard ? `${hard} phút ở ngưỡng lactate trở lên, đủ nặng để thay một trận.` : "Cường độ đủ nặng để thay một trận." }];
-  }
-  if (w.avgHr === null || peak === null) return [];
-  const compare = match?.avgHr ? `Trung bình ${w.avgHr}, còn trận gần nhất là ${match.avgHr}.` : `Trung bình ${w.avgHr}, bằng ${percent(w.avgHr, peak)}% mức cao nhất của bạn.`;
-  return [{ tone: "watch", text: `Còn nhẹ so với trận thật. ${compare}` }];
+  const lighter = w.avgHr !== null && match?.avgHr && match.avgHr > w.avgHr;
+  const why = lighter ? `Trung bình ${w.avgHr}, còn trận gần nhất là ${match.avgHr}.` : minutes ? `Mới ${minutes}.` : `Trung bình ${w.avgHr}, bằng ${percent(w.avgHr as number, peak as number)}% mức tối đa.`;
+  return [{ tone: "watch", text: `Còn nhẹ so với trận thật. ${why}` }];
 }
 
-function isMatchLike(w: Workout, peak: number | null, hard: number | null): boolean {
-  if (hard !== null) return hard >= MATCH_LIKE_MINUTES;
-  return peak !== null && w.maxHr !== null && w.maxHr >= peak * MATCH_SHARE;
+/** Whether a run was as hard as a match, or null when its numbers do not tell. */
+function isMatchLike(w: Workout, peak: number | null): boolean | null {
+  const enough = enoughHardMinutes(w);
+  if (enough !== null) return enough;
+  // The average, because a short burst is enough for a high peak.
+  return w.avgHr !== null && peak !== null ? w.avgHr >= peak * LOWEST_MATCH_SHARE : null;
 }
 
 export type RunPlan = {
@@ -181,14 +218,15 @@ export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level
   const peak = peakHr(workouts);
   const runs = workouts.filter((w) => w.session === "match_sim" && !isLightDay(w.day, cycle));
   const last = runs[0];
-  const lastWasHard = last ? isMatchLike(last, peak, hardMinutes(last)) : false;
-  const strained = (last?.effort ?? 0) >= 10;
+  const lastWasHard = last ? isMatchLike(last, limitFor(last, workouts.filter((w) => w !== last))) : false;
+  const felt = last?.effort ?? 0;
+  const strained = felt >= 10;
   const kind = lastWasHard ? RUN_KINDS[runs.length % RUN_KINDS.length] : "bursts";
 
   const speeds = believableSpeeds(runs);
   const best = Math.max(0, ...speeds.slice(0, RUN_KINDS.length));
   const tired = isShortRun(level);
-  const step = strained || cycle.light || tired || level === "steady" ? 0 : lastWasHard ? 0.5 : MAX_STEP;
+  const step = strained || cycle.light || tired || level === "steady" ? 0 : lastWasHard === false && felt < VERY_HARD ? MAX_STEP : 0.5;
   const planned = best > 0 ? roundHalf(best + step) : DEFAULT_FAST;
   const burst = planned - (tired ? 1 : 0);
   return {
@@ -208,7 +246,10 @@ export function planSimulation(workouts: readonly Workout[], cycle: Cycle, level
     if (last?.topSpeed && last.topSpeed > speeds[0]) return `Lần trước ghi ${formatSpeed(last.topSpeed)} km/h, cao bất thường nên chỉ tăng từng bước.`;
     if (kind === "long") return "Lần trước đã đủ nặng, lần này đổi sang quãng dài.";
     if (kind === "hill") return "Lần trước đã đủ nặng, lần này đổi sang chạy dốc.";
-    return lastWasHard ? "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h." : "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
+    if (lastWasHard) return "Lần trước đã đủ nặng, chỉ tăng 0,5 km/h.";
+    if (felt >= VERY_HARD) return "Lần trước bạn thấy rất nặng, chỉ tăng 0,5 km/h.";
+    if (lastWasHard === null) return "Chưa đủ số để biết lần trước nặng cỡ nào, chỉ tăng 0,5 km/h.";
+    return "Lần trước còn nhẹ so với trận thật, nên tăng 1 km/h.";
   }
 }
 
@@ -240,7 +281,7 @@ export function planEasy(workouts: readonly Workout[], cycle: Cycle): RunPlan {
   const [low, high] = heartBand(peak, EASY_BAND);
   return {
     title,
-    text: `Tính từ nhịp tim cao nhất của bạn (${peak}).`,
+    text: `Tính từ nhịp tim tối đa ước tính (${peak}).`,
     targets: [{ label: "Giữ nhịp tim", value: `${low}–${high}` }],
   };
 }
@@ -252,7 +293,7 @@ export function planFromMatch(workouts: readonly Workout[]): RunPlan | null {
   const band = (range: readonly [number, number]) => heartBand(peak, range).join("–");
   return {
     title: "Vùng nhịp tim của bạn",
-    text: `Tính từ nhịp tim cao nhất của bạn (${peak}).`,
+    text: `Tính từ nhịp tim tối đa ước tính (${peak}).`,
     targets: [
       { label: "Zone 2", value: band(EASY_BAND) },
       { label: "Chạy mô phỏng trận", value: band(MATCH_BAND) },

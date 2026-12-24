@@ -34,6 +34,8 @@ function run(day: string, numbers: Partial<Workout>): Workout {
 /** The first week of training, and the week given counted from it. */
 const START = "2026-11-02";
 const week = (number: number) => cycleOn(addDays(START, 7 * (number - 1)), START);
+/** A run that left the heart far below match intensity. */
+const EASY = { zone3Minutes: 0, zone4Minutes: 0, zone5Minutes: 0 };
 const FULL = { short: false, extra: 0, incline: 6 };
 const SHORT = { ...FULL, short: true };
 
@@ -107,14 +109,14 @@ describe("planning the next run", () => {
   });
 
   it("goes easier on a poor morning", () => {
-    const runs = [run("2026-11-10", { topSpeed: 9 })];
+    const runs = [run("2026-11-10", { topSpeed: 9, ...EASY })];
     expect(planSimulation(runs, week(1), "full").burst).toBe(10);
     expect(planSimulation(runs, week(1), "steady")).toMatchObject({ burst: 9, size: { short: false }, reason: "Hôm nay giữ tốc độ lần trước." });
     expect(planSimulation(runs, week(1), "reduced")).toMatchObject({ burst: 8, size: { short: true }, reason: "Sáng nay còn mệt: chậm hơn lần trước 1 km/h." });
   });
 
   it("does not take a speed at its word that is far above the ones before", () => {
-    const speeds = (...topSpeeds: number[]) => topSpeeds.map((topSpeed, index) => run(`2026-11-${10 + index}`, { topSpeed })).reverse();
+    const speeds = (...topSpeeds: number[]) => topSpeeds.map((topSpeed, index) => run(`2026-11-${10 + index}`, { topSpeed, ...EASY })).reverse();
     const odd = planSimulation(speeds(10.5, 11, 16.2), week(2));
     expect(odd).toMatchObject({ burst: 13, reason: "Lần trước ghi 16,2 km/h, cao bất thường nên chỉ tăng từng bước." });
     expect(planSimulation(speeds(10.5, 11.5, 12, 12.5), week(2))).toMatchObject({ burst: 13.5, reason: expect.stringContaining("nên tăng 1 km/h") });
@@ -136,6 +138,15 @@ describe("planning the next run", () => {
   it("holds the speed after a run to exhaustion", () => {
     expect(planSimulation([run("2026-11-10", { topSpeed: 11, effort: 10 })], week(2)).burst).toBe(11);
   });
+
+  it("adds only half a step after a run that felt very hard or left no numbers to judge it by", () => {
+    const after = (metrics: Parameters<typeof run>[1]) => planSimulation([run("2026-11-10", { topSpeed: 11, ...metrics })], week(2));
+    expect(after(EASY)).toMatchObject({ burst: 12, reason: expect.stringContaining("nên tăng 1 km/h") });
+    expect(after({ ...EASY, effort: 9 })).toMatchObject({ burst: 11.5, reason: expect.stringContaining("bạn thấy rất nặng") });
+    expect(after({})).toMatchObject({ kind: "bursts", burst: 11.5, reason: expect.stringContaining("Chưa đủ số") });
+    // Zones 3 and 4 are missing, not zero.
+    expect(after({ zone5Minutes: 4 })).toMatchObject({ burst: 11.5, reason: expect.stringContaining("Chưa đủ số") });
+  });
 });
 
 describe("a training cycle", () => {
@@ -147,7 +158,7 @@ describe("a training cycle", () => {
   });
 
   it("holds the speed in a light week and ignores that run afterwards", () => {
-    const build = run("2026-11-24", { topSpeed: 11 });
+    const build = run("2026-11-24", { topSpeed: 11, ...EASY });
     expect(planSimulation([build], week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true } });
     const light = run("2026-12-01", { topSpeed: 14 });
     expect(planSimulation([light, build], week(6))).toMatchObject({ burst: 12 });

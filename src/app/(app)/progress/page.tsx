@@ -21,7 +21,7 @@ import { listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
-import { countsPerSide, LOADS } from "@/lib/training/loads";
+import { LOADS } from "@/lib/training/loads";
 import { workingSets } from "@/lib/training/progression";
 import { formatActivity, formatLog } from "@/lib/training/results";
 
@@ -139,6 +139,10 @@ function Lift({ lift }: { lift: LiftHistory }) {
   const newest = [...lift.logs].reverse();
   const [first, latest] = [lift.trend[0], lift.trend[lift.trend.length - 1]];
   const change = latest.value - first.value;
+  const load = LOADS[lift.exercise];
+  const unit = load.kind === "weight" && load.hint.startsWith("mỗi") ? `kg ${load.hint}` : "kg";
+  // A day of long sets has no estimate, so the number can be older than the newest log.
+  const when = latest.day === newest[0].day ? "" : ` (${formatDayMonth(latest.day)})`;
   return (
     <details className="group">
       <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
@@ -153,7 +157,7 @@ function Lift({ lift }: { lift: LiftHistory }) {
       <div className="flex flex-col gap-2 pb-3 text-sm">
         {lift.basis === "amount" ? null : (
           <p>
-            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(latest.value)} {countsPerSide(LOADS[lift.exercise]) ? "kg mỗi bên" : "kg"}
+            {lift.basis === "max" ? "Ước tính nâng được tối đa một lần khoảng" : "Mức nặng nhất buổi gần nhất:"} {number.format(latest.value)} {unit}{when}
             {change === 0 ? "" : `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg từ ${formatDayMonth(first.day)}`}.
           </p>
         )}
