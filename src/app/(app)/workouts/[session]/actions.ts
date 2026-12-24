@@ -9,6 +9,7 @@ import { markTrained, saveLog } from "@/lib/training-log";
 import { EXERCISE_IDS, type ExerciseId } from "@/lib/training/exercises";
 import { countsPerSide, LOADS } from "@/lib/training/loads";
 import { MAX_SETS } from "@/lib/training/progression";
+import type { SaveResult } from "@/lib/training/set-queue";
 
 const setsSchema = z.object({
   day: z.string().refine(isIsoDay),
@@ -32,15 +33,17 @@ const setsSchema = z.object({
 export type SetsInput = z.input<typeof setsSchema>;
 
 /** Saves the finished sets of one exercise. Called after every set, so it takes all of them each time. */
-export async function saveSets(input: SetsInput): Promise<{ ok: boolean }> {
+export async function saveSets(input: SetsInput): Promise<SaveResult> {
   await requireOwner();
   const parsed = setsSchema.safeParse(input);
   const now = today();
-  if (!parsed.success || parsed.data.day > now) return { ok: false };
+  if (!parsed.success || parsed.data.day > now) return { ok: false, reason: "invalid" };
 
   const { day, session, exercise, perSide, sets, rir } = parsed.data;
+  const load = LOADS[exercise];
   // A page left open since before the exercise changed would save the old meaning.
-  if (perSide !== countsPerSide(LOADS[exercise])) return { ok: false };
+  if (perSide !== countsPerSide(load)) return { ok: false, reason: "outdated" };
+  if (load.kind === "weight" && sets.some((set) => set.kg === null)) return { ok: false, reason: "invalid" };
   await saveLog({ day, session, exercise, sets, rir });
   if (sets.some((set) => !set.warmup)) await markTrained(day, session, now);
   revalidatePath("/", "layout");

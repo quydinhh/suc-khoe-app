@@ -10,6 +10,7 @@ import { Card, Field, FormError, PrimaryButton, TextInput } from "@/components/u
 import {
   ACTIVITY_FIELDS,
   CARDIO_SESSIONS,
+  EDITED_FIELD,
   EFFORTS,
   isCardioSession,
   type ActivityFormValues,
@@ -34,6 +35,7 @@ export function ActivityForm({
   initial,
   review = [],
   source,
+  edited,
   maxDay,
   onLeave,
 }: {
@@ -41,6 +43,8 @@ export function ActivityForm({
   /** Fields the picture reader was not sure about. */
   review?: readonly (ActivityKey | "day")[];
   source: "manual" | "screenshot";
+  /** The saved activity this form corrects, from `activityId`. */
+  edited?: string;
   maxDay: string;
   /** Called when the owner moves on after saving. */
   onLeave?: () => void;
@@ -97,6 +101,7 @@ export function ActivityForm({
     <Card>
       <form action={formAction} onSubmit={submit} className="flex flex-col gap-4">
         <input type="hidden" name="source" value={source} />
+        {edited ? <input type="hidden" name={EDITED_FIELD} value={edited} /> : null}
 
         <div className="flex items-center gap-3">
           <SessionIcon session={session} />

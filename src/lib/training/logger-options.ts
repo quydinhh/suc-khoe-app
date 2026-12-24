@@ -18,6 +18,8 @@ export type LoggerOption = {
   kg: number | null;
   amount: number;
   last: string | null;
+  /** The heaviest main set of last time. */
+  lastKg: number | null;
   /** Warm-up sets were logged last time, so they are proposed again. */
   warmsUp: boolean;
   saved: { sets: readonly LoggedSet[]; rir: number | null } | null;
@@ -58,6 +60,7 @@ export function loggerSetup(item: Prescription, { history, logged, ...rest }: Lo
       kg: suggestion.kg,
       amount: suggestion.amount,
       last: last ? formatSets(last.sets, load) : null,
+      lastKg: last ? last.sets.reduce<number | null>((heaviest, { kg }) => (kg !== null && (heaviest === null || kg > heaviest) ? kg : heaviest), null) : null,
       warmsUp: history.find((log) => log.exercise === id)?.sets.some((set) => set.warmup) ?? false,
       saved: saved ? { sets: saved.sets, rir: saved.rir } : null,
     };

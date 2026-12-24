@@ -1,17 +1,14 @@
 "use client";
 
-import { createContext, use, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import type { ExerciseId } from "@/lib/training/exercises";
-import type { LoggerOption, LoggerSetup } from "@/lib/training/logger-options";
-import { countsPerSide, platesPerSide } from "@/lib/training/loads";
-import { formatKg, MAX_SETS, restsTaken, warmupSets } from "@/lib/training/progression";
+import { createContext, use, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { startRest, stopRest } from "@/lib/rest-timer";
 import { unlockSound } from "@/lib/sound";
-import { saveSets, type SetsInput } from "./actions";
-
-/** A row of the set table. `done` rows are saved; the others are only proposals. */
-type Row = { kg: string; amount: string; done: boolean; at: string | null; warmup: boolean };
-type Entry = { rows: Row[]; rir: number | null };
+import type { ExerciseId } from "@/lib/training/exercises";
+import { countsPerSide, platesPerSide } from "@/lib/training/loads";
+import type { LoggerSetup } from "@/lib/training/logger-options";
+import { formatKg, MAX_SETS, restsTaken } from "@/lib/training/progression";
+import { dropUnsent, saveSetsSoon, useUnsent, type SetsToSave } from "@/lib/training/set-queue";
+import { brokenRow, finishedSets, firstEntry, oddWeight, rowName, rowProblem, toText, toValue, unitOf, warmupRows, type Entry, type Row } from "@/lib/training/set-rows";
 
 type Entries = Partial<Record<ExerciseId, Entry>>;
 
@@ -25,33 +22,8 @@ export function SetEntries({ children }: { children: ReactNode }) {
   return <EntriesContext value={useState<Entries>({})}>{children}</EntriesContext>;
 }
 
-const toText = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
-
-function toValue(text: string): number | null {
-  const value = Number(text.trim().replace(",", "."));
-  return text.trim() === "" || !Number.isFinite(value) ? null : value;
-}
-
-function warmupRows(kg: number | null, option: LoggerOption): Row[] {
-  return warmupSets(kg, option.load).map((set) => ({ kg: toText(set.kg), amount: toText(set.amount), done: false, at: null, warmup: true }));
-}
-
-function firstEntry(option: LoggerOption): Entry {
-  const saved = (option.saved?.sets ?? []).map((set): Row => ({ kg: toText(set.kg), amount: toText(set.amount), done: true, at: set.at, warmup: set.warmup ?? false }));
-  const main = saved.filter((row) => !row.warmup);
-  const warmedUp = saved.length - main.length;
-  const warmups = main.length === 0 && (option.warmsUp || warmedUp > 0) ? warmupRows(option.kg, option).slice(warmedUp) : [];
-  const kg = main.at(-1)?.kg ?? toText(option.kg);
-  const open = Array.from({ length: Math.max(0, option.sets - main.length) }, (): Row => ({ kg, amount: toText(option.amount), done: false, at: null, warmup: false }));
-  return { rows: [...saved, ...warmups, ...open], rir: option.saved?.rir ?? null };
-}
-
-/** "Hiệp 2" or "Khởi động 1": warm-up and main sets are counted apart. */
-function rowName(rows: readonly Row[], index: number): string {
-  const { warmup } = rows[index];
-  const number = rows.slice(0, index + 1).filter((row) => row.warmup === warmup).length;
-  return `${warmup ? "Khởi động" : "Hiệp"} ${number}`;
-}
+/** The pause after typing before a finished set is sent again. */
+const TYPING_MS = 600;
 
 /** Warm-up sets need no more than a minute or so. */
 const WARMUP_REST = [45, 60] as const;
@@ -72,7 +44,7 @@ export function SetLogger({
   live,
 }: {
   day: string;
-  session: SetsInput["session"];
+  session: SetsToSave["session"];
   /** Logging as it happens, rather than filling in an earlier day. */
   live: boolean;
 } & LoggerSetup) {
@@ -80,65 +52,60 @@ export function SetLogger({
   const shared = use(EntriesContext);
   if (!shared) throw new Error("SetLogger needs a SetEntries parent");
   const [entries, setEntries] = shared;
-  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
-  const [problem, setProblem] = useState<string | null>(null);
-  const lastSave = useRef(0);
-  const delayed = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** A set that was ticked off before its numbers were right. */
+  const [problem, setProblem] = useState<{ index: number; text: string } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [touched, setTouched] = useState(false);
   const selectId = useId();
 
   const option = options.find((candidate) => candidate.id === chosen) ?? options[0];
-  const entry = entries[option.id] ?? firstEntry(option);
+  const { load } = option;
+  // What waits on the phone is newer than what the server had when it sent this page.
+  const unsent = useUnsent().find((sets) => sets.day === day && sets.exercise === option.id);
+  const [kept, setKept] = useState(unsent);
+  if (unsent && unsent !== kept) setKept(unsent);
+  const newest = unsent ?? (kept?.exercise === option.id ? kept : null) ?? option.saved;
+
+  const entry = entries[option.id] ?? firstEntry({ ...option, saved: newest });
   const { rows, rir } = entry;
-  const weighted = option.load.kind === "weight";
-  const unit = option.load.kind === "hold" ? "giây" : "lần";
+  const weighted = load.kind === "weight";
+  const unit = unitOf(load);
   const mainRows = rows.filter((row) => !row.warmup);
   const allDone = mainRows.length > 0 && mainRows.every((row) => row.done);
+  const last = rows.length - 1;
 
-  async function save(next: Entry) {
-    clearTimeout(delayed.current);
-    const ticket = ++lastSave.current;
-    setStatus("saving");
-    let ok = false;
-    try {
-      const sets = next.rows.flatMap((row) => {
-        const amount = toValue(row.amount);
-        if (!row.done || amount === null) return [];
-        return [{ kg: weighted ? toValue(row.kg) : null, amount, at: row.at, ...(row.warmup ? { warmup: true as const } : {}) }];
-      });
-      ({ ok } = await saveSets({ day, session, exercise: option.id, perSide: countsPerSide(option.load), sets, rir: sets.length > 0 ? next.rir : null }));
-    } catch (error) {
-      console.error("Saving sets failed", error);
-    }
-    // A later save has the newer sets, so only its outcome counts.
-    if (ticket === lastSave.current) setStatus(ok ? "saved" : "failed");
-  }
-
-  function update(next: Entry) {
+  function update(next: Entry): Entry {
     setEntries((current) => ({ ...current, [option.id]: next }));
+    setDeleting(false);
     return next;
   }
 
-  /** What is wrong with a row, or null when it can be saved. */
-  function check(row: Row): string | null {
-    const kg = toValue(row.kg);
-    const amount = toValue(row.amount);
-    if (weighted && (kg === null || kg < 0 || kg > 500 || kg % 0.25 !== 0)) return "Nhập số kí của hiệp này trước đã.";
-    if (amount === null || !Number.isInteger(amount) || amount < 1 || amount > 600) return `Nhập số ${unit} của hiệp này trước đã.`;
-    return null;
+  /** Every way of saving ends here, so a finished set is never sent with a number missing. */
+  function save(next: Entry, delay = 0) {
+    if (brokenRow(next.rows, load) !== null) return;
+    const sets = finishedSets(next.rows, load);
+    saveSetsSoon({ day, session, exercise: option.id, perSide: countsPerSide(load), sets, rir: sets.length > 0 ? next.rir : null }, delay);
+    setTouched(true);
+  }
+
+  /** Points out the first of the given rows that cannot be saved. */
+  function isBlocked(indexes: readonly number[]): boolean {
+    const index = indexes.find((candidate) => rowProblem(rows[candidate], load) !== null);
+    setProblem(index === undefined ? null : { index, text: rowProblem(rows[index], load) ?? "" });
+    return index !== undefined;
   }
 
   function toggle(index: number) {
     const row = rows[index];
-    const wrong = row.done ? null : check(row);
-    setProblem(wrong);
-    if (wrong) return;
+    const others = rows.flatMap((other, i) => (other.done && i !== index ? [i] : []));
+    if (isBlocked(row.done ? others : [index, ...others])) return;
 
     const done = !row.done;
     const next = update({
       ...entry,
       rows: rows.map((other, i) => (i === index ? { ...other, done, at: done && live ? new Date().toISOString() : null } : other)),
     });
-    void save(next);
+    save(next);
     if (!live) return;
     if (done) {
       unlockSound();
@@ -154,10 +121,8 @@ export function SetLogger({
   }
 
   function finishAll() {
-    const wrong = rows.map((row) => (row.done ? null : check(row))).find((message) => message !== null) ?? null;
-    setProblem(wrong);
-    if (wrong) return;
-    void save(update({ ...entry, rows: rows.map((row) => ({ ...row, done: true })) }));
+    if (isBlocked(rows.map((_, index) => index))) return;
+    save(update({ ...entry, rows: rows.map((row) => ({ ...row, done: true })) }));
   }
 
   function edit(index: number, field: "kg" | "amount", value: string) {
@@ -170,27 +135,47 @@ export function SetLogger({
         return field === "kg" && !rows[index].warmup && i > index && !row.done && !row.warmup ? { ...row, kg: value } : row;
       }),
     });
-    if (!next.rows[index].done || check(next.rows[index])) return;
-    clearTimeout(delayed.current);
-    delayed.current = setTimeout(() => void save(next), 600);
+    if (next.rows[index].done) save(next, TYPING_MS);
   }
 
-  function changeRowCount(delta: 1 | -1) {
-    const last = rows.at(-1);
-    const next = update({
+  function addRow() {
+    const above = rows.at(-1);
+    update({
       ...entry,
-      rows: delta === 1 ? [...rows, { kg: last?.kg ?? toText(option.kg), amount: last?.amount ?? toText(option.amount), done: false, at: null, warmup: false }] : rows.slice(0, -1),
+      rows: [...rows, { kg: above?.kg ?? toText(option.kg), amount: above?.amount ?? toText(option.amount), done: false, at: null, warmup: false }],
     });
-    if (last?.done && delta === -1) void save(next);
+  }
+
+  function removeRow() {
+    if (rows[last].done && !deleting) {
+      setDeleting(true);
+      return;
+    }
+    setProblem(null);
+    const next = update({ ...entry, rows: rows.slice(0, -1) });
+    if (rows[last].done) save(next);
   }
 
   function addWarmup() {
-    update({ ...entry, rows: [...warmupRows(toValue(mainRows[0]?.kg ?? "") ?? option.kg, option), ...rows].slice(0, MAX_SETS) });
+    update({ ...entry, rows: [...warmupRows(toValue(mainRows[0]?.kg ?? "") ?? option.kg, load), ...rows].slice(0, MAX_SETS) });
   }
 
   function switchKind(index: number) {
     const next = update({ ...entry, rows: rows.map((row, i) => (i === index ? { ...row, warmup: !row.warmup } : row)) });
-    if (rows[index].done) void save(next);
+    if (rows[index].done) save(next);
+  }
+
+  /** Gives up what the server refused and shows what it has. */
+  function discard() {
+    dropUnsent({ day, exercise: option.id });
+    setKept(undefined);
+    setEntries((current) => ({ ...current, [option.id]: undefined }));
+  }
+
+  /** Finished sets are checked while typing, the others once they are ticked off. */
+  function problemOf(row: Row, index: number): string | null {
+    if (row.done) return rowProblem(row, load);
+    return problem?.index === index ? problem.text : null;
   }
 
   const rests = restsTaken(rows.map((row) => ({ kg: null, amount: 0, at: row.done ? row.at : null })));
@@ -205,7 +190,8 @@ export function SetLogger({
             value={option.id}
             onChange={(event) => {
               setProblem(null);
-              setStatus("idle");
+              setDeleting(false);
+              setTouched(false);
               setChosen(event.target.value as ExerciseId);
             }}
             className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 font-medium"
@@ -231,7 +217,7 @@ export function SetLogger({
       <div className="flex flex-col gap-2">
         <div className="grid grid-cols-[2rem_1.2fr_1fr_3rem] gap-2 text-xs text-muted">
           <span />
-          <span className="text-center">{weighted && option.load.kind === "weight" ? `kg (${option.load.hint})` : ""}</span>
+          <span className="text-center">{load.kind === "weight" ? `kg (${load.hint})` : ""}</span>
           <span className="text-center">{unit}</span>
           <span className="text-center">Xong</span>
         </div>
@@ -250,15 +236,15 @@ export function SetLogger({
               ) : (
                 <span className="text-center text-sm font-semibold text-muted">{index + 1}</span>
               )}
-              {weighted && option.load.kind === "weight" ? (
-                <Stepper label={`${rowName(rows, index)}, số kí`} value={row.kg} step={option.load.grain} onChange={(value) => edit(index, "kg", value)} />
+              {load.kind === "weight" ? (
+                <Stepper label={`${rowName(rows, index)}, số kí`} value={row.kg} step={load.grain} onChange={(value) => edit(index, "kg", value)} />
               ) : (
                 <span className="text-center text-sm text-muted">Không tạ</span>
               )}
               <Stepper
                 label={`${rowName(rows, index)}, số ${unit}`}
                 value={row.amount}
-                step={option.load.kind === "hold" ? 5 : 1}
+                step={load.kind === "hold" ? 5 : 1}
                 onChange={(value) => edit(index, "amount", value)}
               />
               <button
@@ -275,25 +261,21 @@ export function SetLogger({
                 </svg>
               </button>
             </div>
-            <RowNote side={row.kg === rows[index - 1]?.kg ? null : platesPerSide(toValue(row.kg), option.load)} rest={rests[index]} />
+            <RowNote side={row.kg === rows[index - 1]?.kg ? null : platesPerSide(toValue(row.kg), load)} rest={rests[index]} />
+            <RowProblem text={problemOf(row, index)} />
+            {row.kg === rows[index - 1]?.kg && rows[index - 1].done ? null : <RowQuestion text={oddWeight(row, option, load)} />}
           </div>
         ))}
       </div>
 
-      {problem ? (
-        <p role="alert" className="text-sm text-danger">
-          {problem}
-        </p>
-      ) : null}
-
       <div className="flex flex-wrap gap-2">
         {weighted && rows.every((row) => !row.warmup && !row.done) ? <SmallButton onClick={addWarmup}>Thêm khởi động</SmallButton> : null}
-        {rows.length < MAX_SETS ? <SmallButton onClick={() => changeRowCount(1)}>Thêm hiệp</SmallButton> : null}
-        {rows.length > 1 ? <SmallButton onClick={() => changeRowCount(-1)}>Bớt hiệp</SmallButton> : null}
+        {rows.length < MAX_SETS ? <SmallButton onClick={addRow}>Thêm hiệp</SmallButton> : null}
+        {rows.length > 1 ? <SmallButton onClick={removeRow}>{deleting ? `Xóa ${rowName(rows, last).toLowerCase()}?` : "Bớt hiệp"}</SmallButton> : null}
         {allDone || live ? null : <SmallButton onClick={finishAll}>Xong cả bài</SmallButton>}
       </div>
 
-      {allDone && option.load.kind !== "hold" ? (
+      {allDone && load.kind !== "hold" ? (
         <fieldset>
           <legend className="mb-2 text-sm font-medium">Hiệp cuối còn làm thêm được mấy lần nữa?</legend>
           <div className="grid grid-cols-5 gap-2">
@@ -302,7 +284,7 @@ export function SetLogger({
                 key={label}
                 type="button"
                 aria-pressed={rir === value}
-                onClick={() => void save(update({ ...entry, rir: value }))}
+                onClick={() => save(update({ ...entry, rir: value }))}
                 className={`h-11 rounded-xl border text-sm font-semibold ${rir === value ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"}`}
               >
                 {label}
@@ -313,15 +295,38 @@ export function SetLogger({
       ) : null}
 
       <div role="status" className="text-xs empty:hidden">
-        {status === "saving" ? <span className="text-muted">Đang lưu…</span> : status === "saved" ? <span className="text-accent">Đã lưu</span> : null}
+        {unsent?.state === "sending" ? (
+          <span className="text-muted">Đang lưu…</span>
+        ) : unsent?.state === "waiting" ? (
+          <span className="text-intense">Đã cất trong máy, có mạng sẽ tự gửi.</span>
+        ) : touched && !unsent && brokenRow(rows, load) === null ? (
+          <span className="text-accent">Đã lưu</span>
+        ) : null}
       </div>
-      {status === "failed" ? (
-        <div role="alert" className="flex items-center justify-between gap-3 text-sm text-danger">
-          Chưa lưu được. Kiểm tra mạng rồi thử lại.
-          <SmallButton onClick={() => void save(entry)}>Lưu lại</SmallButton>
+      {unsent?.state === "invalid" || unsent?.state === "outdated" ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+          <p className="basis-full">{unsent.state === "outdated" ? "Cách ghi số kí của bài này đã đổi. Bỏ rồi ghi lại nhé." : "Máy chủ không nhận các hiệp này. Xem lại số rồi gửi lại."}</p>
+          {unsent.state === "invalid" ? <SmallButton onClick={() => save(entry)}>Gửi lại</SmallButton> : null}
+          <SmallButton onClick={discard}>Bỏ</SmallButton>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function RowProblem({ text }: { text: string | null }) {
+  return text === null ? null : (
+    <p role="alert" className="pt-0.5 pl-10 text-sm text-danger">
+      {text}
+    </p>
+  );
+}
+
+function RowQuestion({ text }: { text: string | null }) {
+  return text === null ? null : (
+    <p role="status" className="pt-0.5 pl-10 text-sm text-intense">
+      {text}
+    </p>
   );
 }
 

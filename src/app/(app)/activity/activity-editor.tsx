@@ -12,10 +12,12 @@ import { InboxActivities, type SessionsByDay } from "./inbox-activities";
 /** Matches and runs from pictures, or typed in when there is no picture. */
 export function ActivityEditor({
   initial,
+  edited,
   sessions,
   maxDay,
 }: {
   initial: ActivityFormValues;
+  edited?: string;
   sessions: SessionsByDay;
   maxDay: string;
 }) {
@@ -41,7 +43,7 @@ export function ActivityEditor({
           }}
         />
       </Card>
-      <ActivityForm initial={initial} source="manual" maxDay={maxDay} />
+      <ActivityForm initial={initial} edited={edited} source="manual" maxDay={maxDay} />
     </>
   );
 }

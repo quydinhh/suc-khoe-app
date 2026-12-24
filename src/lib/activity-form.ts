@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isIsoDay } from "@/lib/dates";
-import type { Session } from "@/lib/plan/sessions";
+import { sessionInText, type Session } from "@/lib/plan/sessions";
 
 /** Sessions recorded by the watch rather than set by set. */
 export const CARDIO_SESSIONS = ["football", "match_sim", "zone2"] as const satisfies readonly Session[];
@@ -143,6 +143,29 @@ export function activityDoubts(activity: ActivityMetrics): string[] {
     doubts.push(`Calo hoạt động ${displayNumber(activeCalories)} lớn hơn tổng calo ${displayNumber(calories)}.`);
   }
   return doubts;
+}
+
+/** Marks a form that corrects a saved activity, so saving it again does not ask. */
+export const EDITED_FIELD = "edited";
+export const activityId = ({ day, session }: Pick<ActivityInput, "day" | "session">) => `${day} ${session}`;
+
+type SavedActivity = Pick<ActivityInput, "startTime" | "durationMinutes">;
+
+/** A day keeps one activity of each kind. The same start means the same one, for example its picture sent twice. */
+export function isSameActivity(input: SavedActivity, saved: SavedActivity): boolean {
+  return input.startTime !== null && input.startTime === (saved.startTime?.slice(0, 5) ?? null);
+}
+
+/** Asks before another match or run of the day would be lost. */
+export function replacementDoubt(session: CardioSession, saved: SavedActivity): string {
+  const details = [saved.durationMinutes === null ? null : `${saved.durationMinutes} phút`, saved.startTime === null ? null : `lúc ${saved.startTime.slice(0, 5)}`];
+  return `Ngày này đã có buổi ${[sessionInText(session), ...details].filter(Boolean).join(" ")}. Lưu là thay buổi đó.`;
+}
+
+/** A second picture of an activity may show less of it. What was known stays. */
+export function fillGaps(input: ActivityInput, saved: ActivityMetrics & Pick<ActivityInput, "effort">): ActivityInput {
+  const metrics = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, input[key] ?? saved[key]])) as ActivityMetrics;
+  return { ...input, ...metrics, effort: input.effort ?? saved.effort };
 }
 
 /** Input values for a form that starts out from a saved activity or a screenshot. */

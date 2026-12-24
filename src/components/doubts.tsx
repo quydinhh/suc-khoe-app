@@ -16,7 +16,7 @@ export function Doubts({ messages }: { messages: readonly string[] }) {
       {messages.map((message) => (
         <p key={message}>{message}</p>
       ))}
-      <p className="mt-1 font-medium">Sửa lại số, hoặc bấm “Vẫn lưu” nếu đồng hồ ghi đúng như vậy.</p>
+      <p className="mt-1 font-medium">Sửa lại, hoặc bấm “Vẫn lưu” nếu đúng như vậy.</p>
       <input type="hidden" name={CONFIRMED_FIELD} value={key} />
     </div>
   );

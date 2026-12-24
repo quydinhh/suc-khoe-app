@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityDoubts, activityFormValues, parseActivityForm } from "./activity-form";
+import { activityDoubts, activityFormValues, fillGaps, isSameActivity, parseActivityForm, replacementDoubt, type ActivityInput } from "./activity-form";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -57,5 +57,32 @@ describe("parseActivityForm", () => {
     expect(values).toMatchObject({ distanceKm: "5,2", topSpeed: "8", startTime: "18:30", effort: "7", avgHr: "" });
     const parsed = parseActivityForm(form(values));
     expect(parsed.ok && parsed.value).toMatchObject({ session: "match_sim", distanceKm: 5.2, topSpeed: 8, effort: 7 });
+  });
+});
+
+describe("a second activity on one day", () => {
+  const input = (values: Record<string, string>): ActivityInput => {
+    const parsed = parseActivityForm(form(values));
+    if (!parsed.ok) throw new Error(parsed.errors.join());
+    return parsed.value;
+  };
+  const saved = input({ startTime: "18:00", durationMinutes: "70", avgHr: "150", effort: "7" });
+
+  it("is the same one only when it started at the same time", () => {
+    expect(isSameActivity(input({ startTime: "18:00", durationMinutes: "70" }), saved)).toBe(true);
+    // The database hands times back with seconds.
+    expect(isSameActivity(input({ startTime: "18:00", durationMinutes: "70" }), { ...saved, startTime: "18:00:00" })).toBe(true);
+    expect(isSameActivity(input({ startTime: "20:30", durationMinutes: "70" }), saved)).toBe(false);
+    expect(isSameActivity(input({ durationMinutes: "70" }), { ...saved, startTime: null })).toBe(false);
+  });
+
+  it("names what would be lost", () => {
+    expect(replacementDoubt("football", saved)).toMatch(/ 70 phút lúc 18:00\. Lưu là thay buổi đó\.$/);
+    expect(replacementDoubt("football", { startTime: null, durationMinutes: null })).not.toMatch(/null|undefined/);
+  });
+
+  it("keeps what an earlier picture showed", () => {
+    const again = input({ startTime: "18:00", durationMinutes: "71", source: "screenshot" });
+    expect(fillGaps(again, saved)).toMatchObject({ durationMinutes: 71, avgHr: 150, effort: 7, source: "screenshot" });
   });
 });

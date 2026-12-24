@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { activityFormValues, isCardioSession } from "@/lib/activity-form";
+import { activityFormValues, activityId, isCardioSession } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
@@ -33,6 +33,7 @@ async function ActivityContent({ searchParams }: Pick<PageProps<"/activity">, "s
     <ActivityEditor
       key={`${day}:${session}:${saved ? saved.updatedAt.getTime() : "new"}`}
       initial={activityFormValues({ day, session, startTime: saved?.startTime, effort: saved?.effort }, saved ?? {})}
+      edited={saved ? activityId({ day, session }) : undefined}
       sessions={sessions}
       maxDay={maxDay}
     />

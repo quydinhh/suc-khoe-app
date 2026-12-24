@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { activityDoubts, parseActivityForm } from "@/lib/activity-form";
+import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, parseActivityForm, replacementDoubt } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
 import { today } from "@/lib/today";
@@ -24,10 +24,15 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   const { day, session } = parsed.value;
   const now = today();
   if (day > now) return { errors: ["Không thể nhập cho ngày trong tương lai."], doubts: [], saved: null };
+
+  const existing = await getActivity(day, session);
+  const isSame = existing !== undefined && isSameActivity(parsed.value, existing);
+  const isEdit = formData.get(EDITED_FIELD) === activityId(parsed.value);
   const doubts = activityDoubts(parsed.value);
+  if (existing && !isSame && !isEdit) doubts.push(replacementDoubt(session, existing));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
-  await saveActivity(parsed.value);
+  await saveActivity(isSame && parsed.value.source === "screenshot" ? fillGaps(parsed.value, existing) : parsed.value);
   await markTrained(day, session, now);
 
   const href = `/workouts/${session}?day=${day}`;
