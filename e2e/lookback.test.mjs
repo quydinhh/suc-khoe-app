@@ -28,3 +28,9 @@ test("runs that get faster and matches that cover more ground show as progress",
   assert.match(shown, /Tốc độ nhanh nhất khi chạy mô phỏng 15,5 km\/h Tăng 1,5 km\/h từ /);
   assert.match(shown, /Quãng đường mỗi phút trong trận \d+ m Tăng \d+ m/);
 });
+
+test("bedtimes on both sides of midnight are close together", async () => {
+  for (let ago = 1; ago <= 8; ago += 1) await app.sql("insert into daily_checkins (day, bed_time) values ($1, $2)", [day(-ago), ago % 2 ? "23:40" : "00:20"]);
+  await app.open(page, "/progress");
+  assert.match(await text(), /Giờ đi ngủ 00:00 Thường lệch 21 phút/);
+});

@@ -72,6 +72,30 @@ export function measureTrend(known: readonly Point[], today: string, weeks: numb
   return summarize(points, weeks > TREND_RANGES[0].weeks ? weekly(points, today) : points);
 }
 
+const DAY_MINUTES = 24 * 60;
+/** Nobody goes to bed for the night around noon, so counting from there keeps 23:50 and 00:10 close together. */
+const NOON = DAY_MINUTES / 2;
+
+/** "23:40:00" as minutes since noon. */
+export function minutesSinceNoon(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number);
+  return (hours * 60 + minutes + NOON) % DAY_MINUTES;
+}
+
+/** "23:40" for minutes since noon. */
+export function formatSinceNoon(value: number): string {
+  const minutes = (Math.round(value) + NOON) % DAY_MINUTES;
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** How far a value of `known` usually is from their average (one standard deviation), null while there are too few. */
+export function spreadOf(known: readonly Point[], today: string, weeks: number): number | null {
+  const values = inRange(known, today, weeks).map(({ value }) => value);
+  if (values.length < MIN_VALUES) return null;
+  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
+}
+
 function inRange(points: readonly Point[], today: string, weeks: number): Point[] {
   return points.filter(({ day }) => day <= today && daysBetween(day, today) < weeks * DAYS_IN_WEEK);
 }

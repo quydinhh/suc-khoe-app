@@ -35,10 +35,13 @@ import {
   formatMinutes,
   formatMs,
   formatSessions,
+  formatSinceNoon,
   LONGEST_RANGE,
   measureTrend,
+  minutesSinceNoon,
   sessionsPerWeek,
   sessionTrend,
+  spreadOf,
   TREND_RANGES,
   type Point,
 } from "@/lib/trends";
@@ -114,6 +117,16 @@ const MEASURES = [
   { label: "HRV", read: (row: DailyCheckin) => row.hrvMs, format: formatMs },
 ];
 
+/** How regular the nights start says more than whether they start later. */
+function bedtimeRow(known: readonly Point[], day: string, weeks: number): TrendRow {
+  const label = "Giờ đi ngủ";
+  const trend = measureTrend(known, day, weeks);
+  const spread = spreadOf(known, day, weeks);
+  if (!trend || spread === null) return { label, value: "–", note: `Cần thêm ${daysMissing(known, day, weeks)} sáng có số`, line: [] };
+  // Two hours high, or a few minutes would look like a bad week.
+  return { label, value: formatSinceNoon(trend.average), note: `Thường lệch ${formatMinutes(spread)}`, line: trend.line, minSpan: 120 / Math.max(...trend.line.map(({ value }) => value)) };
+}
+
 function Trends({ day, checkins, perWeek }: { day: string; checkins: readonly DailyCheckin[]; perWeek: readonly Point[] }) {
   const measures = MEASURES.map((measure) => ({
     ...measure,
@@ -122,6 +135,7 @@ function Trends({ day, checkins, perWeek }: { day: string; checkins: readonly Da
       return value === null ? [] : [{ day: row.day, value }];
     }),
   }));
+  const bedtimes = checkins.flatMap((row) => (row.bedTime === null ? [] : [{ day: row.day, value: minutesSinceNoon(row.bedTime) }]));
   const ranges: TrendRange[] = TREND_RANGES.map(({ weeks, label }) => {
     const training = sessionTrend(perWeek.slice(-weeks));
     const rows: TrendRow[] = [
@@ -142,6 +156,7 @@ function Trends({ day, checkins, perWeek }: { day: string; checkins: readonly Da
           line: trend?.line ?? [],
         };
       }),
+      bedtimeRow(bedtimes, day, weeks),
     ];
     const first = measures.flatMap(({ known }) => known.slice(0, 1).map((point) => point.day)).sort()[0];
     const short = first !== undefined && first > addDays(day, (1 - weeks) * DAYS_IN_WEEK);

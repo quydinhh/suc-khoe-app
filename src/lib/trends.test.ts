@@ -11,9 +11,12 @@ import {
   formatChange,
   formatMinutes,
   formatSessions,
+  formatSinceNoon,
   measureTrend,
+  minutesSinceNoon,
   sessionsPerWeek,
   sessionTrend,
+  spreadOf,
   type Point,
 } from "./trends";
 
@@ -109,6 +112,21 @@ describe("sessions in a week", () => {
   it("says nothing before there is a whole week, and no direction from a few", () => {
     expect(sessionTrend([])).toBeNull();
     expect(sessionTrend([{ day: "2026-11-02", value: 4 }, { day: "2026-11-09", value: 1 }])).toMatchObject({ average: 2.5, change: null });
+  });
+});
+
+describe("bedtime", () => {
+  it("keeps both sides of midnight together", () => {
+    expect(["12:00", "23:50", "00:10", "11:59"].map(minutesSinceNoon)).toEqual([0, 710, 730, 1439]);
+    expect([0, 710, 730, 1439.6].map(formatSinceNoon)).toEqual(["12:00", "23:50", "00:10", "12:00"]);
+    const known = series(8, (ago) => minutesSinceNoon(ago % 2 === 0 ? "23:40:00" : "00:20:00"));
+    expect(formatSinceNoon(measureTrend(known, TODAY, 4)!.average)).toBe("00:00");
+    expect(spreadOf(known, TODAY, 4)).toBeCloseTo(21.4, 1);
+  });
+
+  it("needs a week of nights", () => {
+    expect(spreadOf(series(6, () => 700), TODAY, 4)).toBeNull();
+    expect(spreadOf(series(7, () => 700), TODAY, 4)).toBe(0);
   });
 });
 
