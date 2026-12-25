@@ -10,6 +10,7 @@ const STATUS: DayStatus = {
   busy: false,
   done: false,
   recorded: false,
+  replaced: false,
   week: { done: 0, planned: 5, extra: 0 },
   backupDue: false,
 };
@@ -42,6 +43,7 @@ describe("dueReminders", () => {
     expect(evening({})).toBe("Hôm nay bạn tập chưa?");
     expect(evening({ done: true })).toBe("Ghi lại Strength A");
     expect(evening({ done: true, session: "football" })).toBe("Gửi ảnh đá banh");
+    expect(evening({ session: "football", replaced: true, checkedIn: true })).toBeUndefined();
     expect(evening({ session: "rest" })).toBe("Hôm nay chưa có số liệu");
     expect(evening({ session: "rest", checkedIn: true })).toBeUndefined();
   });

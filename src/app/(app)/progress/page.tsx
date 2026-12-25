@@ -64,7 +64,7 @@ async function Progress() {
   const current = weekStats(days, logs, activities);
   const previous = lastWeek.length > 0 ? weekStats(lastWeek, logs, activities) : null;
   // The first week was planned from Monday on, whatever day the app was set up.
-  const verdict = weekVerdict(days.filter((row) => row.done || row.day >= firstDay), day);
+  const verdict = weekVerdict(days.filter((row) => row.done || row.day >= firstDay), day, activities);
 
   return (
     <>

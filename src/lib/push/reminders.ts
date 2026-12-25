@@ -26,6 +26,8 @@ export type DayStatus = {
   done: boolean;
   /** Sets were logged or a workout picture was saved for today's session. */
   recorded: boolean;
+  /** Another match or run was recorded in place of today's. */
+  replaced: boolean;
   /** `extra` counts sessions recorded beside the plan. */
   week: { done: number; planned: number; extra: number };
   backupDue: boolean;
@@ -80,14 +82,15 @@ export function dueReminders(hours: ReminderHours, status: DayStatus, sent: Read
   return reminders;
 
   function eveningReminder(): PushMessage | null {
-    if (training && !status.done) {
+    const asks = training && !status.replaced;
+    if (asks && !status.done) {
       return {
         title: "Hôm nay bạn tập chưa?",
         body: `${label} chưa được ghi. Tập rồi thì ghi lại, không tập thì báo nghỉ để app xếp lại lịch.`,
         url: "/",
       };
     }
-    if (training && !status.recorded) {
+    if (asks && !status.recorded) {
       return isStrength(status.session)
         ? { title: `Ghi lại ${label}`, body: "Buổi tập chưa có số kí và số lần. Ghi lại để buổi sau app đề xuất đúng.", url: workout }
         : { title: `Gửi ảnh ${sessionInText(status.session)}`, body: "Mở Huawei Health, chia sẻ buổi tập thành ảnh rồi chọn ảnh đó trong app.", url: workout };

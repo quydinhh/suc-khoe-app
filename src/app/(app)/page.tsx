@@ -17,7 +17,7 @@ import { getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
-import { extraSessions, sessionResult } from "@/lib/training/results";
+import { extraSessions, isReplaced, sessionResult } from "@/lib/training/results";
 import { clockTime, today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
@@ -54,7 +54,9 @@ async function TodayContent() {
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
-    yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && isEditableDay(yesterday.day, day) ? yesterday : null;
+    yesterday && yesterday.session !== "rest" && !yesterday.busy && !yesterday.done && !isReplaced(yesterday, activities) && isEditableDay(yesterday.day, day)
+      ? yesterday
+      : null;
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const result = plan ? sessionResult(plan, logs, activities) : null;
   const missing = missingToday({ needsNumbers: !hasWatchNumbers(checkin), workout: cardio && !result ? cardio : null });

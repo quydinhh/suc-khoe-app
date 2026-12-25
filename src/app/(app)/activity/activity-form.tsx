@@ -61,9 +61,9 @@ export function ActivityForm({
   const saved = state.saved !== null;
   useEffect(() => (saved ? () => leave() : undefined), [saved]);
 
-  const session = isCardioSession(values.session) ? values.session : "football";
+  const session = isCardioSession(values.session) ? values.session : null;
 
-  if (state.saved) {
+  if (state.saved && session) {
     return (
       <Card className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
@@ -106,9 +106,9 @@ export function ActivityForm({
         {edited ? <input type="hidden" name={EDITED_FIELD} value={edited} /> : null}
 
         <div className="flex items-center gap-3">
-          <SessionIcon session={session} />
+          {session ? <SessionIcon session={session} /> : null}
           <div>
-            <h2 className="font-semibold">{SESSION_LABEL[session]}</h2>
+            <h2 className="font-semibold">{session ? SESSION_LABEL[session] : "Buổi mới"}</h2>
             <p className="text-sm text-muted">
               {[isIsoDay(values.day) ? formatDayVi(values.day) : null, values.startTime || null].filter(Boolean).join(", ")}
             </p>
@@ -126,7 +126,8 @@ export function ActivityForm({
           </dl>
         ) : null}
 
-        {values.session === "football" && initial.session === "football" ? (
+        {source === "screenshot" && initial.session === "football" ? (
+          // The watch itself recorded a match, so there is nothing to ask.
           <input type="hidden" name="session" value="football" />
         ) : (
           <Choices

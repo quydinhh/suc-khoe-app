@@ -45,6 +45,11 @@ export function recordedOn(day: string, logs: readonly ExerciseSetLog[], activit
   return [...new Set([...logs, ...activities].filter((record) => record.day === day).map((record) => record.session))];
 }
 
+/** Whether another match or run was recorded on a day meant for one: it took its place. A lift does not, since both fit in a day. */
+export function isReplaced({ day, session }: { day: string; session: Session }, activities: readonly { day: string; session: CardioSession }[]): boolean {
+  return isCardioSession(session) && activities.some((activity) => activity.day === day && activity.session !== session);
+}
+
 export type ExtraSession = { session: Session; text: string };
 
 /** Sessions recorded on a day beside the one it was planned for. */

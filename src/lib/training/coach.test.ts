@@ -187,6 +187,18 @@ describe("week numbers", () => {
     expect(weekVerdict(DAYS, "2026-11-20").map((note) => note.title)).toEqual(["1 buổi chưa rõ có tập không", "Còn 1 buổi trong tuần"]);
   });
 
+  it("does not ask about a match that another run took the place of", () => {
+    const match: CoachDay = { day: "2026-11-17", session: "football", done: false, busy: false };
+    const lift: CoachDay = { day: "2026-11-18", session: "strength_a", done: false, busy: false };
+    const run = (day: string) => workout(day, "match_sim");
+    const open = (days: CoachDay[], workouts: Workout[]) => weekVerdict(days, "2026-11-20", workouts).map((note) => note.title);
+    expect(open([match], [])).toEqual(["1 buổi chưa rõ có tập không"]);
+    expect(open([match], [run("2026-11-17")])).toEqual([]);
+    expect(open([match], [run("2026-11-18")])).toEqual(["1 buổi chưa rõ có tập không"]);
+    // Both fit in a day, so the lift may still have been done.
+    expect(open([lift], [run("2026-11-18")])).toEqual(["1 buổi chưa rõ có tập không"]);
+  });
+
   it("shows results in program order and lifts from old to new", () => {
     const plank: ExerciseSetLog = { day: "2026-11-16", exercise: "plank", session: "strength_a", rir: null, sets: [{ kg: null, amount: 45, at: null }] };
     expect(sessionResult(DAYS[0], [plank, squat("2026-11-16", 60)], [])).toEqual({

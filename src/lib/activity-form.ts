@@ -223,7 +223,8 @@ export function fillGaps(input: ActivityInput, saved: ActivityMetrics & Pick<Act
 
 /** Input values for a form that starts out from a saved activity or a screenshot. */
 export function activityFormValues(
-  base: { day: string; session: CardioSession; startTime?: string | null; effort?: number | null },
+  /** Without a session the owner has to say which one it was. */
+  base: { day: string; session: CardioSession | ""; startTime?: string | null; effort?: number | null },
   metrics: Partial<ActivityMetrics>,
 ): ActivityFormValues {
   const numbers = Object.fromEntries(

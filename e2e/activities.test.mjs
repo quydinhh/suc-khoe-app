@@ -110,5 +110,61 @@ test("two sessions of a day that began at different times are both kept, without
   await save({ durationMinutes: "50" });
   await page.waitForURL(/workouts\/football/);
   assert.equal(await activities(), `${YESTERDAY} football 50\n${YESTERDAY} match_sim 30\n${YESTERDAY} zone2 41`);
+});
+
+/** From the Today screen, the way the owner gets there. */
+async function openByHand() {
+  await app.open(page, "/");
+  await page.getByRole("link", { name: "Nhập tay trận, chạy" }).click();
+  await page.waitForURL(/\/activity/);
+  await page.getByRole("button", { name: "Lưu buổi này" }).waitFor();
+}
+const chosen = () => page.locator('input[type="radio"]:checked').evaluateAll((inputs) => inputs.map((input) => input.value).join());
+const plan = (session) => app.sql("update plan_days set session = $2, football = $3, manual = false, done = false where day = $1", [TODAY, session, session === "football"]);
+
+test("by hand, today's planned run is saved as a run and not as a match", async () => {
+  await app.sql("delete from activities");
+  await plan("match_sim");
+  await openByHand();
+  assert.equal(await chosen(), "match_sim");
+  await save({ startTime: "06:30", durationMinutes: "35" });
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await activities(), `${TODAY} match_sim 35`);
+});
+
+test("by hand is always a new session, so a match does not take the place of the run", async () => {
+  await openByHand();
+  assert.equal(await chosen(), "", "the planned one is recorded already");
+  assert.equal(await page.locator('input[name="durationMinutes"]').inputValue(), "");
+  await page.locator('label:has(input[value="football"])').click();
+  await save({ startTime: "19:00", durationMinutes: "60" });
+  await page.waitForURL(/workouts\/football/);
+  assert.equal(await activities(), `${TODAY} football 60\n${TODAY} match_sim 35`);
+});
+
+test("without a run or match in the plan the kind has to be chosen", async () => {
+  await app.sql("delete from activities");
+  await plan("strength_a");
+  await openByHand();
+  assert.equal(await chosen(), "");
+  await save({ startTime: "17:00", durationMinutes: "42" });
+  await page.getByRole("alert").filter({ hasText: "Chọn loại buổi tập." }).waitFor();
+  assert.equal(await activities(), "");
+  assert.equal(await page.locator('input[name="durationMinutes"]').inputValue(), "42");
+  await page.locator('label:has(input[value="zone2"])').click();
+  await page.getByRole("button", { name: "Lưu buổi này" }).click();
+  await page.waitForURL(/workouts\/zone2/);
+  assert.equal(await activities(), `${TODAY} zone2 42`);
+});
+
+test("a run saved as a match can be corrected and stays one session", async () => {
+  await app.sql("delete from activities");
+  await app.sql("insert into activities (day, session, start_time, duration_minutes) values ($1, 'football', '06:30', 35)", [YESTERDAY]);
+  await app.open(page, `/activity?day=${YESTERDAY}&session=football`);
+  assert.equal(await chosen(), "football");
+  await page.locator('label:has(input[value="match_sim"])').click();
+  await page.getByRole("button", { name: "Lưu buổi này" }).click();
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await activities(), `${YESTERDAY} match_sim 35`);
   assert.deepEqual(app.pageErrors, []);
 });

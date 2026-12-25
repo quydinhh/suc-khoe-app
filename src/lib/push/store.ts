@@ -14,6 +14,7 @@ import { getWeek } from "@/lib/plan/week";
 import { now } from "@/lib/today";
 import { listActivities, listLogsOn, listLogsSince } from "@/lib/training-log";
 import { weekStats } from "@/lib/training/coach";
+import { isReplaced } from "@/lib/training/results";
 import { DEFAULT_REMINDER_HOURS, dueReminders, type PushMessage, type ReminderHours } from "./reminders";
 
 const VAPID_KEYS = "vapid_keys";
@@ -117,6 +118,7 @@ export async function runReminders(): Promise<void> {
       busy: plan.busy,
       done: plan.done,
       recorded: isStrength(plan.session) ? logs.length > 0 : plan.session === "zone2" || weekWorkouts.some((workout) => workout.day === day),
+      replaced: isReplaced(plan, weekWorkouts),
       week: { done, planned, extra },
       backupDue: isBackupDue(lastExport, day),
     },

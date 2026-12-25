@@ -68,5 +68,23 @@ test("a session of last week counts when it is recorded late", async () => {
   const sunday = await app.sql("select ($1::date - 1)::text", [monday]);
   await lift(sunday, "strength_a");
   assert.equal(await planned(sunday), "strength_a true");
+});
+
+test("yesterday is asked about only while it is open", async () => {
+  const yesterday = day(-1);
+  const question = page.getByText("Bạn có tập buổi đó không?");
+  const asked = async (session, recorded) => {
+    await app.sql("delete from activities");
+    await app.sql("delete from exercise_logs");
+    await app.sql("delete from plan_days where day = $1", [yesterday]);
+    await app.sql("insert into plan_days (day, session, football) values ($1, $2, $3)", [yesterday, session, session === "football"]);
+    if (recorded) await app.sql("insert into activities (day, session, start_time, duration_minutes) values ($1, $2, '18:00', 40)", [yesterday, recorded]);
+    await app.open(page, "/");
+    await page.getByRole("link", { name: "Nhập tay trận, chạy" }).waitFor();
+    return (await question.count()) > 0;
+  };
+  assert.equal(await asked("football", null), true);
+  assert.equal(await asked("football", "match_sim"), false, "the run took the place of the match");
+  assert.equal(await asked("strength_a", "match_sim"), true, "both fit in a day");
   assert.deepEqual(app.pageErrors, []);
 });

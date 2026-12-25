@@ -5,7 +5,7 @@ import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
 import { countsPerSide, LOADS } from "./loads";
 import { tonnage, type SetLog } from "./progression";
-import { recordedOn } from "./results";
+import { isReplaced, recordedOn } from "./results";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
 export type CoachNote = { tone: "act" | "watch" | "good"; title: string; text: string; href?: string };
@@ -165,9 +165,9 @@ export function weekStats(days: readonly CoachDay[], logs: readonly ExerciseSetL
 }
 
 /** The week in a few sentences. `daysLeft` counts today when it is not over. Pure. */
-export function weekVerdict(days: readonly CoachDay[], day: string): CoachNote[] {
+export function weekVerdict(days: readonly CoachDay[], day: string, workouts: readonly Pick<Workout, "day" | "session">[] = []): CoachNote[] {
   const notes: CoachNote[] = [];
-  const missed = days.filter((row) => row.day < day && row.session !== "rest" && !row.busy && !row.done);
+  const missed = days.filter((row) => row.day < day && row.session !== "rest" && !row.busy && !row.done && !isReplaced(row, workouts));
   if (missed.length > 0) {
     notes.push({
       tone: "act",
