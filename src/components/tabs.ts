@@ -14,8 +14,8 @@ export const TABS: Tab[] = [
     href: "/",
     label: "Hôm nay",
     icon: "M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
-    // The forms behind "Nhập tay" and the photo button.
-    also: ["/checkin", "/activity"],
+    // The forms behind "Nhập tay" and the photo button, and what Claude wrote before.
+    also: ["/checkin", "/activity", "/analyses"],
   },
   {
     href: "/plan",

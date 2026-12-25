@@ -63,11 +63,17 @@ test("a form that is being filled in keeps what was typed", async () => {
   await other.waitForTimeout(1000);
   assert.equal(await other.inputValue('input[name="readiness"]'), "80");
 
-  await app.open(other, "/settings");
-  await other.locator('input[name="kg"]').fill("80,4");
-  await away(61_000);
-  await other.waitForTimeout(1000);
-  assert.equal(await other.locator('input[name="kg"]').inputValue(), "80,4");
+  for (const [path, field, value] of [
+    ["/progress", "kg", "80,4"],
+    ["/settings", "heightCm", "171"],
+  ]) {
+    await app.open(other, path);
+    const input = other.locator(`main:visible input[name="${field}"]`);
+    await input.fill(value);
+    await away(61_000);
+    await other.waitForTimeout(1000);
+    assert.equal(await input.inputValue(), value);
+  }
 });
 
 test("a form nobody touched shows the new number", async () => {

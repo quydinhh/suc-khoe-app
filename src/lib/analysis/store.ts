@@ -29,6 +29,10 @@ export async function getAnalysis(day: string): Promise<Analysis | undefined> {
   return row;
 }
 
+/** What Claude wrote before, newest first. */
+export async function listAnalyses(count: number): Promise<Analysis[]> {
+  return db().select().from(analyses).orderBy(desc(analyses.day)).limit(count);
+}
 
 /** Saves today's analysis. It goes out as a notification too, unless it only corrects one of the same numbers. */
 export async function saveAnalysis({ headline, points }: AnalysisInput): Promise<string> {

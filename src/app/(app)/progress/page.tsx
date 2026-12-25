@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CoachNotes } from "@/components/coach-notes";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
 import { ExportButton } from "@/components/export-button";
@@ -51,7 +51,7 @@ import { TrendCard, TrendRows, type TrendRange, type TrendRow } from "./trend-ca
 export const metadata: Metadata = { title: "Tiến bộ" };
 
 const HISTORY_DAYS = 120;
-/** Past sessions listed per lift, and matches and runs listed in all. */
+/** Past sessions listed per lift, and matches and runs, before asking for more. */
 const SHOWN = 8;
 
 export default function ProgressPage() {
@@ -264,14 +264,14 @@ function Lift({ lift, weights }: { lift: LiftHistory; weights: readonly Weight[]
             {change === 0 ? "" : `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg từ ${formatDayMonth(first.day)}`}.
           </p>
         )}
-        <ul className="divide-y divide-border rounded-xl bg-background px-3">
-          {newest.slice(0, SHOWN).map((log) => (
+        <Rows className="divide-y divide-border rounded-xl bg-background px-3">
+          {newest.map((log) => (
             <li key={log.day} className="flex items-baseline justify-between gap-3 py-2">
               <span className="shrink-0 text-muted">{formatDayShortVi(log.day)}</span>
               <span className="text-right font-medium tabular-nums">{formatLog(log)}</span>
             </li>
           ))}
-        </ul>
+        </Rows>
       </div>
     </details>
   );
@@ -308,6 +308,22 @@ function Endurance({ activities, today }: { activities: readonly Activity[]; tod
   return rows.length > 0 ? <TrendRows rows={rows} /> : null;
 }
 
+/** The newest rows of a list, the others once asked for. */
+function Rows({ children, className }: { children: ReactNode[]; className: string }) {
+  const more = children.length - SHOWN;
+  return (
+    <>
+      <ul className={className}>{children.slice(0, SHOWN)}</ul>
+      {more > 0 ? (
+        <details>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">Xem thêm {more} buổi</summary>
+          <ul className={className}>{children.slice(SHOWN)}</ul>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
 function Workouts({ activities, today }: { activities: readonly Activity[]; today: string }) {
   return (
     <Card>
@@ -316,8 +332,8 @@ function Workouts({ activities, today }: { activities: readonly Activity[]; toda
       {activities.length === 0 ? (
         <p className="mt-1 text-sm text-muted">Chưa có buổi nào.</p>
       ) : (
-        <ul className="mt-1 divide-y divide-border">
-          {activities.slice(0, SHOWN).map((activity) => (
+        <Rows className="mt-1 divide-y divide-border">
+          {activities.map((activity) => (
             <li key={`${activity.day}:${activity.session}`}>
               <Link href={`/workouts/${activity.session}?day=${activity.day}`} className="flex items-center gap-3 py-2.5">
                 <SessionIcon session={activity.session} />
@@ -331,7 +347,7 @@ function Workouts({ activities, today }: { activities: readonly Activity[]; toda
               </Link>
             </li>
           ))}
-        </ul>
+        </Rows>
       )}
     </Card>
   );

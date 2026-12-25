@@ -159,6 +159,12 @@ async function TodayContent() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/analyses" className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm font-medium">
+                  Nhận xét của Claude
+                  <Chevron className="-rotate-90" />
+                </Link>
+              </li>
             </ul>
           </details>
         </Card>

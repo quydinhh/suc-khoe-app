@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
-import { Card } from "@/components/ui";
+import { Card, TextLink } from "@/components/ui";
 import { hasAnalysisKey } from "@/lib/analysis/key";
 import { restingEnergy, WEIGHT_DAYS } from "@/lib/body";
 import { requireOwner } from "@/lib/dal";
@@ -11,7 +11,6 @@ import { getProfile, listWeights } from "@/lib/profile";
 import { getReminderHours } from "@/lib/push/store";
 import { today } from "@/lib/today";
 import { ProfileForm } from "../profile/profile-form";
-import { WeightForm } from "../profile/weight-form";
 import { AnalysisKey } from "./analysis-key";
 import { PasswordForm } from "./password-form";
 import { PlanDefaultsForm } from "./plan-defaults-form";
@@ -79,9 +78,9 @@ async function OwnProfile() {
   return (
     <>
       <ProfileForm profile={profile} />
-      <div className="border-t border-border pt-4">
-        <WeightForm day={today()} last={weight} />
-      </div>
+      <p className="text-sm">
+        <TextLink href="/progress">Nhập cân nặng ở Tiến bộ</TextLink>
+      </p>
       {weight && birthYear && heightCm && sex ? (
         <p className="text-sm text-muted">Khi nghỉ hoàn toàn, cơ thể dùng khoảng {number.format(restingEnergy({ kg: weight.kg, birthYear, heightCm, sex }, day))} kcal mỗi ngày (ước tính).</p>
       ) : null}

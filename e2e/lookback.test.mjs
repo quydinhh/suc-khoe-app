@@ -34,3 +34,29 @@ test("bedtimes on both sides of midnight are close together", async () => {
   await app.open(page, "/progress");
   assert.match(await text(), /Giờ đi ngủ 00:00 Thường lệch 21 phút/);
 });
+
+test("workouts from longer ago are one tap away", async () => {
+  await app.open(page, "/progress");
+  const workouts = main().locator('a[href*="/workouts/"]:visible');
+  assert.equal(await workouts.count(), 8);
+  await main().getByText("Xem thêm 10 buổi").click();
+  assert.equal(await workouts.count(), 18);
+});
+
+test("what Claude said before can be read again", async () => {
+  await app.sql("insert into analyses (day, headline, points) values ($1, 'Hôm qua ngủ ít', $2)", [day(-1), JSON.stringify([{ tone: "watch", text: "Ngủ 5 giờ." }])]);
+  await app.open(page, "/");
+  await main().getByText("6 ngày gần đây").click();
+  await main().getByRole("link", { name: "Nhận xét của Claude" }).click();
+  await main().getByText("Hôm qua ngủ ít").click();
+  await main().getByText("Ngủ 5 giờ.").waitFor();
+  assert.equal(await page.locator('nav a[aria-current="page"]').innerText(), "Hôm nay");
+});
+
+test("the weight has one place to go", async () => {
+  await app.open(page, "/settings");
+  assert.equal(await main().locator('input[name="kg"]').count(), 0);
+  await main().getByRole("link", { name: "Nhập cân nặng ở Tiến bộ" }).click();
+  await main().locator('input[name="kg"]').waitFor();
+  assert.deepEqual(app.pageErrors, []);
+});
