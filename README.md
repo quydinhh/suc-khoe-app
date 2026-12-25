@@ -9,7 +9,7 @@ Hiện có:
 - Trang "Hôm nay": cập nhật nhanh trong vài chạm, lời nhắc của huấn luyện viên, buổi tập trong ngày với mức tạ đề xuất.
 - Nhật ký tạ: xong hiệp nào chạm là lưu hiệp đó, đếm giờ nghỉ giữa hiệp, đề xuất số kí và số lần cho buổi sau.
 - Trận đấu và buổi chạy: chọn ảnh chia sẻ dài của Huawei Health, app đọc số, nhận xét và chỉnh buổi chạy sau theo nhịp tim.
-- Trang "Tiến bộ": tổng kết tuần, xu hướng 4 tuần và 3 tháng, mức tạ từng bài, các trận và buổi chạy.
+- Trang "Tiến bộ": tổng kết tuần, xu hướng 4 tuần và 3 tháng (gồm giờ đi ngủ), mức tạ từng bài, các trận và buổi chạy với tốc độ và quãng đường mỗi phút theo thời gian.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
 - Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
 - Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
@@ -95,6 +95,7 @@ File không chứa mật khẩu và các khóa của app, nên sau đó cần đ
 Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 
 - `readiness.ts`: mức tập trong ngày từ điểm sẵn sàng, giấc ngủ và các buổi vừa tập.
+- `usual.ts`: mức thường của HRV và nhịp tim nghỉ, là trung vị 28 ngày trước đó, cần ít nhất 14 sáng. Khi không có điểm sẵn sàng mà HRV thấp và nhịp tim nghỉ cao hơn mức thường cùng lúc thì giữ mức tạ, không hạ thêm. Các mốc này tự chọn qua mô phỏng, không phải mốc y khoa.
 - `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM) và tính trên tổng tạ, kể cả đòn và cả hai bên. Tạ nhỏ mà nấc kế tiếp vượt 10% thì phải làm được nhiều lần hơn, tính theo công thức Epley. Mức giảm làm tròn về nấc tạ gần nhất, không dưới thanh đòn 20 kg. Hụt hai buổi liền hoặc bỏ một bài hơn 3 tuần thì giảm khoảng 10%. Nghỉ tạ hơn 2 tuần thì giữ mức cũ, hơn 4 tuần giảm khoảng 20%, hơn 8 tuần giảm khoảng 40%. Buổi tập lúc mệt hoặc trong tuần nhẹ không bị tính là hụt.
 - `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tuần bắt đầu lưu ở `app_state`, khóa `cycle_anchor`; chỉ tính lại khi nghỉ quá 3 tuần, nên nhập bù hay xóa buổi cũ không làm lệch chu kỳ. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
 - `conditioning.ts`: nhịp tim tối đa lấy theo thứ tự: mức cài trên đồng hồ (chỉ vượt lên khi hai buổi nặng cùng cao hơn), mức cao nhất của các buổi nặng, rồi mới tới ước tính theo tuổi. Mức theo tuổi chỉ dùng để đặt mục tiêu, không dùng để chấm một buổi nặng hay nhẹ. Zone 2 là 59–74% HRR, cùng vùng "Ưa khí cơ bản" của Huawei Health, với nhịp tim nghỉ là trung vị của 7 sáng gần nhất; chưa có nhịp tim nghỉ thì dùng 64–76% nhịp tối đa. Trận nhẹ không kéo mức tối đa xuống. Một đỉnh đứng riêng (lệch quá 8 nhịp) và cao xa so với nhịp trung bình của chính buổi đó thì chỉ được tính tới mức mà nhịp trung bình cho phép, vì đồng hồ có thể đo nhầm. Thiếu số của một vùng thì coi là chưa biết, không coi là 0. Tốc độ chạy cũng chỉ tăng từng bước.
@@ -117,7 +118,7 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 App không gọi AI. Claude chạy bên ngoài theo lịch, bằng gói của chủ app, và dùng `/api/coach`:
 
 - `GET /api/coach` trả số liệu các tuần gần nhất, lịch tập và đề xuất của app cho hôm nay.
-- `PUT /api/coach` nhận `{ "headline": "…", "points": [{ "tone": "good" | "watch" | "act", "text": "…" }] }`, tối đa 3 ý. Bản phân tích hiện ở trang Hôm nay. Bản đầu tiên trong ngày, và bản viết lại sau khi có số liệu mới, được gửi kèm thông báo.
+- `PUT /api/coach` nhận `{ "headline": "…", "points": [{ "tone": "good" | "watch" | "act", "text": "…" }] }`, tối đa 3 ý. Bản phân tích hiện ở trang Hôm nay. Bản đầu tiên trong ngày, và bản viết lại sau khi có số liệu mới, được gửi kèm thông báo. App nhớ bản đó viết cho mức tập nào; mức đổi (bấm "Tôi thấy mệt", nhập số trễ) thì trang Hôm nay ẩn nó đi, vẫn đọc lại được ở `/analyses`.
 - `todayAnalysis` trong kết quả `GET` là bản đã viết hôm nay (hoặc `null`). `newNumbers: true` nghĩa là sau bản đó đã có thêm số liệu đồng hồ, trận đấu hoặc buổi chạy, nên cần đọc lại.
 
 Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy mã trong Cài đặt, mục "Claude phân tích".
