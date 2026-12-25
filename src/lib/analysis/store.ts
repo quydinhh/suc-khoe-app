@@ -67,7 +67,7 @@ export async function trainingSnapshot() {
   ]);
   const since = addDays(day, -TRAINING_DAYS);
   const newNumbers = analysis !== undefined && (await hasNewNumbers(analysis));
-  await noteNumbersRead(readAt);
+  await noteNumbersRead(readAt, advice);
 
   return {
     day,

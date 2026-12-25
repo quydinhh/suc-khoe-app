@@ -8,6 +8,7 @@ import { Chevron } from "@/components/exercise";
 import { Card, TextLink } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
 import { isCardioSession } from "@/lib/activity-form";
+import { contradicts, coveredLevel } from "@/lib/analysis/freshness";
 import { getAnalysis } from "@/lib/analysis/store";
 import { hasWatchNumbers, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
@@ -50,7 +51,16 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const [{ days, cycle, notes, advice, lifts, activities, heart, logs }, analysis, name] = await Promise.all([coachToday(plan, checkin), getAnalysis(day), getName()]);
+  const [{ days, cycle, notes, advice, lifts, activities, heart, logs }, written, covered, name] = await Promise.all([
+    coachToday(plan, checkin),
+    getAnalysis(day),
+    coveredLevel(),
+    getName(),
+  ]);
+  const applies = written && (written.session === null || written.session === plan?.session) && !contradicts(covered, advice);
+  const analysis = applies ? written : null;
+  // Claude has seen these notes, so its analysis replaces them. What the owner still has to do stays.
+  const reminders = (analysis ? notes.filter(({ tone }) => tone === "act") : notes).slice(0, MAX_NOTES);
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
@@ -70,7 +80,7 @@ async function TodayContent() {
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
-      {analysis && (analysis.session === null || analysis.session === plan?.session) ? (
+      {analysis ? (
         <Card className="flex flex-col gap-3">
           <div>
             <p className="text-xs font-medium text-accent">Claude nhận xét lúc {clockTime(analysis.updatedAt)}</p>
@@ -78,11 +88,12 @@ async function TodayContent() {
           </div>
           <Remarks remarks={analysis.points} />
         </Card>
-      ) : notes.length > 0 ? (
-        // Claude has seen these notes, so its analysis replaces them.
+      ) : null}
+
+      {reminders.length > 0 ? (
         <Card>
           <h2 className="font-semibold">Huấn luyện viên nhắc</h2>
-          <CoachNotes notes={notes.slice(0, MAX_NOTES)} />
+          <CoachNotes notes={reminders} />
         </Card>
       ) : null}
 
