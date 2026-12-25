@@ -60,6 +60,8 @@ export function TodayPlanCard({
   const items = plan.busy ? [] : mainPrescriptions(plan.session, cycle);
   const strength = isStrength(plan.session);
   const trains = plan.session !== "rest" && !plan.busy && !plan.done;
+  // Once something is recorded the session has begun, and leaving it out is no longer the question.
+  const instead = trains && !result ? (advice?.instead ?? null) : null;
   const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : result ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";
 
   return (
@@ -83,6 +85,16 @@ export function TodayPlanCard({
 
       {advice ? <AdviceNote advice={advice} /> : null}
       {trains && !result ? <FeelingButtons feeling={feeling} /> : null}
+      {instead ? (
+        <form action={formAction}>
+          <input type="hidden" name="day" value={plan.day} />
+          <fieldset disabled={pending}>
+            <OpButton value={instead === "zone2" ? planOp.session("zone2") : planOp.flag("busy", true)} tone="primary" className="h-12 w-full">
+              {instead === "zone2" ? "Đổi hôm nay sang Zone 2" : "Hôm nay tôi nghỉ"}
+            </OpButton>
+          </fieldset>
+        </form>
+      ) : null}
 
       <ExtraSessions day={plan.day} extras={extras} />
       {result ? (
@@ -110,7 +122,7 @@ export function TodayPlanCard({
       {plan.busy ? null : (
         <Link
           href={`/workouts/${plan.session}?day=${plan.day}`}
-          className="flex h-12 items-center justify-center rounded-xl bg-accent font-semibold text-accent-foreground"
+          className={`flex h-12 items-center justify-center rounded-xl font-semibold ${instead ? "border border-border bg-background" : "bg-accent text-accent-foreground"}`}
         >
           {action}
         </Link>
@@ -134,11 +146,6 @@ export function TodayPlanCard({
             </OpButton>
           ) : (
             <>
-              {advice?.offerEasy ? (
-                <OpButton value={planOp.session("zone2")} className="col-span-2">
-                  Đổi hôm nay sang Zone 2
-                </OpButton>
-              ) : null}
               {plan.session === "rest" ? (
                 <OpButton value={planOp.train()}>Tôi muốn tập</OpButton>
               ) : (
@@ -146,9 +153,11 @@ export function TodayPlanCard({
                   {plan.done ? "Đã tập xong" : "Đã tập xong?"}
                 </OpButton>
               )}
-              <OpButton value={planOp.flag("busy", true)} tone="danger">
-                Hôm nay tôi nghỉ
-              </OpButton>
+              {instead === "rest" ? null : (
+                <OpButton value={planOp.flag("busy", true)} tone="danger">
+                  Hôm nay tôi nghỉ
+                </OpButton>
+              )}
             </>
           )}
         </fieldset>

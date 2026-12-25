@@ -106,3 +106,22 @@ test("HRV and pulse that are both worse than usual hold the weights when there i
   await morning(0, { ...off, readiness: 88 });
   assert.match(await today(), /Tập đủ như lịch/);
 });
+
+const top = async (target) => (await target.boundingBox()).y;
+const link = (name) => page.locator("main:visible").getByRole("link", { name });
+const button = (name) => page.locator("main:visible").getByRole("button", { name, exact: true });
+
+test("with pain the main button does what the advice says", async () => {
+  await morning(0, { readiness: 75, feeling: "pain" });
+  await today();
+  assert.ok((await top(button("Đổi hôm nay sang Zone 2"))) < (await top(link("Mở buổi tập"))));
+
+  await app.sql("update plan_days set session = 'football', football = true where day = $1", [day()]);
+  await today();
+  assert.equal(await button("Hôm nay tôi nghỉ").count(), 1);
+  assert.ok((await top(button("Hôm nay tôi nghỉ"))) < (await top(link("Xem giáo án"))));
+
+  await morning(0, { readiness: 75 });
+  await today();
+  assert.equal(await button("Đổi hôm nay sang Zone 2").count(), 0);
+});

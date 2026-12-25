@@ -72,8 +72,8 @@ export type Advice = {
   reason: string;
   /** When to stop or see a doctor. */
   warning: string | null;
-  /** Offer to turn today into an easy day. */
-  offerEasy: boolean;
+  /** What to do instead, when the advice is to leave the session out. */
+  instead: "zone2" | "rest" | null;
 };
 
 /**
@@ -180,6 +180,6 @@ export function trainingAdvice(session: Session, morning: MorningState): Advice 
     text,
     reason: reasonFor(state),
     warning: state.feeling === "pain" ? PAIN : level === "recover" ? STOP : null,
-    offerEasy: level === "recover" && (tone === "strength" || session === "match_sim"),
+    instead: level !== "recover" || tone === "easy" ? null : session === "football" ? "rest" : "zone2",
   };
 }

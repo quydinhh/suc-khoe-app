@@ -157,10 +157,10 @@ describe("trainingAdvice", () => {
   });
 
   it("offers an easy day only for sessions the planner can move", () => {
-    expect(trainingAdvice("strength_b", { ...none, readiness: 50 })?.offerEasy).toBe(true);
-    expect(trainingAdvice("match_sim", { ...none, readiness: 50 })?.offerEasy).toBe(true);
-    expect(trainingAdvice("football", { ...none, readiness: 50 })?.offerEasy).toBe(false);
-    expect(trainingAdvice("zone2", { ...none, readiness: 50 })?.offerEasy).toBe(false);
+    expect(trainingAdvice("strength_b", { ...none, readiness: 50 })?.instead).toBe("zone2");
+    expect(trainingAdvice("match_sim", { ...none, readiness: 50 })?.instead).toBe("zone2");
+    expect(trainingAdvice("football", { ...none, readiness: 50 })?.instead).toBe("rest");
+    expect(trainingAdvice("zone2", { ...none, readiness: 50 })?.instead).toBeNull();
   });
 });
 

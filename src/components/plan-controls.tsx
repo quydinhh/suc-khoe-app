@@ -47,11 +47,11 @@ export function OpButton({
 }: {
   value: string;
   pressed?: boolean;
-  tone?: "neutral" | "danger";
+  tone?: "neutral" | "danger" | "primary";
   className?: string;
   children: ReactNode;
 }) {
-  const color = pressed
+  const color = pressed || tone === "primary"
     ? "border-accent bg-accent text-accent-foreground"
     : tone === "danger"
       ? "border-border bg-background text-danger"
