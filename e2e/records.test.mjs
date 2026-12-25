@@ -70,6 +70,23 @@ test("a session of last week counts when it is recorded late", async () => {
   assert.equal(await planned(sunday), "strength_a true");
 });
 
+test("an earlier week shows its own sessions, up to and including its Sunday", async () => {
+  const monday = await app.sql("select (date_trunc('week', $1::date)::date - 35)::text", [TODAY]);
+  const date = (offset) => app.sql("select ($1::date + $2::int)::text", [monday, offset]);
+  const sunday = await date(6);
+  await app.sql("insert into plan_days (day, session) select $1::date + n, case when n in (0, 6) then 'strength_a' else 'rest' end from generate_series(0, 6) n", [monday]);
+  for (const [when, kg] of [[monday, 41], [sunday, 42]]) {
+    const sets = JSON.stringify([{ kg, amount: 8, at: `${when}T11:00:00.000Z` }]);
+    await app.sql("insert into exercise_logs (day, exercise, session, sets) values ($1, 'back-squat', 'strength_a', $2)", [when, sets]);
+  }
+
+  await app.open(page, `/plan?week=${monday}`);
+  const result = (when) => page.locator(`#day-${when}`).textContent();
+  await page.locator(`#day-${sunday}`).waitFor();
+  assert.match(await result(monday), /41/);
+  assert.match(await result(sunday), /42/);
+});
+
 test("yesterday is asked about only while it is open", async () => {
   const yesterday = day(-1);
   const question = page.getByText("Bạn có tập buổi đó không?");

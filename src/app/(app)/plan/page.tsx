@@ -38,7 +38,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
   const sunday = addDays(monday, DAYS_IN_WEEK - 1);
   const [week, logs, activities, cycle] = await Promise.all([
     getWeek(monday, now),
-    listLogsSince(monday),
+    listLogsSince(monday, sunday),
     listActivities(sunday, DAYS_IN_WEEK - 1),
     getCycle(monday, now),
   ]);

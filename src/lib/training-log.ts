@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gte, inArray, lt, max, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte, max, ne, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db";
 import { differs } from "@/db/changes";
 import { activities, exerciseLogs, type Activity, type ExerciseLog, type PlanDay } from "@/db/schema";
@@ -16,9 +16,10 @@ import { mainSetsOnly, type LoggedSet } from "@/lib/training/progression";
 /** How far back the coach looks: long enough for a trend, short enough to still describe the owner today. */
 export const HISTORY_DAYS = 120;
 
-/** Set logs from `fromDay` (inclusive) onwards without warm-up sets, newest day first. */
-export async function listLogsSince(fromDay: string): Promise<ExerciseLog[]> {
-  return mainSetsOnly(await db().select().from(exerciseLogs).where(gte(exerciseLogs.day, fromDay)).orderBy(desc(exerciseLogs.day)));
+/** Set logs from `fromDay` up to `toDay` (both inclusive, open-ended without it) without warm-up sets, newest day first. */
+export async function listLogsSince(fromDay: string, toDay?: string): Promise<ExerciseLog[]> {
+  const days = and(gte(exerciseLogs.day, fromDay), toDay ? lte(exerciseLogs.day, toDay) : undefined);
+  return mainSetsOnly(await db().select().from(exerciseLogs).where(days).orderBy(desc(exerciseLogs.day)));
 }
 
 /** Earlier logs of the given exercises, warm-up sets included, newest day first. */
