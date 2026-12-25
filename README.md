@@ -7,11 +7,11 @@ Hiện có:
 - Đăng nhập một người dùng bằng mật khẩu, phiên lưu trong cookie `HttpOnly`.
 - Số liệu buổi sáng: chọn ảnh chụp màn hình Huawei Health, app tự điền giấc ngủ, nhịp tim, HRV, SpO₂, điểm sẵn sàng; xem lại rồi mới lưu. Vẫn nhập tay được.
 - Trang "Hôm nay": cập nhật nhanh trong vài chạm, lời nhắc của huấn luyện viên, buổi tập trong ngày với mức tạ đề xuất.
-- Nhật ký tạ: xong hiệp nào chạm là lưu hiệp đó, đếm giờ nghỉ giữa hiệp, đề xuất số kí và số lần cho buổi sau.
+- Nhật ký tạ: xong hiệp nào chạm là lưu hiệp đó, đếm giờ nghỉ giữa hiệp, tự sang hiệp và bài kế tiếp, đề xuất số kí và số lần cho buổi sau.
 - Trận đấu và buổi chạy: chọn ảnh chia sẻ dài của Huawei Health, app đọc số, nhận xét và chỉnh buổi chạy sau theo nhịp tim.
 - Trang "Tiến bộ": tổng kết tuần, xu hướng 4 tuần và 3 tháng (gồm giờ đi ngủ), mức tạ từng bài, các trận và buổi chạy với tốc độ và quãng đường mỗi phút theo thời gian.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
-- Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại.
+- Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại, báo buổi nào đã dời và cho hoàn tác thay đổi vừa rồi.
 - Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
 - Hồ sơ trong Cài đặt (tên, năm sinh, giới tính, chiều cao, nhịp tim tối đa trên đồng hồ) và cân nặng, mục nào cũng có thể để trống.
 - Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt. Quá 7 ngày chưa tải thì app nhắc ở trang Tiến bộ và trong thông báo tối Chủ nhật.
