@@ -8,6 +8,7 @@ import { formatDayShortVi, isIsoDay, weekdayIndex } from "@/lib/dates";
 import { describeChanges } from "@/lib/plan/changes";
 import { parsePlanDefaults, parsePlanOp, type PlanOp } from "@/lib/plan/form";
 import { isFreeSession, SESSION_LABEL } from "@/lib/plan/sessions";
+import { takeBack, undoable } from "@/lib/plan/undo";
 import {
   bringForward,
   changePlan,
@@ -22,19 +23,19 @@ import {
 } from "@/lib/plan/week";
 import { today } from "@/lib/today";
 
-/** `message` says what was done, `changes` what the re-plan moved because of it. */
-export type PlanActionState = { message: string | null; changes: string[]; errors: string[] };
+/** `message` says what was done, `changes` what the re-plan moved because of it, `undo` is the id to take it back with. */
+export type PlanActionState = { message: string | null; changes: string[]; errors: string[]; undo: string | null };
 
 const UNCHANGED = "Các buổi khác giữ nguyên.";
 
 function fail(error: string): PlanActionState {
-  return { message: null, changes: [], errors: [error] };
+  return { message: null, changes: [], errors: [error], undo: null };
 }
 
 /** `chosen` is the day whose new session `message` already names. */
-function done(message: string, replan: Replan | null, chosen?: string): PlanActionState {
+function done(message: string, { result: replan, undo }: { result: Replan | null; undo: string | null }, chosen?: string): PlanActionState {
   const changes = replan ? describeChanges(replan.before, replan.after, replan.monday, chosen === undefined ? undefined : weekdayIndex(chosen)) : [];
-  return { message, changes: changes.length > 0 ? changes : [UNCHANGED], errors: [] };
+  return { message, changes: changes.length > 0 ? changes : [UNCHANGED], errors: [], undo };
 }
 
 /** The plan is shown on the today screen and the week screen, so refresh both. */
@@ -42,7 +43,7 @@ function refreshPlanViews() {
   revalidatePath("/", "layout");
 }
 
-async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_week" }>, now: string): Promise<PlanActionState> {
+async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_week" | "undo" }>, now: string): Promise<PlanActionState> {
   if (!isEditableDay(op.day, now)) return fail("Chỉ sửa được tuần này và ba tuần tới.");
   const row = await planDayToChange(tx, op.day, now);
   if (!row) return fail("Không tìm thấy lịch của ngày này.");
@@ -82,7 +83,7 @@ async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_we
     message = op.value ? `Đã ghi nhận ${SESSION_LABEL[row.session]} của ${label}.` : `Đã bỏ đánh dấu đã tập của ${label}.`;
   }
 
-  return done(message, await updateDay(tx, op.day, patch, now), patch.session ? op.day : undefined);
+  return done(message, await undoable(tx, op.day, now, () => updateDay(tx, op.day, patch, now)), patch.session ? op.day : undefined);
 }
 
 /** Every button on the week and today screens: one day's flags, session or finished mark, or a week's coaching days. */
@@ -97,8 +98,11 @@ export async function planAction(_prev: PlanActionState, formData: FormData): Pr
   let result: PlanActionState;
   if (op.kind === "coach_week") {
     if (!isEditableDay(op.monday, now)) return fail("Chỉ sửa được tuần này và ba tuần tới.");
-    const replan = await setCoachDays(op.monday, op.weekdays, now);
+    const replan = await changePlan((tx) => undoable(tx, op.monday, now, () => setCoachDays(tx, op.monday, op.weekdays, now)));
     result = done(op.weekdays.length > 0 ? "Đã cập nhật ngày làm coach của tuần." : "Tuần này không có ngày làm coach.", replan);
+  } else if (op.kind === "undo") {
+    const isBack = await changePlan((tx) => takeBack(tx, op.id));
+    result = isBack ? { message: "Đã hoàn tác.", changes: ["Lịch về như trước khi đổi."], errors: [], undo: null } : fail("Lịch đã đổi thêm sau đó nên không hoàn tác được.");
   } else {
     result = await changePlan((tx) => applyDayOp(tx, op, now));
   }

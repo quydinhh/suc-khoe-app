@@ -33,6 +33,8 @@ describe("parsePlanOp", () => {
       value: { kind: "done", day, value: true },
     });
     expect(parsePlanOp(form({ day, op: planOp.train() }))).toEqual({ ok: true, value: { kind: "train", day } });
+    const id = "0b6f7f0e-54a4-4a0c-9a55-0f7a3d1c2b11";
+    expect(parsePlanOp(form({ op: planOp.undo(id) }))).toEqual({ ok: true, value: { kind: "undo", id } });
   });
 
   it("reads a week's coaching days, sorted and without repeats", () => {
@@ -64,6 +66,8 @@ describe("parsePlanOp", () => {
     ["training with a session attached", { day: "2026-12-23", op: "train:zone2" }],
     ["impossible date", { day: "2026-02-30", op: "done:1" }],
     ["missing day", { op: "done:1" }],
+    ["undo without an id", { op: "undo" }],
+    ["undo with something else than an id", { op: "undo:1" }],
     ["weekday out of range", { monday: "2026-12-21", op: "coach_week:7" }],
   ])("rejects %s", (_name, fields) => {
     expect(parsePlanOp(form(fields)).ok).toBe(false);

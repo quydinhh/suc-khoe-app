@@ -7,7 +7,7 @@ import { ExtraSessions, SessionResultView } from "@/components/session-result";
 import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card, TextLink } from "@/components/ui";
-import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
+import { OpButton, PlanToast, usePlanAction } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import type { RunPlan } from "@/lib/training/conditioning";
@@ -135,7 +135,7 @@ export function TodayPlanCard({
         </div>
       ) : null}
 
-      <PlanStatus state={state} />
+      <PlanToast state={state} formAction={formAction} pending={pending} />
 
       <form action={formAction}>
         <input type="hidden" name="day" value={plan.day} />

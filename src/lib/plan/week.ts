@@ -268,7 +268,7 @@ async function isRefreshed(executor: Executor, today: string): Promise<boolean> 
 }
 
 /** Creates the weeks up to the one starting at `monday` that are not stored yet, and does the day's refresh. */
-async function prepareWeek(tx: Transaction, monday: string, today: string): Promise<void> {
+export async function prepareWeek(tx: Transaction, monday: string, today: string): Promise<void> {
   if (!isEditableDay(monday, today)) return;
   const settings = await getPlanSettings(tx);
   // Weeks build on each other, so fill any gap between this week and the requested one.
@@ -381,17 +381,15 @@ export async function suggestTraining(tx: Transaction, day: string, today: strin
 }
 
 /** Marks exactly these weekdays (0 = Monday) of one week as coaching days and re-plans it. */
-export async function setCoachDays(monday: string, weekdays: readonly number[], today: string): Promise<Replan | null> {
-  return changePlan(async (tx) => {
-    await prepareWeek(tx, monday, today);
-    for (let index = 0; index < DAYS_IN_WEEK; index++) {
-      await tx
-        .update(planDays)
-        .set({ coach: weekdays.includes(index), updatedAt: sql`now()` })
-        .where(eq(planDays.day, addDays(monday, index)));
-    }
-    return replanFrom(tx, monday, today);
-  });
+export async function setCoachDays(tx: Transaction, monday: string, weekdays: readonly number[], today: string): Promise<Replan | null> {
+  await prepareWeek(tx, monday, today);
+  for (let index = 0; index < DAYS_IN_WEEK; index++) {
+    await tx
+      .update(planDays)
+      .set({ coach: weekdays.includes(index), updatedAt: sql`now()` })
+      .where(eq(planDays.day, addDays(monday, index)));
+  }
+  return replanFrom(tx, monday, today);
 }
 
 /**

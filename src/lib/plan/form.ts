@@ -14,7 +14,9 @@ export type PlanOp =
   /** Train on a day the plan leaves free; the planner picks the session. */
   | { kind: "train"; day: string }
   | { kind: "done"; day: string; value: boolean }
-  | { kind: "coach_week"; monday: string; weekdays: number[] };
+  | { kind: "coach_week"; monday: string; weekdays: number[] }
+  /** Takes the change with this id back. */
+  | { kind: "undo"; id: string };
 
 export type PlanDefaults = {
   defaultFootballDays: number[];
@@ -37,6 +39,7 @@ export const planOp = {
   train: () => "train",
   done: (value: boolean) => `done:${value ? 1 : 0}`,
   coachWeek: (weekdays: readonly number[]) => `coach_week:${weekdays.join(",")}`,
+  undo: (id: string) => `undo:${id}`,
 };
 
 function field(formData: FormData, name: string): string {
@@ -73,6 +76,8 @@ export function parsePlanOp(formData: FormData): Parsed<PlanOp> {
     if (weekdays === null || weekdays.length > DAYS_IN_WEEK) return invalid;
     return { ok: true, value: { kind, monday, weekdays } };
   }
+
+  if (kind === "undo") return second === undefined && /^[0-9a-f-]{36}$/.test(first ?? "") ? { ok: true, value: { kind, id: first } } : invalid;
 
   const day = field(formData, "day");
   if (!isIsoDay(day)) return invalid;

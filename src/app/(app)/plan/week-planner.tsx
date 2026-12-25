@@ -5,7 +5,7 @@ import { Chevron, ExerciseThumb } from "@/components/exercise";
 import { ExtraSessions, SessionResultView } from "@/components/session-result";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
-import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
+import { OpButton, PlanToast, usePlanAction } from "@/components/plan-controls";
 import { planOp } from "@/lib/plan/form";
 import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
 import type { Cycle } from "@/lib/training/cycle";
@@ -60,8 +60,6 @@ export function WeekPlanner({
 
   return (
     <>
-      <PlanStatus state={state} />
-
       <WeekOverview days={days} weekdays={WEEKDAY_SHORT} cycle={cycle} />
 
       {notes.length > 0 ? (
@@ -111,6 +109,8 @@ export function WeekPlanner({
       ) : null}
 
       <TrainingLibrary />
+
+      <PlanToast state={state} formAction={formAction} pending={pending} />
     </>
   );
 }
