@@ -1,7 +1,7 @@
 // The week plan gives way when a day falls through.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, startApp } from "./app.mjs";
+import { day, eventually, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page;
@@ -50,5 +50,43 @@ test("a session picked by hand stays where it is", async () => {
   await card.getByRole("button", { name: "Strength B" }).click();
   await page.getByRole("status").first().waitFor();
   assert.equal(await today(), "strength_b false");
+});
+
+/** Picks the usual match days, 0 for Monday, and saves. */
+async function saveUsualDays(weekdays) {
+  await app.open(page, "/settings");
+  for (let index = 0; index < 7; index += 1) {
+    const box = page.locator(`input[name="football"][value="${index}"]`);
+    if ((await box.isChecked()) !== weekdays.includes(index)) await page.locator(`label:has(input[name="football"][value="${index}"])`).click();
+  }
+  await page.getByRole("button", { name: "Lưu lịch mặc định" }).click();
+  await page.getByRole("status").filter({ hasText: "Đã lưu." }).waitFor();
+}
+/** The weekdays with a match in the week that starts `offset` days after this Monday. */
+const matches = (offset) =>
+  app.sql(
+    "select string_agg((extract(isodow from day) - 1)::text, ',' order by day) from plan_days where football and day between date_trunc('week', $1::date)::date + $2::int and date_trunc('week', $1::date)::date + $2::int + 6",
+    [TODAY, offset],
+  );
+
+test("a new usual week also moves the weeks that are laid out already", async () => {
+  await saveUsualDays([1, 3]);
+  await app.open(page, `/plan?week=${day(14)}`);
+  assert.equal(await matches(7), "1,3");
+  assert.equal(await matches(14), "1,3");
+  // The match of next Tuesday is called off by hand.
+  const tuesday = await app.sql("select (date_trunc('week', $1::date)::date + 8)::text", [TODAY]);
+  await app.open(page, `/plan?week=${tuesday}`);
+  const card = page.locator(`#day-${tuesday}`);
+  await card.locator("summary").first().click();
+  await card.locator("summary", { hasText: "Đổi lịch" }).click();
+  await card.getByRole("button", { name: "Có trận đá banh" }).click();
+  assert.equal(await eventually(() => matches(7), "3"), "3");
+
+  await saveUsualDays([1, 4]);
+  assert.equal(await matches(7), "4", "the day changed by hand stays without a match");
+  assert.equal(await matches(14), "1,4");
+  const sessions = await app.sql("select count(*) from plan_days where day > $1 and football <> (session = 'football')", [TODAY]);
+  assert.equal(sessions, "0", "every match day has its match and no other day has one");
   assert.deepEqual(app.pageErrors, []);
 });

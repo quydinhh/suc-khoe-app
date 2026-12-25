@@ -394,9 +394,27 @@ export async function setCoachDays(monday: string, weekdays: readonly number[], 
   });
 }
 
-/** Saves the defaults for new weeks and re-plans stored weeks, since the coaching rule may have changed. */
+/**
+ * Gives the stored days from today on the new usual week. A day that differs
+ * from the old one was changed by hand and stays, like a day that is over,
+ * called off or picked by hand.
+ */
+async function moveUsualDays(tx: Transaction, before: PlanDefaults, after: PlanDefaults, today: string): Promise<void> {
+  const rows = await tx.select().from(planDays).where(gte(planDays.day, today));
+  for (const row of rows) {
+    const index = weekdayIndex(row.day);
+    const isOpen = !row.busy && !row.done && !row.manual;
+    const football = isOpen && row.football === before.defaultFootballDays.includes(index) ? after.defaultFootballDays.includes(index) : row.football;
+    const coach = row.coach === before.defaultCoachDays.includes(index) ? after.defaultCoachDays.includes(index) : row.coach;
+    if (football === row.football && coach === row.coach) continue;
+    await tx.update(planDays).set({ football, coach, updatedAt: sql`now()` }).where(eq(planDays.day, row.day));
+  }
+}
+
+/** Saves the owner's usual week and lays out every day from today on by it. */
 export async function savePlanSettings(values: PlanDefaults, today: string): Promise<void> {
   await changePlan(async (tx) => {
+    await moveUsualDays(tx, await getPlanSettings(tx), values, today);
     await tx
       .insert(planSettings)
       .values({ id: 1, ...values })

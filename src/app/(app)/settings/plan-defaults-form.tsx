@@ -29,7 +29,7 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
       </fieldset>
 
       <p className="text-xs text-muted">
-        Lịch từ hôm nay sẽ được xếp lại.
+        Lịch từ hôm nay sẽ được xếp lại. Ngày bạn đã tự đổi vẫn giữ.
       </p>
 
       <FormError messages={state.errors} />
