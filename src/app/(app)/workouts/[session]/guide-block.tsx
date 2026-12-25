@@ -4,9 +4,10 @@ import { TONE_CLASS } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { EXERCISES } from "@/lib/training/exercises";
 import { formatRest, formatTarget, type Block, type Prescription, type Tone } from "@/lib/training/guides";
+import { liftLink, type LiftLink } from "@/lib/training/lift-anchor";
 import { loggerSetup, type LoggerContext } from "@/lib/training/logger-options";
 import type { SetsInput } from "./actions";
-import { SetLogger } from "./set-logger";
+import { SetLogger, type LiftPlace } from "./set-logger";
 
 /** Given when the session can be logged: a strength session today or on an earlier day. */
 export type Logging = LoggerContext & { session: SetsInput["session"]; live: boolean };
@@ -16,11 +17,14 @@ export function GuideBlock({ block, tone, logging, open }: { block: Block; tone:
   if (block.kind === "exercises" && block.items.some((item) => item.alternatives)) {
     return (
       <ol aria-label={block.title} className="flex flex-col gap-3">
-        {block.items.map((item, index) => (
-          <li key={item.exercise}>
-            <ExerciseCard item={item} number={index + 1} tone={tone} logging={logging} />
-          </li>
-        ))}
+        {block.items.map((item, index) => {
+          const link = logging ? liftLink(logging.session, logging.day, item.exercise) : undefined;
+          return (
+            <li key={item.exercise} id={link?.anchor} className="scroll-mt-[calc(env(safe-area-inset-top)+0.5rem)]">
+              <ExerciseCard item={item} number={index + 1} tone={tone} logging={logging} link={link} />
+            </li>
+          );
+        })}
       </ol>
     );
   }
@@ -58,11 +62,11 @@ export function GuideBlock({ block, tone, logging, open }: { block: Block; tone:
   );
 }
 
-function ItemLogger({ item, logging }: { item: Prescription; logging: Logging }) {
-  return <SetLogger day={logging.day} session={logging.session} live={logging.live} {...loggerSetup(item, logging)} />;
+function ItemLogger({ item, logging, place }: { item: Prescription; logging: Logging; place?: LiftPlace }) {
+  return <SetLogger place={place} day={logging.day} session={logging.session} live={logging.live} {...loggerSetup(item, logging)} />;
 }
 
-function ExerciseCard({ item, number, tone, logging }: { item: Prescription; number: number; tone: Tone; logging: Logging | null }) {
+function ExerciseCard({ item, number, tone, logging, link }: { item: Prescription; number: number; tone: Tone; logging: Logging | null; link?: LiftLink }) {
   const exercise = EXERCISES[item.exercise];
   const color = TONE_CLASS[tone];
   return (
@@ -81,7 +85,7 @@ function ExerciseCard({ item, number, tone, logging }: { item: Prescription; num
 
       <ExerciseMotion id={item.exercise} />
 
-      {logging ? <ItemLogger item={item} logging={logging} /> : null}
+      {logging ? <ItemLogger item={item} logging={logging} place={link && { order: number, link }} /> : null}
 
       <Fold title="Kỹ thuật">
         <div className="flex flex-col gap-3 pt-1 pb-3">

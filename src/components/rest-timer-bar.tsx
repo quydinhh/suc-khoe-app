@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useEffectEvent, useState } from "react";
+import { Chevron } from "@/components/exercise";
 import { extendRest, isOver, stopRest, useRest, type Rest } from "@/lib/rest-timer";
 import { beep } from "@/lib/sound";
+import { showLift } from "@/lib/training/lift-anchor";
 import { clock } from "@/lib/training/run";
 import { useKeepAwake } from "@/lib/use-keep-awake";
 
@@ -65,7 +68,7 @@ function Countdown({ rest }: { rest: Rest }) {
             <p role="status" className="font-medium">
               {status}
             </p>
-            <p className="truncate text-muted">{rest.next}</p>
+            <NextUp rest={rest} />
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 px-3 pb-3">
@@ -78,6 +81,24 @@ function Countdown({ rest }: { rest: Rest }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/** What comes next. Tapping it leads there, from any screen. */
+function NextUp({ rest: { next, lift } }: { rest: Rest }) {
+  if (!lift) return <p className="truncate text-muted">{next}</p>;
+  return (
+    <Link
+      href={lift.href}
+      onClick={(event) => {
+        // On the workout's own page the card is a short scroll away.
+        if (showLift(lift.anchor)) event.preventDefault();
+      }}
+      className="relative flex items-center gap-1 text-accent after:absolute after:-inset-x-2 after:-top-7 after:-bottom-2"
+    >
+      <span className="truncate">{next}</span>
+      <Chevron className="-rotate-90" />
+    </Link>
   );
 }
 

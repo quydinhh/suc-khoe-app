@@ -44,6 +44,15 @@ export function rowName(rows: readonly Row[], index: number): string {
   return `${warmup ? "Khởi động" : "Hiệp"} ${number}`;
 }
 
+/** The row to do next, or null once every main set is done. Warm-up sets that were passed over are not asked for again. */
+export function nextRow(rows: readonly Row[]): number | null {
+  const open = rows.flatMap((row, index) => (row.done ? [] : [index]));
+  const main = open.filter((index) => !rows[index].warmup);
+  if (main.length === 0) return null;
+  const latest = rows.findLastIndex((row) => row.done);
+  return open.find((index) => index > latest) ?? main[0];
+}
+
 /** What is wrong with a row, or null when it can be saved. */
 export function rowProblem(row: Row, load: Load): string | null {
   if (load.kind === "weight") {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOADS } from "./loads";
-import { brokenRow, finishedSets, firstEntry, oddWeight, rowName, rowProblem, type Row } from "./set-rows";
+import { brokenRow, finishedSets, firstEntry, nextRow, oddWeight, rowName, rowProblem, type Row } from "./set-rows";
 
 const squat = LOADS["back-squat"];
 const press = LOADS["bench-press"];
@@ -32,6 +32,30 @@ describe("firstEntry", () => {
     const { rows } = firstEntry({ ...option, saved: { sets: [{ kg: null, amount: 6, at: null }], rir: null } });
     expect(rows[0]).toMatchObject({ kg: "", done: true });
     expect(brokenRow(rows, squat)).toBe(0);
+  });
+});
+
+describe("nextRow", () => {
+  const warmup = (done: boolean) => row("40", "5", { warmup: true, done });
+  const main = (done: boolean) => row("60", "6", { done });
+
+  it("goes through the warm-up and then the main sets", () => {
+    expect(nextRow([warmup(false), warmup(false), main(false)])).toBe(0);
+    expect(nextRow([warmup(true), warmup(false), main(false)])).toBe(1);
+    expect(nextRow([warmup(true), warmup(true), main(false)])).toBe(2);
+  });
+
+  it("does not ask for a warm-up set that was passed over", () => {
+    expect(nextRow([warmup(true), warmup(false), main(true), main(false)])).toBe(3);
+    expect(nextRow([warmup(false), main(true)])).toBeNull();
+  });
+
+  it("returns to a main set that was left out", () => {
+    expect(nextRow([main(false), main(true)])).toBe(0);
+  });
+
+  it("is null after the last main set", () => {
+    expect(nextRow([main(true), main(true)])).toBeNull();
   });
 });
 

@@ -25,6 +25,7 @@ import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
 import { SetEntries } from "./set-logger";
 import { TrainEarly } from "./train-early";
+import { WorkoutFlow } from "./workout-flow";
 
 export const metadata: Metadata = { title: "Buổi tập" };
 
@@ -137,9 +138,11 @@ async function Workout({ params, searchParams }: Props) {
       ) : null}
 
       <SetEntries key={`${session}:${day}`}>
-        {guide.blocks.map((block, index) => (
-          <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} open={index === 0 && !hasPlan} />
-        ))}
+        <WorkoutFlow live={live}>
+          {guide.blocks.map((block, index) => (
+            <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} open={index === 0 && !hasPlan} />
+          ))}
+        </WorkoutFlow>
       </SetEntries>
     </>
   );

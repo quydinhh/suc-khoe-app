@@ -1,14 +1,17 @@
 "use client";
 
-import { createContext, use, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, use, useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { flushSync } from "react-dom";
 import { startRest, stopRest } from "@/lib/rest-timer";
 import { unlockSound } from "@/lib/sound";
 import type { ExerciseId } from "@/lib/training/exercises";
+import { showLift, showNextStep, type LiftLink } from "@/lib/training/lift-anchor";
 import { countsPerSide, platesPerSide } from "@/lib/training/loads";
 import type { LoggerSetup } from "@/lib/training/logger-options";
 import { formatKg, MAX_SETS, restsTaken } from "@/lib/training/progression";
 import { dropUnsent, saveSetsSoon, useAreSetsKept, useUnsent, type SetsToSave } from "@/lib/training/set-queue";
-import { brokenRow, finishedSets, firstEntry, oddWeight, rowName, rowProblem, toText, toValue, unitOf, warmupRows, type Entry, type Row } from "@/lib/training/set-rows";
+import { brokenRow, finishedSets, firstEntry, nextRow, oddWeight, rowName, rowProblem, toText, toValue, unitOf, warmupRows, type Entry, type Row } from "@/lib/training/set-rows";
+import { FlowContext } from "./workout-flow";
 
 type Entries = Partial<Record<ExerciseId, Entry>>;
 
@@ -30,6 +33,12 @@ const WARMUP_REST = [45, 60] as const;
 
 const RESERVE = ["0", "1", "2", "3", "4+"];
 
+/** Room for the tab bar and the timer above it. */
+const ABOVE_TIMER = "scroll-mb-[calc(12.5rem+env(safe-area-inset-bottom))]";
+
+/** A main lift's place in the workout. Extras have none: they are done in any order, or not at all. */
+export type LiftPlace = { order: number; link: LiftLink };
+
 /**
  * The set table of one exercise. The proposed numbers are already filled in,
  * so a set done as planned takes a single tap: it saves that set and starts
@@ -42,11 +51,13 @@ export function SetLogger({
   initial,
   rest,
   live,
+  place,
 }: {
   day: string;
   session: SetsToSave["session"];
   /** Logging as it happens, rather than filling in an earlier day. */
   live: boolean;
+  place?: LiftPlace;
 } & LoggerSetup) {
   const [chosen, setChosen] = useState(initial);
   const shared = use(EntriesContext);
@@ -57,6 +68,8 @@ export function SetLogger({
   const [deleting, setDeleting] = useState(false);
   const [touched, setTouched] = useState(false);
   const selectId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const flow = use(FlowContext);
 
   const option = options.find((candidate) => candidate.id === chosen) ?? options[0];
   const { load } = option;
@@ -74,6 +87,12 @@ export function SetLogger({
   const mainRows = rows.filter((row) => !row.warmup);
   const allDone = mainRows.length > 0 && mainRows.every((row) => row.done);
   const last = rows.length - 1;
+  const asks = allDone && load.kind !== "hold" && rir === null;
+  const next = nextRow(rows);
+
+  const { name } = option;
+  const lastSetAt = rows.reduce<string | null>((latest, { done, at }) => (done && at && (latest === null || at > latest) ? at : latest), null);
+  useEffect(() => (flow && place ? flow.follow({ ...place, name, done: allDone, asks, lastSetAt }) : undefined), [flow, place, name, allDone, asks, lastSetAt]);
 
   function update(next: Entry): Entry {
     setEntries((current) => ({ ...current, [option.id]: next }));
@@ -102,23 +121,57 @@ export function SetLogger({
     if (isBlocked(row.done ? others : [index, ...others])) return;
 
     const done = !row.done;
-    const next = update({
-      ...entry,
-      rows: rows.map((other, i) => (i === index ? { ...other, done, at: done && live ? new Date().toISOString() : null } : other)),
-    });
-    save(next);
-    if (!live) return;
-    if (done) {
-      unlockSound();
-      const left = next.rows.findIndex((other) => !other.done);
-      const total = next.rows.filter((other) => other.warmup === next.rows[left]?.warmup).length;
-      startRest(
-        left === -1 ? "Rồi sang bài tiếp theo" : `Tiếp: ${rowName(next.rows, left).toLowerCase()}/${total}, ${option.name}`,
-        row.warmup ? WARMUP_REST : rest,
-      );
-    } else {
-      stopRest();
+    const change = () => {
+      const changed = update({
+        ...entry,
+        rows: rows.map((other, i) => (i === index ? { ...other, done, at: done && live ? new Date().toISOString() : null } : other)),
+      });
+      save(changed);
+      return changed;
+    };
+    if (!live) {
+      change();
+      return;
     }
+    if (!done) {
+      change();
+      stopRest();
+      return;
+    }
+
+    unlockSound();
+    // The keyboard would cover what comes next.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    const following = place ? (flow?.after(place.order) ?? null) : null;
+    // Scrolling needs the timer and the question about the last set in place.
+    const left = flushSync(() => {
+      const changed = change();
+      const upNext = nextRow(changed.rows);
+      if (upNext !== null) {
+        const total = changed.rows.filter((other) => other.warmup === changed.rows[upNext].warmup).length;
+        startRest(`Tiếp: ${rowName(changed.rows, upNext).toLowerCase()}/${total}, ${name}`, row.warmup ? WARMUP_REST : rest, place?.link);
+      } else if (following) {
+        startRest(`Tiếp: ${following.name}`, rest, following.link);
+      } else {
+        startRest(place ? "Xong các bài chính" : "Rồi sang bài tiếp theo", rest);
+      }
+      return upNext;
+    });
+    // Nothing is asked after a hold, so its last set leads straight on.
+    if (left === null && load.kind === "hold") goOn();
+    else if (root.current) showNextStep(root.current);
+  }
+
+  function goOn() {
+    const following = live && place ? flow?.after(place.order) : null;
+    if (following) showLift(following.link.anchor);
+  }
+
+  function answer(value: number) {
+    const isFirst = rir === null;
+    flushSync(() => save(update({ ...entry, rir: value })));
+    // A corrected answer stays where it is.
+    if (isFirst) goOn();
   }
 
   function finishAll() {
@@ -182,7 +235,7 @@ export function SetLogger({
   const rests = restsTaken(rows.map((row) => ({ kg: null, amount: 0, at: row.done ? row.at : null })));
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border px-2 py-3" data-logger={option.id}>
+    <div ref={root} className="flex flex-col gap-3 rounded-xl border border-border px-2 py-3" data-logger={option.id}>
       {options.length > 1 ? (
         <label htmlFor={selectId} className="flex items-center justify-between gap-3 text-sm">
           <span className="shrink-0 text-muted">Bài đã tập</span>
@@ -252,8 +305,9 @@ export function SetLogger({
                 type="button"
                 aria-label={`${rowName(rows, index)} xong`}
                 aria-pressed={row.done}
+                data-next={index === next ? "" : undefined}
                 onClick={() => toggle(index)}
-                className={`flex h-12 items-center justify-center rounded-xl border-2 ${
+                className={`flex h-12 items-center justify-center rounded-xl border-2 ${ABOVE_TIMER} ${
                   row.done ? "border-accent bg-accent text-accent-foreground" : "border-border text-muted"
                 }`}
               >
@@ -277,7 +331,7 @@ export function SetLogger({
       </div>
 
       {allDone && load.kind !== "hold" ? (
-        <fieldset>
+        <fieldset data-next={asks ? "" : undefined} className={ABOVE_TIMER}>
           <legend className="mb-2 text-sm font-medium">Hiệp cuối còn làm thêm được mấy lần nữa?</legend>
           <div className="grid grid-cols-5 gap-2">
             {RESERVE.map((label, value) => (
@@ -285,7 +339,7 @@ export function SetLogger({
                 key={label}
                 type="button"
                 aria-pressed={rir === value}
-                onClick={() => save(update({ ...entry, rir: value }))}
+                onClick={() => answer(value)}
                 className={`h-11 rounded-xl border text-sm font-semibold ${rir === value ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"}`}
               >
                 {label}
