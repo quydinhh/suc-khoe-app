@@ -79,7 +79,7 @@ export function CheckinEditor({
 }) {
   const inbox = useInbox();
   const reading = inbox?.checkin;
-  const { start, isKept, moveOn, touch } = useSteadyForm({ day: latest.day, version, isToday, saved: latest }, Boolean(reading));
+  const { start, isKept, isTouched, moveOn, touch } = useSteadyForm({ day: latest.day, version, isToday, saved: latest }, Boolean(reading));
   const { saved } = start;
   const fits = reading ? reading.day === null || reading.day === saved.day : false;
 
@@ -92,7 +92,7 @@ export function CheckinEditor({
         (Activity). Remounting when the day or its saved data changes stops a
         revisit from showing stale values.
       */}
-      <div onInput={touch} className="contents">
+      <div onInput={touch} data-touched={isTouched || undefined} className="contents">
         <CheckinForm key={`${saved.day}:${start.version}`} saved={saved} maxDay={maxDay} inbox={fits ? inbox : null} />
       </div>
       {start.version === "new" ? null : (

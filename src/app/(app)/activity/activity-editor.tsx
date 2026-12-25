@@ -32,7 +32,7 @@ export function ActivityEditor({
 }) {
   const inbox = useInbox();
   const [summary, setSummary] = useState<string[]>([]);
-  const { start, isKept, moveOn, touch } = useSteadyForm(latest);
+  const { start, isKept, isTouched, moveOn, touch } = useSteadyForm(latest);
   const { edited } = start;
 
   if (inbox && inbox.activities.length > 0) return <InboxActivities sessions={sessions} today={maxDay} />;
@@ -55,7 +55,7 @@ export function ActivityEditor({
         />
       </Card>
       {isKept ? <NewDayNote day={start.day} onMoveOn={moveOn} /> : null}
-      <div onInput={touch} className="contents">
+      <div onInput={touch} data-touched={isTouched || undefined} className="contents">
         <ActivityForm key={`${start.day}:${start.version}`} initial={start.values} edited={edited} source="manual" maxDay={maxDay} />
       </div>
       {edited ? (

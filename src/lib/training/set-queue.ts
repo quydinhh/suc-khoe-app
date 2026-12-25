@@ -111,6 +111,9 @@ export function startSending(sender: Send): () => void {
   };
 }
 
+/** Whether the phone had room for them. */
+export const useAreSetsKept = queue.useKept;
+
 /** Everything not sent yet. Empty while rendering on the server and while hydrating. */
 export function useUnsent(): readonly Unsent[] {
   return Object.values(queue.use() ?? {});

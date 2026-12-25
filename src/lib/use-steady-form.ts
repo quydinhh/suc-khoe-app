@@ -27,5 +27,5 @@ export function useSteadyForm<T extends FormStart>(latest: T, isFilledIn = false
   const isStale = !isKept && (shown.day !== latest.day || shown.version !== latest.version || shown.isToday !== latest.isToday);
   if (isStale) moveOn();
 
-  return { start: isStale ? latest : shown, isKept, moveOn, touch: () => setTouched(true) };
+  return { start: isStale ? latest : shown, isKept, isTouched: touched, moveOn, touch: () => setTouched(true) };
 }
