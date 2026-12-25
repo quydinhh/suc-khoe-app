@@ -8,6 +8,23 @@ import type { Point } from "@/lib/trends";
 export type TrendRow = { label: string; value: string; note: string | null; line: Point[]; minSpan?: number };
 export type TrendRange = { label: string; rows: TrendRow[]; note: string | null };
 
+export function TrendRows({ rows }: { rows: readonly TrendRow[] }) {
+  return (
+    <dl className="divide-y divide-border">
+      {rows.map(({ label, value, note, line, minSpan }) => (
+        <div key={label} className="flex items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0">
+            <dt className="text-xs text-muted">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
+            {note ? <dd className="text-xs text-muted">{note}</dd> : null}
+          </div>
+          <Sparkline trend={line} minSpan={minSpan} wide className="text-accent" />
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Averages and directions over a choice of ranges. */
 export function TrendCard({ ranges }: { ranges: readonly TrendRange[] }) {
   const [shown, setShown] = useState(ranges[0].label);
@@ -30,18 +47,7 @@ export function TrendCard({ ranges }: { ranges: readonly TrendRange[] }) {
           </button>
         ))}
       </div>
-      <dl className="divide-y divide-border">
-        {range.rows.map(({ label, value, note, line, minSpan }) => (
-          <div key={label} className="flex items-center justify-between gap-3 py-2.5">
-            <div className="min-w-0">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="font-semibold">{value}</dd>
-              {note ? <dd className="text-xs text-muted">{note}</dd> : null}
-            </div>
-            <Sparkline trend={line} minSpan={minSpan} wide className="text-accent" />
-          </div>
-        ))}
-      </dl>
+      <TrendRows rows={range.rows} />
       {range.note ? <p className="text-xs text-muted">{range.note}</p> : null}
     </Card>
   );

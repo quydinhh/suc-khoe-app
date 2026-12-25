@@ -22,6 +22,7 @@ import { setupDay } from "@/lib/setup";
 import { today } from "@/lib/today";
 import { listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
+import { matchDistances, runSpeeds } from "@/lib/training/conditioning";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
 import { LOADS } from "@/lib/training/loads";
@@ -42,7 +43,7 @@ import {
   type Point,
 } from "@/lib/trends";
 import { WeightCard } from "../profile/weight-card";
-import { TrendCard, type TrendRange, type TrendRow } from "./trend-card";
+import { TrendCard, TrendRows, type TrendRange, type TrendRow } from "./trend-card";
 
 export const metadata: Metadata = { title: "Tiến bộ" };
 
@@ -102,7 +103,7 @@ async function Progress() {
       <Trends day={day} checkins={checkins} perWeek={sessionsPerWeek({ firstDay, today: day, weeks: LONGEST_RANGE }, past, logs, activities)} />
       <WeightCard today={day} weights={weights} />
       <Lifts lifts={liftHistories(logs)} weights={weights} />
-      <Workouts activities={activities} />
+      <Workouts activities={activities} today={day} />
     </>
   );
 }
@@ -261,10 +262,42 @@ function Lift({ lift, weights }: { lift: LiftHistory; weights: readonly Weight[]
   );
 }
 
-function Workouts({ activities }: { activities: readonly Activity[] }) {
+/** In km/h. The watch works out treadmill speed from the arms, so less than this may be its own error. */
+const CLEAR_SPEED = 1;
+const formatMetres = (metres: number) => `${Math.round(metres)} m`;
+
+/** Whether the owner lasts longer: how fast the runs got, and how much ground a match covers. */
+function Endurance({ activities, today }: { activities: readonly Activity[]; today: string }) {
+  const speeds = runSpeeds(activities);
+  const distances = matchDistances(activities);
+  const [first, last] = [speeds[0], speeds[speeds.length - 1]];
+  const trend = measureTrend(distances, today, LONGEST_RANGE);
+  const rows: TrendRow[] = [];
+  if (speeds.length > 0) {
+    const change = last.value - first.value;
+    rows.push({
+      label: "Tốc độ nhanh nhất khi chạy mô phỏng",
+      value: `${ratio.format(last.value)} km/h`,
+      note: speeds.length === 1 ? "Tính 3 buổi" : Math.abs(change) < CLEAR_SPEED ? `Gần như ngày ${formatDayMonth(first.day)}` : `${change > 0 ? "Tăng" : "Giảm"} ${ratio.format(Math.abs(change))} km/h từ ${formatDayMonth(first.day)}`,
+      line: speeds,
+    });
+  }
+  if (trend) {
+    rows.push({
+      label: "Quãng đường mỗi phút trong trận",
+      value: formatMetres(trend.average),
+      note: trend.change === null ? `Tính ${trend.count} trận` : formatChange(trend.change, formatMetres),
+      line: trend.line,
+    });
+  }
+  return rows.length > 0 ? <TrendRows rows={rows} /> : null;
+}
+
+function Workouts({ activities, today }: { activities: readonly Activity[]; today: string }) {
   return (
     <Card>
       <h2 className="font-semibold">Trận đấu và buổi chạy</h2>
+      <Endurance activities={activities} today={today} />
       {activities.length === 0 ? (
         <p className="mt-1 text-sm text-muted">Chưa có buổi nào.</p>
       ) : (

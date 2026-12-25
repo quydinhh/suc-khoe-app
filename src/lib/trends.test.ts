@@ -4,7 +4,18 @@ import type { ActivityMetrics, CardioSession } from "./activity-form";
 import { ACTIVITY_KEYS } from "./activity-form";
 import type { Session } from "./plan/sessions";
 import { weekStats, type ExerciseSetLog } from "./training/coach";
-import { daysMissing, formatBeats, formatChange, formatMinutes, formatSessions, measureTrend, sessionsPerWeek, sessionTrend, type Point } from "./trends";
+import { matchDistances, runSpeeds } from "./training/conditioning";
+import {
+  daysMissing,
+  formatBeats,
+  formatChange,
+  formatMinutes,
+  formatSessions,
+  measureTrend,
+  sessionsPerWeek,
+  sessionTrend,
+  type Point,
+} from "./trends";
 
 // A Friday.
 const TODAY = "2026-11-20";
@@ -98,5 +109,27 @@ describe("sessions in a week", () => {
   it("says nothing before there is a whole week, and no direction from a few", () => {
     expect(sessionTrend([])).toBeNull();
     expect(sessionTrend([{ day: "2026-11-02", value: 4 }, { day: "2026-11-09", value: 1 }])).toMatchObject({ average: 2.5, change: null });
+  });
+});
+
+describe("endurance", () => {
+  const none = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, null])) as ActivityMetrics;
+  const workout = (ago: number, session: CardioSession, metrics: Partial<ActivityMetrics>) => ({ ...none, ...metrics, day: addDays(TODAY, -ago), session, startTime: null, effort: null });
+
+  it("shows the best of every three runs, because their kinds differ in speed", () => {
+    const speeds = [15, 12, 11, 14, 12, 10];
+    const runs = speeds.map((topSpeed, i) => workout(1 + i * 7, "match_sim", { topSpeed }));
+    expect(runSpeeds([...runs, workout(50, "match_sim", {}), workout(51, "zone2", { topSpeed: 20 })])).toEqual([
+      { day: addDays(TODAY, -22), value: 14 },
+      { day: addDays(TODAY, -15), value: 14 },
+      { day: addDays(TODAY, -8), value: 14 },
+      { day: addDays(TODAY, -1), value: 15 },
+    ]);
+    expect(runSpeeds(runs.slice(0, 2))).toEqual([]);
+  });
+
+  it("takes matches with both a distance and a time", () => {
+    const matches = [workout(1, "football", { distanceKm: 6, durationMinutes: 60 }), workout(3, "football", { distanceKm: 5 }), workout(5, "football", { distanceKm: 0, durationMinutes: 60 }), workout(7, "match_sim", { distanceKm: 6, durationMinutes: 60 }), workout(9, "football", { distanceKm: 4.5, durationMinutes: 50 })];
+    expect(matchDistances(matches)).toEqual([{ day: addDays(TODAY, -9), value: 90 }, { day: addDays(TODAY, -1), value: 100 }]);
   });
 });

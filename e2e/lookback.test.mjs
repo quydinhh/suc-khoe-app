@@ -1,0 +1,30 @@
+// Looking back: whether the owner lasts longer, how regular the nights are, and what was saved a while ago.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { day, startApp } from "./app.mjs";
+
+let app, page;
+
+before(async () => {
+  app = await startApp();
+  ({ page } = await app.newDevice());
+  await app.setUp(page);
+});
+after(() => app?.close());
+
+const main = () => page.locator("main:visible").first();
+const text = async () => (await main().innerText()).replace(/\s+/g, " ");
+
+test("runs that get faster and matches that cover more ground show as progress", async () => {
+  await app.open(page, "/progress");
+  assert.doesNotMatch(await text(), /Tốc độ nhanh nhất khi chạy mô phỏng|Quãng đường mỗi phút trong trận/);
+  const add = (ago, session, minutes, km, speed) =>
+    app.sql("insert into activities (day, session, duration_minutes, distance_km, top_speed) values ($1, $2, $3, $4, $5)", [day(-ago), session, minutes, km, speed]);
+  // Newest first: from 5.4 up to 6 km in an hour, and three kinds of run at two paces.
+  for (let i = 0; i < 12; i += 1) await add(3 + i * 7, "football", 60, 5.4 + (11 - i) * 0.06, null);
+  for (const [i, speed] of [15.5, 12, 11, 14, 12, 10].entries()) await add(5 + i * 14, "match_sim", 40, 5, speed);
+  await app.open(page, "/progress");
+  const shown = await text();
+  assert.match(shown, /Tốc độ nhanh nhất khi chạy mô phỏng 15,5 km\/h Tăng 1,5 km\/h từ /);
+  assert.match(shown, /Quãng đường mỗi phút trong trận \d+ m Tăng \d+ m/);
+});

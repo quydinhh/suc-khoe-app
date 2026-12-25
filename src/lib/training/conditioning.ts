@@ -267,6 +267,27 @@ function believableSpeeds(runs: readonly Workout[]): number[] {
   return speeds;
 }
 
+/**
+ * The best top speed of every three runs in a row, oldest first, as the watch gave it. The kinds of run differ in speed,
+ * so fewer than one of each would show a change that is only another kind. `workouts` are newest first.
+ */
+export function runSpeeds(workouts: readonly Workout[]): { day: string; value: number }[] {
+  const runs = workouts.flatMap(({ session, day, topSpeed }) => (session === "match_sim" && topSpeed !== null ? [{ day, topSpeed }] : []));
+  return runs
+    .slice(0, Math.max(0, runs.length - RUN_KINDS.length + 1))
+    .map(({ day }, i) => ({ day, value: Math.max(...runs.slice(i, i + RUN_KINDS.length).map((run) => run.topSpeed)) }))
+    .reverse();
+}
+
+/** Metres covered per minute of each match, oldest first. `workouts` are newest first. */
+export function matchDistances(workouts: readonly Workout[]): { day: string; value: number }[] {
+  return workouts
+    .flatMap(({ session, day, distanceKm, durationMinutes }) =>
+      session === "football" && distanceKm && durationMinutes ? [{ day, value: (distanceKm * 1000) / durationMinutes }] : [],
+    )
+    .reverse();
+}
+
 /** What each week of a cycle adds to the runs: rounds per half, and the minutes of an easy run. */
 const WEEKLY = [
   { extra: 0, easy: 30 },
