@@ -1,31 +1,35 @@
 "use client";
 
 import { useState } from "react";
+import { explainFailure } from "@/lib/sign-in-again";
+import { SIGNED_OUT } from "@/lib/signed-out";
 import { noteExportAction } from "@/app/(app)/export-actions";
-
-type Status = "idle" | "loading" | "failed";
 
 /** Saves everything recorded so far as a file on this device. */
 export function ExportButton() {
-  const [status, setStatus] = useState<Status>("idle");
+  const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   async function save() {
-    setStatus("loading");
+    setLoading(true);
+    setProblem(null);
     try {
       const response = await fetch("/api/export");
       // A session that has ended answers with the sign-in page.
-      if (!response.ok || response.redirected) throw new Error(`Export answered ${response.status}`);
+      if (response.redirected) throw new Error(SIGNED_OUT);
+      if (!response.ok) throw new Error(`Export answered ${response.status}`);
       const name = /filename="(.+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? "suc-khoe.json";
       const text = await response.text();
       // A copy that was cut off is worse than none: this throws on one.
       JSON.parse(text);
       const saved = await handOver(new File([text], name, { type: "application/json" }));
-      setStatus("idle");
       // The file is what matters: without this the app only asks for a copy again too early.
       if (saved) await noteExportAction().catch((error: unknown) => console.error("The export was not noted", error));
     } catch (error) {
       console.error("Export failed", error);
-      setStatus("failed");
+      setProblem(explainFailure(error, "Chưa tải được. Kiểm tra mạng rồi thử lại."));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -34,14 +38,14 @@ export function ExportButton() {
       <button
         type="button"
         onClick={() => void save()}
-        disabled={status === "loading"}
+        disabled={loading}
         className="h-12 w-full rounded-xl border border-border font-semibold text-accent active:opacity-80 disabled:opacity-50"
       >
-        {status === "loading" ? "Đang chuẩn bị…" : "Tải dữ liệu về máy"}
+        {loading ? "Đang chuẩn bị…" : "Tải dữ liệu về máy"}
       </button>
-      {status === "failed" ? (
+      {problem ? (
         <p role="alert" className="text-sm text-danger">
-          Chưa tải được. Kiểm tra mạng rồi thử lại.
+          {problem}
         </p>
       ) : null}
     </>

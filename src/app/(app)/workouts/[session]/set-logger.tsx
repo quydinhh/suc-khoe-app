@@ -9,6 +9,7 @@ import { showLift, showNextStep, type LiftLink } from "@/lib/training/lift-ancho
 import { countsPerSide, platesPerSide } from "@/lib/training/loads";
 import type { LoggerSetup } from "@/lib/training/logger-options";
 import { formatKg, MAX_SETS, restsTaken } from "@/lib/training/progression";
+import { useSignInNeeded } from "@/lib/sign-in-again";
 import { dropUnsent, saveSetsSoon, useAreSetsKept, useUnsent, type SetsToSave } from "@/lib/training/set-queue";
 import { brokenRow, finishedSets, firstEntry, nextRow, oddWeight, rowName, rowProblem, toText, toValue, unitOf, warmupRows, type Entry, type Row } from "@/lib/training/set-rows";
 import { FlowContext } from "./workout-flow";
@@ -76,6 +77,7 @@ export function SetLogger({
   // What waits on the phone is newer than what the server had when it sent this page.
   const unsent = useUnsent().find((sets) => sets.day === day && sets.exercise === option.id);
   const areKept = useAreSetsKept();
+  const signedOut = useSignInNeeded();
   const [kept, setKept] = useState(unsent);
   if (unsent && unsent !== kept) setKept(unsent);
   const newest = unsent ?? (kept?.exercise === option.id ? kept : null) ?? option.saved;
@@ -353,7 +355,7 @@ export function SetLogger({
         {unsent?.state === "sending" ? (
           <span className="text-muted">Đang lưu…</span>
         ) : unsent?.state === "waiting" ? (
-          <span className="text-intense">{areKept ? "Đã cất trong máy, có mạng sẽ tự gửi." : "Máy hết chỗ lưu. Đừng đóng app cho tới khi có mạng."}</span>
+          <span className="text-intense">{areKept ? `Đã cất trong máy, ${signedOut ? "đăng nhập lại" : "có mạng"} sẽ tự gửi.` : "Máy hết chỗ lưu. Đừng đóng app cho tới khi có mạng."}</span>
         ) : touched && !unsent && brokenRow(rows, load) === null ? (
           <span className="text-accent">Đã lưu</span>
         ) : null}

@@ -203,6 +203,7 @@ scripts/restore.mjs Nạp file đã tải về vào database trống. Thêm bả
 
 - Mật khẩu băm bằng scrypt (`node:crypto`), không lưu dạng thô.
 - Phiên là JWT ký HS256 trong cookie `HttpOnly`, `Secure`, `SameSite=Lax`, hạn 90 ngày. Khóa ký lấy từ `SESSION_SECRET`, hoặc do app tự sinh và lưu trong bảng `app_state` (ai đọc được database thì vốn đã đọc được toàn bộ dữ liệu).
+- Còn dưới 30 ngày thì mở app là phiên tự gia hạn. Phiên đã hết thì lần lưu nhận `401 signed-out`, app hiện ô mật khẩu ngay trên màn hình đang mở (`src/components/sign-in-again.tsx`, `POST /api/session`), số vừa nhập còn nguyên.
 - Mỗi phiên mang số `session_version` trong `app_state`. "Đăng xuất mọi máy" và đổi mật khẩu tăng số này, nên cookie cũ trên máy khác hết hiệu lực ngay.
 - `proxy.ts` chỉ là lớp chuyển hướng. Kiểm tra quyền thật nằm ở `requireOwner()` trong `src/lib/dal.ts`, gọi ở mọi trang và Server Action đọc hay ghi dữ liệu.
 - Đăng nhập và thiết lập bị giới hạn 5 lần mỗi 15 phút theo địa chỉ, và 200 lần mỗi 15 phút tính chung. Địa chỉ đã bị chặn không làm tăng số tính chung, để người lạ khó khóa chủ app ở ngoài. Bộ đếm nằm trong bảng `rate_limits`, nên mọi instance serverless dùng chung.

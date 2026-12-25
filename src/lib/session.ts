@@ -7,6 +7,9 @@ import { env } from "@/lib/env";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 90;
+/** Someone who uses the app at least once in this last stretch never has to sign in again. */
+const RENEW_LAST_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const SUBJECT = "owner";
 /** Also what tokens from before sessions had a version count as. */
 const FIRST_VERSION = 1;
@@ -42,24 +45,27 @@ export async function endAllSessions(executor?: Writer): Promise<void> {
   await raiseState(SESSION_VERSION_KEY, FIRST_VERSION, executor);
 }
 
-async function signSession(expiresAt: Date): Promise<string> {
-  return new SignJWT({ version: await currentVersion() })
+async function sessionCookie(version: number) {
+  const expires = new Date(Date.now() + SESSION_DAYS * DAY_MS);
+  const value = await new SignJWT({ version })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(SUBJECT)
     .setIssuedAt()
-    .setExpirationTime(expiresAt)
+    .setExpirationTime(expires)
     .sign(await key());
+  // Browsers treat http://localhost as secure, so this also works in dev.
+  return { name: SESSION_COOKIE, value, httpOnly: true, secure: true, sameSite: "lax", expires, path: "/" } as const;
 }
 
-/** The version of a token this server signed and that has not expired, otherwise null. */
-async function versionOf(token: string | undefined): Promise<number | null> {
+/** What is in a token this server signed and that has not expired, otherwise null. */
+async function read(token: string | undefined): Promise<{ version: number; expiresAt: number } | null> {
   if (!token) return null;
   // Outside the try: a database that does not answer is an error, not a visitor who is signed out.
   const secret = await key();
   try {
     const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
     if (payload.sub !== SUBJECT) return null;
-    return typeof payload.version === "number" ? payload.version : FIRST_VERSION;
+    return { version: typeof payload.version === "number" ? payload.version : FIRST_VERSION, expiresAt: (payload.exp ?? 0) * 1000 };
   } catch {
     return null;
   }
@@ -67,26 +73,26 @@ async function versionOf(token: string | undefined): Promise<number | null> {
 
 /** Good enough for a redirect, and needs no query: the session may have been ended since. */
 export async function isSignedToken(token: string | undefined): Promise<boolean> {
-  return (await versionOf(token)) !== null;
+  return (await read(token)) !== null;
 }
 
 export async function isValidSession(token: string | undefined): Promise<boolean> {
-  const version = await versionOf(token);
-  return version !== null && version === (await currentVersion());
+  const session = await read(token);
+  return session !== null && session.version === (await currentVersion());
+}
+
+/** A cookie for another full term when the current one is about to run out, otherwise null. */
+export async function renewedCookie(token: string | undefined) {
+  const session = await read(token);
+  if (!session || session.expiresAt - Date.now() > RENEW_LAST_DAYS * DAY_MS) return null;
+  if (session.version !== (await currentVersion())) return null;
+  // The version that was just checked, not a newer one: signing out everywhere at this moment has to end this one too.
+  return sessionCookie(session.version);
 }
 
 export async function createSession(): Promise<void> {
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  const token = await signSession(expiresAt);
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    // Browsers treat http://localhost as secure, so this also works in dev.
-    secure: true,
-    sameSite: "lax",
-    expires: expiresAt,
-    path: "/",
-  });
+  const cookie = await sessionCookie(await currentVersion());
+  (await cookies()).set(cookie);
 }
 
 export async function deleteSession(): Promise<void> {

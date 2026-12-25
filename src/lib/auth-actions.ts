@@ -9,32 +9,19 @@ import { SETUP_DEADLINE_KEY, clearState } from "@/lib/app-state";
 import { requireOwner } from "@/lib/dal";
 import { env } from "@/lib/env";
 import { hashPassword, safeEqual, verifyPassword } from "@/lib/password";
-import { hitRateLimit, resetRateLimit } from "@/lib/rate-limit-store";
-import { clientAddress } from "@/lib/request";
+import { resetRateLimit } from "@/lib/rate-limit-store";
 import { SESSION_COOKIE, createSession, deleteSession, endAllSessions, isValidSession } from "@/lib/session";
 import { SETUP_CLOSED_MESSAGE, SETUP_DONE_MESSAGE, setupStatus } from "@/lib/setup";
+import { signIn, throttle } from "@/lib/sign-in";
 
 export type AuthFormState = { error?: string };
 export type ChangePasswordState = AuthFormState & { changed?: boolean };
 
 const MIN_PASSWORD_LENGTH = 10;
-const WINDOW_MS = 15 * 60 * 1000;
-// Per address, plus a global cap in case the forwarded address is spoofed.
-const PER_ADDRESS_LIMIT = 5;
-const OVERALL_LIMIT = 200;
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
-}
-
-async function throttle(scope: string): Promise<{ key: string; error?: string }> {
-  const key = `${scope}:${await clientAddress()}`;
-  const local = await hitRateLimit(key, PER_ADDRESS_LIMIT, WINDOW_MS);
-  // An address that is already blocked must not use up what is left for everyone else.
-  const result = local.allowed ? await hitRateLimit(scope, OVERALL_LIMIT, WINDOW_MS) : local;
-  if (result.allowed) return { key };
-  return { key, error: `Thử quá nhiều lần. Hãy thử lại sau ${Math.ceil(result.retryAfterSec / 60)} phút.` };
 }
 
 /** Reads a new password that was typed twice. */
@@ -46,21 +33,8 @@ function newPassword(formData: FormData): { password: string } | { error: string
 }
 
 export async function login(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
-  const { key, error } = await throttle("login");
+  const { error } = await signIn(field(formData, "password"));
   if (error) return { error };
-
-  const password = field(formData, "password");
-  if (!password) return { error: "Hãy nhập mật khẩu." };
-
-  const [credential] = await db().select().from(appCredentials).limit(1);
-  if (!credential) return { error: "App chưa được thiết lập. Hãy mở trang /setup." };
-
-  if (!(await verifyPassword(password, credential.passwordHash))) {
-    return { error: "Mật khẩu không đúng." };
-  }
-
-  await resetRateLimit(key);
-  await createSession();
   redirect("/");
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { EnableReminders, turnOff, useDeviceState } from "@/components/reminder-switch";
+import { explainFailure } from "@/lib/sign-in-again";
 import { FIRST_REMINDER_HOUR, LAST_REMINDER_HOUR, type ReminderHours } from "@/lib/push/reminders";
 import { saveHours, sendTestReminder } from "./reminder-actions";
 
@@ -28,7 +29,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
       setMessage(await work());
     } catch (error) {
       console.error("Changing reminders failed", error);
-      setMessage("Chưa làm được. Kiểm tra mạng rồi thử lại.");
+      setMessage(explainFailure(error, "Chưa làm được. Kiểm tra mạng rồi thử lại."));
     }
   }
 

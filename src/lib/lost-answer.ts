@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { explainFailure } from "@/lib/sign-in-again";
 
 const LOST_ANSWER = "Chưa lưu được. Kiểm tra mạng rồi bấm lại.";
 const PAUSE_MS = 800;
@@ -24,7 +25,7 @@ export function withRetry<State extends { errors: string[] }>(
       return await action(state, data);
     } catch (error) {
       unstable_rethrow(error);
-      return { ...state, errors: [LOST_ANSWER] };
+      return { ...state, errors: [explainFailure(error, LOST_ANSWER)] };
     }
   };
 }

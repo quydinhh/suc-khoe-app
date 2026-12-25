@@ -5,6 +5,7 @@ import { DayWatch } from "@/components/day-watch";
 import { OfflineSupport } from "@/components/offline-support";
 import { RestTimerBar } from "@/components/rest-timer-bar";
 import { RunScreen } from "@/components/run-screen";
+import { SignInAgain } from "@/components/sign-in-again";
 import { UnsentSets } from "@/components/unsent-sets";
 import { env } from "@/lib/env";
 import { today } from "@/lib/today";
@@ -16,6 +17,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <UnsentSets />
         {children}
       </main>
+      <SignInAgain />
       <RestTimerBar />
       <BottomNav />
       <RunScreen />

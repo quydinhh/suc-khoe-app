@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { disableDevice, enableDevice, getPushKey, sendTestReminder } from "@/app/(app)/settings/reminder-actions";
 import { PrimaryButton } from "@/components/ui";
+import { explainFailure } from "@/lib/sign-in-again";
 import { currentSubscription, deviceState, subscribe, type DeviceState } from "@/lib/push/device";
 
 /** Null until the browser has been asked. */
@@ -24,7 +25,7 @@ export function useDeviceState() {
 /** Turns notifications on, or says what stands in the way. */
 export function EnableReminders({ state, onChange }: { state: DeviceState; onChange: (state: DeviceState) => void }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   if (state === "needs-install") {
     return (
@@ -41,7 +42,7 @@ export function EnableReminders({ state, onChange }: { state: DeviceState; onCha
 
   async function enable() {
     setBusy(true);
-    setFailed(false);
+    setProblem(null);
     try {
       const subscription = await subscribe(getPushKey);
       if (!subscription) return onChange(await deviceState());
@@ -51,7 +52,7 @@ export function EnableReminders({ state, onChange }: { state: DeviceState; onCha
       onChange("on");
     } catch (error) {
       console.error("Turning on notifications failed", error);
-      setFailed(true);
+      setProblem(explainFailure(error, "Chưa bật được thông báo. Kiểm tra mạng rồi thử lại."));
     } finally {
       setBusy(false);
     }
@@ -62,9 +63,9 @@ export function EnableReminders({ state, onChange }: { state: DeviceState; onCha
       <PrimaryButton type="button" onClick={enable} disabled={busy}>
         {busy ? "Đang bật…" : "Bật thông báo"}
       </PrimaryButton>
-      {failed ? (
+      {problem ? (
         <p role="alert" className="text-sm text-danger">
-          Chưa bật được thông báo. Kiểm tra mạng rồi thử lại.
+          {problem}
         </p>
       ) : null}
     </>

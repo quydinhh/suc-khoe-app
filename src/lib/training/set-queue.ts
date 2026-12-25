@@ -1,3 +1,4 @@
+import { explainFailure } from "@/lib/sign-in-again";
 import { createStoredState } from "@/lib/stored-state";
 import type { LoggedSet } from "./progression";
 import type { ExerciseId } from "./exercises";
@@ -85,8 +86,9 @@ export async function sendUnsent(): Promise<void> {
       if (all()[key] !== entry) continue;
       put(key, result.ok ? null : { ...entry, state: result.reason });
     }
-  } catch {
+  } catch (error) {
     // No connection, an expired session or an error on the server. Nothing is lost, so try again later.
+    explainFailure(error, "");
     for (const [key, entry] of Object.entries(all())) if (entry.state === "sending") put(key, { ...entry, state: "waiting" });
     sendIn(RETRY_MS);
   } finally {

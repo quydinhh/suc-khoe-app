@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { explainFailure } from "@/lib/sign-in-again";
 import type { Feeling } from "@/lib/training/readiness";
 import { setFeeling } from "../checkin/actions";
 
@@ -9,22 +10,24 @@ const OPTIONS = [
   { value: "pain", label: "Tôi đang đau" },
 ] as const satisfies { value: Feeling; label: string }[];
 
+const FAILED = "Chưa lưu được. Kiểm tra mạng rồi chạm lại.";
+
 /** Optional: the app judges the day by itself, these lower it when the numbers miss something. */
 export function FeelingButtons({ feeling }: { feeling: Feeling | null }) {
   const [shown, setShown] = useOptimistic(feeling);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   function choose(value: Feeling) {
     const next = shown === value ? null : value;
-    setFailed(false);
+    setError(null);
     startTransition(async () => {
       setShown(next);
-      const ok = await setFeeling(next).then(
-        (result) => result.ok,
-        () => false,
-      );
-      if (!ok) setFailed(true);
+      try {
+        if (!(await setFeeling(next)).ok) setError(FAILED);
+      } catch (failure) {
+        setError(explainFailure(failure, FAILED));
+      }
     });
   }
 
@@ -45,9 +48,9 @@ export function FeelingButtons({ feeling }: { feeling: Feeling | null }) {
           </button>
         ))}
       </div>
-      {failed ? (
+      {error ? (
         <p role="alert" className="mt-1.5 text-sm text-danger">
-          Chưa lưu được. Kiểm tra mạng rồi chạm lại.
+          {error}
         </p>
       ) : null}
     </div>

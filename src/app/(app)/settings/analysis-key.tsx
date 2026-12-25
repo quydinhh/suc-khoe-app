@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { explainFailure } from "@/lib/sign-in-again";
 import { connectClaude, disconnectClaude } from "./analysis-actions";
 
 const BUTTON = "h-11 rounded-xl border border-border bg-background px-4 text-sm font-medium active:opacity-80 disabled:opacity-50";
@@ -18,7 +19,7 @@ export function AnalysisKey({ connected }: { connected: boolean }) {
         setMessage(await work());
       } catch (error) {
         console.error("Changing the analysis key failed", error);
-        setMessage("Chưa làm được. Thử lại nhé.");
+        setMessage(explainFailure(error, "Chưa làm được. Thử lại nhé."));
       }
     });
   }
