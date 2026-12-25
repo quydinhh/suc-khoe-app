@@ -29,6 +29,8 @@ export type MorningState = {
   strained: boolean;
   /** A match or match-like run is not two days ago yet. */
   heavyLegs: boolean;
+  /** HRV and resting heart rate are both worse than usual. */
+  unusual: boolean;
 };
 
 /**
@@ -49,13 +51,13 @@ export function morningState(
   day: string,
   checkin: { readiness: number | null; sleepMinutes: number | null; feeling: Feeling | null } | undefined,
   days: readonly TrainedDay[],
-  heavyLegs = false,
+  { heavyLegs, unusual }: Pick<MorningState, "heavyLegs" | "unusual">,
 ): MorningState {
   const strained = [-1, -2].every((offset) => {
     const row = days.find((candidate) => candidate.day === addDays(day, offset));
     return row !== undefined && row.done && !row.busy && GUIDES[row.session].load >= HARD_LOAD;
   });
-  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained, heavyLegs };
+  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained, heavyLegs, unusual };
 }
 
 /** From training as planned down to leaving it for another day. */
@@ -81,13 +83,14 @@ export type Advice = {
  * objective measures do (Saw et al. 2016). So the owner can always lower the
  * level with one tap. Two hard days in a row hold the weights where they are,
  * and legs that are still heavy hold back a match or run; those rules are a
- * coach's habit, not a finding.
+ * coach's habit, not a finding. So do HRV and resting heart rate that are both
+ * worse than usual, but only without a score, which already has them in it.
  */
-function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs }: MorningState): AdviceLevel | null {
-  if (readiness === null && sleepMinutes === null && feeling === null && !strained && !heavyLegs) return null;
+function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual }: MorningState): AdviceLevel | null {
+  if (readiness === null && sleepMinutes === null && feeling === null && !strained && !heavyLegs && !unusual) return null;
 
   let index = readiness === null || readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
-  if (strained || heavyLegs) index = Math.max(index, 1);
+  if (strained || heavyLegs || (unusual && readiness === null)) index = Math.max(index, 1);
   if (sleepMinutes !== null) index = Math.max(index, sleepMinutes < HARDLY_SLEPT ? 3 : sleepMinutes < VERY_SHORT_NIGHT ? 2 : sleepMinutes <= SHORT_NIGHT ? 1 : 0);
   if (feeling === "tired") index = Math.max(index + 1, 2);
   if (feeling === "pain") index = LEVELS.length - 1;
@@ -97,7 +100,7 @@ function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs }: Mor
 /** The days whose own numbers called for less, so that lifting less then is no step back. */
 export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[]): ReadonlySet<string> {
   const tired = checkins.filter(({ day, ...checkin }) => {
-    const level = levelFor(morningState(day, checkin, []));
+    const level = levelFor(morningState(day, checkin, [], { heavyLegs: false, unusual: false }));
     return level === "reduced" || level === "recover";
   });
   return new Set(tired.map(({ day }) => day));
@@ -106,13 +109,14 @@ export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningStat
 const FEELING_TEXT: Record<Feeling, string> = { tired: "Bạn thấy mệt", pain: "Bạn đang đau" };
 
 /** The facts behind the level, so it never looks like a guess. */
-function reasonFor({ readiness, sleepMinutes, feeling, strained, heavyLegs }: MorningState): string {
+function reasonFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual }: MorningState): string {
   return [
     feeling === null ? null : FEELING_TEXT[feeling],
     readiness === null ? null : `Sẵn sàng ${readiness}`,
     sleepMinutes === null ? null : `Ngủ ${formatDurationVi(sleepMinutes)}`,
     strained ? "Hai ngày liền tập nặng" : null,
     heavyLegs ? "Chân chưa hồi hết" : null,
+    unusual && readiness === null ? "HRV thấp và nhịp tim nghỉ cao hơn thường lệ" : null,
   ]
     .filter((part) => part !== null)
     .join(" · ");

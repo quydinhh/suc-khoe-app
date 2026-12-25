@@ -19,6 +19,7 @@ import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
 import { extraSessions, isReplaced, sessionResult } from "@/lib/training/results";
+import type { Range, Usual } from "@/lib/training/usual";
 import { clockTime, today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
@@ -51,7 +52,7 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const [{ days, cycle, notes, advice, lifts, activities, heart, logs }, written, covered, name] = await Promise.all([
+  const [{ days, cycle, notes, advice, usual, lifts, activities, heart, logs }, written, covered, name] = await Promise.all([
     coachToday(plan, checkin),
     getAnalysis(day),
     coveredLevel(),
@@ -70,7 +71,7 @@ async function TodayContent() {
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const result = plan ? sessionResult(plan, logs, activities) : null;
   const missing = missingToday({ needsNumbers: !hasWatchNumbers(checkin), workout: cardio && !result ? cardio : null });
-  const metrics = checkin ? metricsOf(checkin) : [];
+  const metrics = checkin ? metricsOf(checkin, usual) : [];
 
   return (
     <>
@@ -132,6 +133,7 @@ async function TodayContent() {
               <div key={metric.label}>
                 <dt className="text-xs text-muted">{metric.label}</dt>
                 <dd className="text-lg font-semibold">{metric.value}</dd>
+                {metric.usual ? <dd className="text-xs text-muted">{`Thường ${metric.usual.low}–${metric.usual.high}`}</dd> : null}
               </div>
             ))}
           </dl>
@@ -165,17 +167,18 @@ async function TodayContent() {
   );
 }
 
-function metricsOf({ readiness, sleepMinutes, napMinutes, sleepScore, restingHr, hrvMs, deepMinutes, remMinutes }: DailyCheckin) {
-  return [
+type Metric = { label: string; value: string | number | null; usual?: Range | null };
+
+function metricsOf({ readiness, sleepMinutes, napMinutes, sleepScore, restingHr, hrvMs }: DailyCheckin, usual: Usual): Metric[] {
+  const metrics: Metric[] = [
     { label: "Điểm sẵn sàng", value: readiness === null ? null : `${readiness} · ${readinessBand(readiness).label}` },
     { label: "Giấc ngủ", value: sleepMinutes === null ? null : formatDurationVi(sleepMinutes) },
     { label: "Ngủ ngắn", value: napMinutes ? formatDurationVi(napMinutes) : null },
     { label: "Điểm giấc ngủ", value: sleepScore },
-    { label: "Nhịp tim nghỉ", value: restingHr === null ? null : `${restingHr} bpm` },
-    { label: "HRV", value: hrvMs === null ? null : `${hrvMs} ms` },
-    { label: "Ngủ sâu", value: deepMinutes === null ? null : formatDurationVi(deepMinutes) },
-    { label: "Ngủ REM", value: remMinutes === null ? null : formatDurationVi(remMinutes) },
-  ].filter((metric) => metric.value !== null);
+    { label: "Nhịp tim nghỉ", value: restingHr === null ? null : `${restingHr} bpm`, usual: usual.restingHr },
+    { label: "HRV", value: hrvMs === null ? null : `${hrvMs} ms`, usual: usual.hrvMs },
+  ];
+  return metrics.filter((metric) => metric.value !== null);
 }
 
 function summarize(checkin: DailyCheckin): string {

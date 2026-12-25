@@ -83,3 +83,26 @@ test("what is left to do shows beside the analysis", async () => {
   assert.match(shown, /Ghi lại Strength A hôm nay/);
   assert.deepEqual(app.pageErrors, []);
 });
+
+test("HRV and pulse that are both worse than usual hold the weights when there is no score", async () => {
+  const off = { hrv_ms: 38, resting_hr: 61, sleep_minutes: 450 };
+  for (let ago = 1; ago <= 13; ago += 1) await morning(ago, { hrv_ms: 60 + [0, 6, -6, 3, -3][ago % 5], resting_hr: 52 + [0, -2, 2, 1, -1][ago % 5] });
+  await morning(0, off);
+  const early = await today();
+  assert.doesNotMatch(early, /Thường \d/);
+  assert.match(early, /Tập đủ như lịch/);
+
+  await morning(14, { hrv_ms: 60, resting_hr: 52 });
+  const shown = await today();
+  assert.match(shown, /61 bpm Thường 50–54/);
+  assert.match(shown, /38 ms Thường 54–67/);
+  assert.match(shown, /Tập như lịch, không tăng tạ .* HRV thấp và nhịp tim nghỉ cao hơn thường lệ/);
+  // The session's own page and Claude get the same level.
+  await app.open(page, `/workouts/strength_a?day=${day()}`);
+  assert.match(await text(), /Tập như lịch, không tăng tạ/);
+  assert.equal((await analyse()).appToday.advice.level, "steady");
+
+  // The watch's score already has both in it.
+  await morning(0, { ...off, readiness: 88 });
+  assert.match(await today(), /Tập đủ như lịch/);
+});

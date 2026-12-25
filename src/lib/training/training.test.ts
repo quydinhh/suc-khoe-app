@@ -93,7 +93,7 @@ describe("readinessBand", () => {
 });
 
 describe("trainingAdvice", () => {
-  const none: MorningState = { readiness: null, sleepMinutes: null, feeling: null, strained: false, heavyLegs: false };
+  const none: MorningState = { readiness: null, sleepMinutes: null, feeling: null, strained: false, heavyLegs: false, unusual: false };
 
   it("stays silent without any input and on rest days", () => {
     expect(trainingAdvice("strength_a", none)).toBeNull();
@@ -119,7 +119,7 @@ describe("trainingAdvice", () => {
   });
 
   it("says what the level is based on", () => {
-    const advice = trainingAdvice("strength_a", { readiness: 82, sleepMinutes: 450, feeling: "pain", strained: true, heavyLegs: true });
+    const advice = trainingAdvice("strength_a", { readiness: 82, sleepMinutes: 450, feeling: "pain", strained: true, heavyLegs: true, unusual: true });
     expect(advice?.reason).toBe("Bạn đang đau · Sẵn sàng 82 · Ngủ 7 giờ 30 phút · Hai ngày liền tập nặng");
     expect(advice?.warning).toContain("đi khám");
     expect(trainingAdvice("strength_a", { ...none, readiness: 82 })?.warning).toBeNull();
@@ -135,6 +135,16 @@ describe("trainingAdvice", () => {
   it("holds back further the shorter the night", () => {
     const level = (sleepMinutes: number) => trainingAdvice("strength_a", { ...none, readiness: 95, sleepMinutes })?.level;
     expect([361, 360, 300, 299, 240, 239].map(level)).toEqual(["full", "steady", "steady", "reduced", "reduced", "recover"]);
+  });
+
+  it("holds the weights when HRV and pulse are both off and there is no score", () => {
+    const off = { ...none, unusual: true };
+    expect(trainingAdvice("strength_a", off)).toMatchObject({ level: "steady", reason: "HRV thấp và nhịp tim nghỉ cao hơn thường lệ" });
+    // The score already has both of them in it.
+    expect(trainingAdvice("strength_a", { ...off, readiness: 85 })).toMatchObject({ level: "full", reason: "Sẵn sàng 85" });
+    // Never lower than that by itself, and no lower on top of something else.
+    expect(trainingAdvice("strength_a", { ...off, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(trainingAdvice("strength_a", { ...off, feeling: "tired" })?.level).toBe("reduced");
   });
 
   it("spares heavy legs in a match or run, not in the gym", () => {
@@ -156,7 +166,8 @@ describe("trainingAdvice", () => {
 
 describe("morningState", () => {
   const row = (day: string, session: Session, done = true) => ({ day, session, busy: false, done });
-  const strained = (...days: ReturnType<typeof row>[]) => morningState("2026-01-08", undefined, days).strained;
+  const fresh = { heavyLegs: false, unusual: false };
+  const strained = (...days: ReturnType<typeof row>[]) => morningState("2026-01-08", undefined, days, fresh).strained;
 
   it("counts two hard days in a row that really happened", () => {
     expect(strained(row("2026-01-06", "football"), row("2026-01-07", "strength_b"))).toBe(true);
@@ -166,7 +177,7 @@ describe("morningState", () => {
   });
 
   it("works without a check-in", () => {
-    expect(morningState("2026-01-08", undefined, [])).toEqual({ readiness: null, sleepMinutes: null, feeling: null, strained: false, heavyLegs: false });
+    expect(morningState("2026-01-08", undefined, [], fresh)).toEqual({ readiness: null, sleepMinutes: null, feeling: null, strained: false, ...fresh });
   });
 
   it("finds the days that called for less", () => {

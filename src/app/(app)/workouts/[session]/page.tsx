@@ -6,7 +6,7 @@ import { AdviceNote } from "@/components/advice-note";
 import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
 import { TextLink } from "@/components/ui";
 import { isCardioSession } from "@/lib/activity-form";
-import { getCheckin, listCheckinsSince } from "@/lib/checkins";
+import { listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
 import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
@@ -19,6 +19,7 @@ import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
 import { morningState, tiredDays, trainingAdvice, type Advice } from "@/lib/training/readiness";
+import { isUnusual, USUAL_DAYS, usualBefore } from "@/lib/training/usual";
 import { isStillOn, now as clock, today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
@@ -49,10 +50,14 @@ async function loadLogging(session: Logging["session"], day: string, live: boole
 
 /** `workouts` and `heart` matter to matches and runs only. */
 async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart): Promise<Advice | null> {
-  const [checkin, days] = await Promise.all([getCheckin(day), listPlanDays(addDays(day, -2), addDays(day, -1))]);
+  const [checkins, days] = await Promise.all([listCheckinsSince(addDays(day, -USUAL_DAYS)), listPlanDays(addDays(day, -2), addDays(day, -1))]);
+  const checkin = checkins.find((row) => row.day === day);
   const current = clock();
   const time = day === current.day ? current.time : "23:59";
-  return trainingAdvice(session, morningState(day, checkin, days, unrecovered(workouts, heart, day, time, session) !== null));
+  return trainingAdvice(
+    session,
+    morningState(day, checkin, days, { heavyLegs: unrecovered(workouts, heart, day, time, session) !== null, unusual: isUnusual(checkin, usualBefore(day, checkins)) }),
+  );
 }
 
 /** What the plan has put on the day this session was brought forward from. */
