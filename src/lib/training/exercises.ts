@@ -313,7 +313,10 @@ export type ExerciseId = keyof typeof LIBRARY;
 export const EXERCISES: Record<ExerciseId, Exercise> = LIBRARY;
 export const EXERCISE_IDS = Object.keys(LIBRARY) as ExerciseId[];
 
-/** The pictures of an exercise in public/exercises: the moving one, one frame of it, and a small square crop. */
+/**
+ * The pictures of an exercise in public/exercises: the moving one, one frame of it, and a small square crop.
+ * Phones keep them: replacing a file needs a new CACHE number in public/coach-sw.js, and takes up to a week elsewhere.
+ */
 export function exercisePictures(id: ExerciseId) {
   return {
     motion: `/exercises/${id}.webp`,

@@ -66,3 +66,11 @@ for (const path of screens) {
     assert.deepEqual(app.pageErrors, []);
   });
 }
+
+test("phones keep exercise pictures, and ask again for everything that has to match the code", async () => {
+  const headers = async (path) => (await fetch(`${app.base}${path}`)).headers;
+  const picture = await headers("/exercises/back-squat.webp");
+  assert.equal(picture.get("cache-control"), "public, max-age=604800");
+  assert.ok(picture.get("content-security-policy"));
+  for (const path of ["/ocr/worker.min.js", "/sw.js", "/coach-sw.js"]) assert.match((await headers(path)).get("cache-control"), /max-age=0|no-cache/, path);
+});

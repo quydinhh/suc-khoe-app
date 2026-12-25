@@ -1,5 +1,6 @@
 // Service worker of the coach tab: keeps it usable without a connection (gyms have poor
 // signal) and shows the trainer's notifications from the coach server.
+// Exercise pictures are kept for good: replacing one that exists needs a new number here.
 const CACHE = "coach-v1";
 const PAGE = "/coach";
 /** A slow connection should not keep the trainer waiting when a saved copy is there. */
