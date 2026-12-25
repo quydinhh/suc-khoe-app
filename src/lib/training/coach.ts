@@ -8,7 +8,14 @@ import { tonnage, type SetLog } from "./progression";
 import { isReplaced, recordedOn } from "./results";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
-export type CoachNote = { tone: "act" | "watch" | "good"; title: string; text: string; href?: string };
+export type CoachNote = {
+  tone: "act" | "watch" | "good";
+  title: string;
+  text: string;
+  href?: string;
+  /** Has to be read before training, so it stays above the session. */
+  before?: true;
+};
 
 export type CoachDay = { day: string; session: Session; busy: boolean; done: boolean };
 export type ExerciseSetLog = SetLog & { exercise: ExerciseId; session: Session };
@@ -85,6 +92,7 @@ export function dailyNotes({ day, time, days, nights, workouts, heart, logs, inc
       tone: "watch",
       title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
       text: isStrength(today.session) ? "Bài chân dừng khi còn làm thêm được 3–4 lần." : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
+      before: true,
     });
   }
 

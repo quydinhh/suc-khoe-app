@@ -125,3 +125,15 @@ test("with pain the main button does what the advice says", async () => {
   await today();
   assert.equal(await button("Đổi hôm nay sang Zone 2").count(), 0);
 });
+
+test("the numbers come first until they are in, then the session does", async () => {
+  await app.sql("update plan_days set session = 'football', football = true where day = $1", [day()]);
+  const photos = page.locator("main:visible label", { hasText: "Chọn ảnh Huawei" });
+  await morning(0, { readiness: 75 });
+  await today();
+  assert.ok((await top(link("Xem giáo án"))) < (await top(photos)));
+
+  await app.sql("update daily_checkins set day = $2 where day = $1", [day(), day(-60)]);
+  await today();
+  assert.ok((await top(photos)) < (await top(link("Xem giáo án"))));
+});

@@ -62,6 +62,8 @@ async function TodayContent() {
   const analysis = applies ? written : null;
   // Claude has seen these notes, so its analysis replaces them. What the owner still has to do stays.
   const reminders = (analysis ? notes.filter(({ tone }) => tone === "act") : notes).slice(0, MAX_NOTES);
+  const first = reminders.filter(({ tone, before }) => tone === "act" || before);
+  const later = reminders.filter((note) => !first.includes(note));
 
   const yesterday = days.find((row) => row.day === addDays(day, -1));
   const unresolved =
@@ -70,14 +72,15 @@ async function TodayContent() {
       : null;
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const result = plan ? sessionResult(plan, logs, activities) : null;
-  const missing = missingToday({ needsNumbers: !hasWatchNumbers(checkin), workout: cardio && !result ? cardio : null });
+  const needsNumbers = !hasWatchNumbers(checkin);
+  const missing = missingToday({ needsNumbers, workout: cardio && !result ? cardio : null });
   const metrics = checkin ? metricsOf(checkin, usual) : [];
 
   return (
     <>
       <p className="-mt-3 text-sm wrap-anywhere text-muted">{name ? `Chào ${name} · ${formatDayVi(day)}` : formatDayVi(day)}</p>
 
-      {missing.length > 0 ? <QuickUpdate today={day} missing={missing} /> : null}
+      {needsNumbers ? <QuickUpdate today={day} missing={missing} /> : null}
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
@@ -91,10 +94,10 @@ async function TodayContent() {
         </Card>
       ) : null}
 
-      {reminders.length > 0 ? (
+      {first.length > 0 ? (
         <Card>
           <h2 className="font-semibold">Huấn luyện viên nhắc</h2>
-          <CoachNotes notes={reminders} />
+          <CoachNotes notes={first} />
         </Card>
       ) : null}
 
@@ -118,6 +121,16 @@ async function TodayContent() {
           result={result}
           extras={extraSessions(plan, logs, activities)}
         />
+      ) : null}
+
+      {/* Right under the session it is about. */}
+      {!needsNumbers && missing.length > 0 ? <QuickUpdate today={day} missing={missing} /> : null}
+
+      {later.length > 0 ? (
+        <Card>
+          <h2 className="font-semibold">{first.length > 0 ? "Nhắc thêm" : "Huấn luyện viên nhắc"}</h2>
+          <CoachNotes notes={later} />
+        </Card>
       ) : null}
 
       <ReminderPrompt />
