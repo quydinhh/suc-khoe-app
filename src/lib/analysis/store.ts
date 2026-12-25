@@ -1,7 +1,8 @@
 import "server-only";
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { db, inTransaction } from "@/db";
-import { analyses, type Analysis } from "@/db/schema";
+import { analyses, type Activity, type Analysis } from "@/db/schema";
+import { namedZones } from "@/lib/activity-form";
 import { getCheckin, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { addDays } from "@/lib/dates";
@@ -74,7 +75,7 @@ export async function trainingSnapshot() {
     cycle: { name: stageOf(cycle).name, number: cycle.number, week: cycle.week, weeks: CYCLE_WEEKS, light: cycle.light },
     plan: days.map(plannedDay),
     checkins: checkins.map(compact),
-    activities: activities.filter((activity) => activity.day >= since).map(compact),
+    activities: activities.filter((activity) => activity.day >= since).map(withNamedZones),
     /** Exercises whose `kg` is the plates on one side, without the bar. */
     kgPerSide: EXERCISE_IDS.filter((id) => countsPerSide(LOADS[id])),
     strength: logs.filter((log) => log.day >= since).map(compact),
@@ -83,6 +84,12 @@ export async function trainingSnapshot() {
     /** What was already said today, and whether anything came in since. */
     todayAnalysis: analysis ? { ...compact(analysis), newNumbers } : null,
   };
+}
+
+function withNamedZones(activity: Activity) {
+  const { zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes, ...rest } = activity;
+  const heartZoneMinutes = namedZones({ zone1Minutes, zone2Minutes, zone3Minutes, zone4Minutes, zone5Minutes });
+  return { ...compact(rest), ...(Object.keys(heartZoneMinutes).length > 0 ? { heartZoneMinutes } : {}) };
 }
 
 /** Drops nulls and bookkeeping columns, which only cost the reader time. */

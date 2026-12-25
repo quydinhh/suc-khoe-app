@@ -5,6 +5,7 @@ import type { ExerciseId } from "./exercises";
 import { GUIDES } from "./guides";
 import { countsPerSide, LOADS } from "./loads";
 import { tonnage, type SetLog } from "./progression";
+import { recordedOn } from "./results";
 
 /** `act` needs something from the owner, `watch` is a warning, `good` is progress. */
 export type CoachNote = { tone: "act" | "watch" | "good"; title: string; text: string; href?: string };
@@ -127,6 +128,8 @@ export function dailyNotes({ day, time, days, nights, workouts, heart, logs, inc
 export type WeekStats = {
   planned: number;
   done: number;
+  /** Recorded beside the plan, such as a match on a day meant for strength. */
+  extra: number;
   /** Kilograms moved in strength work. */
   tonnage: number;
   /** Whether that leaves out a bar of unknown weight. */
@@ -148,6 +151,7 @@ export function weekStats(days: readonly CoachDay[], logs: readonly ExerciseSetL
   return {
     planned: training.length,
     done: training.filter((row) => row.done).length,
+    extra: days.reduce((sum, row) => sum + recordedOn(row.day, logs, workouts).filter((session) => session !== row.session).length, 0),
     tonnage: Math.round(lifted.reduce((sum, log) => sum + tonnage(log.sets, LOADS[log.exercise]), 0)),
     barLeftOut: lifted.some((log) => countsPerSide(LOADS[log.exercise])),
     workouts: {

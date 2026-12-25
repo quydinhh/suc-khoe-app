@@ -24,7 +24,7 @@ export function formatLog(log: ExerciseSetLog): string {
 /** The three numbers that say most about a match or run, as far as they are known. */
 function activityStats({ distanceKm, durationMinutes, avgHr, calories }: ActivityMetrics): Stat[] {
   return [
-    distanceKm === null ? null : { value: displayNumber(Math.round(distanceKm * 10) / 10), unit: "km" },
+    distanceKm === null ? null : { value: displayNumber(distanceKm), unit: "km" },
     durationMinutes === null ? null : { value: String(durationMinutes), unit: "phút" },
     avgHr === null ? null : { value: String(avgHr), unit: "nhịp/phút" },
     calories === null ? null : { value: displayNumber(calories), unit: "kcal" },
@@ -33,11 +33,29 @@ function activityStats({ distanceKm, durationMinutes, avgHr, calories }: Activit
     .slice(0, 3);
 }
 
-/** "6,5 km · 70 phút · 160 nhịp/phút" */
+/** "6,45 km · 70 phút · 160 nhịp/phút" */
 export function formatActivity(metrics: ActivityMetrics): string {
   return activityStats(metrics)
     .map(({ value, unit }) => `${value} ${unit}`)
     .join(" · ");
+}
+
+/** The sessions recorded on `day`, whatever the plan said. */
+export function recordedOn(day: string, logs: readonly ExerciseSetLog[], activities: readonly { day: string; session: CardioSession }[]): Session[] {
+  return [...new Set([...logs, ...activities].filter((record) => record.day === day).map((record) => record.session))];
+}
+
+export type ExtraSession = { session: Session; text: string };
+
+/** Sessions recorded on a day beside the one it was planned for. */
+export function extraSessions(plan: { day: string; session: Session }, logs: readonly ExerciseSetLog[], activities: readonly RecordedActivity[]): ExtraSession[] {
+  return recordedOn(plan.day, logs, activities)
+    .filter((session) => session !== plan.session)
+    .map((session) => {
+      const activity = activities.find((candidate) => candidate.day === plan.day && candidate.session === session);
+      const lifts = logs.filter((log) => log.day === plan.day && log.session === session).length;
+      return { session, text: activity ? formatActivity(activity) : `${lifts} bài` };
+    });
 }
 
 /** Position of an exercise in the session's program; alternatives share their lift's place and extras come last. */

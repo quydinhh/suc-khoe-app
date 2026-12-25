@@ -26,7 +26,8 @@ export type DayStatus = {
   done: boolean;
   /** Sets were logged or a workout picture was saved for today's session. */
   recorded: boolean;
-  week: { done: number; planned: number };
+  /** `extra` counts sessions recorded beside the plan. */
+  week: { done: number; planned: number; extra: number };
   backupDue: boolean;
 };
 
@@ -70,7 +71,7 @@ export function dueReminders(hours: ReminderHours, status: DayStatus, sent: Read
     reminders.push({
       kind: "weekly",
       title: "Tổng kết tuần",
-      body: `Tuần này bạn tập ${status.week.done}/${status.week.planned} buổi. ${
+      body: `Tuần này bạn tập ${status.week.done}/${status.week.planned} buổi${status.week.extra > 0 ? `, thêm ${status.week.extra} buổi ngoài lịch` : ""}. ${
         status.backupDue ? "Xem nhận xét và tải dữ liệu về máy để có bản sao." : "Xem nhận xét và mức cho tuần sau."
       }`,
       url: "/progress",

@@ -73,6 +73,18 @@ test("weighing in takes one number", async () => {
   await page.getByText("Khi nghỉ hoàn toàn, cơ thể dùng khoảng 1.750 kcal mỗi ngày (ước tính).").waitFor();
 });
 
+test("a weight sent again after midnight stays on the day of the form", async () => {
+  await app.sql("delete from weigh_ins");
+  await app.open(page, "/progress");
+  const kg = page.getByLabel("Cân nặng hôm nay (kg)");
+  // As if the form had been opened just before midnight.
+  await page.locator('form:has(input[name="kg"]) input[name="day"]').evaluate((input, date) => (input.value = date), day(-1));
+  await kg.fill("80,1");
+  await page.getByRole("button", { name: "Lưu cân" }).click();
+  assert.equal(await eventually(() => app.sql("select day::text, kg from weigh_ins"), `${day(-1)} 80.1`), `${day(-1)} 80.1`);
+  await app.sql("update weigh_ins set day = $1", [day()]);
+});
+
 test("a weight far from the last one is asked about", async () => {
   await app.sql("delete from weigh_ins");
   await app.sql("insert into weigh_ins (day, kg) values ($1, 81.6), ($2, 80.8)", [day(-28), day(-14)]);

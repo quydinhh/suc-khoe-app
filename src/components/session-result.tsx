@@ -1,6 +1,20 @@
 import { ExerciseThumb } from "@/components/exercise";
 import { EXERCISES } from "@/lib/training/exercises";
-import type { SessionResult } from "@/lib/training/results";
+import Link from "next/link";
+import { SESSION_LABEL } from "@/lib/plan/sessions";
+import type { ExtraSession, SessionResult } from "@/lib/training/results";
+
+/** What was done on a day beside the session it was planned for. */
+export function ExtraSessions({ day, extras }: { day: string; extras: readonly ExtraSession[] }) {
+  return extras.map(({ session, text }) => (
+    <Link key={session} href={`/workouts/${session}?day=${day}`} data-extra className="flex min-h-11 flex-col justify-center rounded-xl bg-background px-3 py-2 text-sm">
+      <span>
+        <span className="text-muted">Đã ghi thêm</span> <span className="font-medium">{SESSION_LABEL[session]}</span>
+      </span>
+      <span className="text-muted">{text}</span>
+    </Link>
+  ));
+}
 
 /** What was lifted or run, made to be read at a glance. */
 export function SessionResultView({ result }: { result: SessionResult }) {

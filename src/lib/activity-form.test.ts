@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityDoubts, activityFormValues, activityId, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt, type ActivityInput } from "./activity-form";
+import { activityDoubts, activityFormValues, activityId, fillGaps, isSameActivity, isUnchanged, namedZones, parseActivityForm, parseActivityId, replacementDoubt, type ActivityInput } from "./activity-form";
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -20,6 +20,21 @@ describe("parseActivityForm", () => {
       effort: 9,
       source: "screenshot",
     });
+  });
+
+  it("knows a form that was sent again from one with a corrected number", () => {
+    const parsed = parseActivityForm(form({ durationMinutes: "40", effort: "6" }));
+    if (!parsed.ok) throw new Error("not parsed");
+    expect(isUnchanged(parsed.value, { ...parsed.value })).toBe(true);
+    expect(isUnchanged(parsed.value, { ...parsed.value, durationMinutes: 45 })).toBe(false);
+    expect(isUnchanged(parsed.value, { ...parsed.value, effort: 7 })).toBe(false);
+    expect(isUnchanged(parsed.value, { ...parsed.value, startTime: "18:00:00" })).toBe(false);
+    expect(isUnchanged({ ...parsed.value, startTime: "18:00" }, { ...parsed.value, startTime: "18:00:00" })).toBe(true);
+  });
+
+  it("names heart rate zones as the watch does and leaves out the unknown ones", () => {
+    const zones = { zone1Minutes: 47, zone2Minutes: 9, zone3Minutes: 0, zone4Minutes: null, zone5Minutes: null };
+    expect(namedZones(zones)).toEqual({ "Ưa khí cơ bản": 47, "Ưa khí nâng cao": 9, "Ngưỡng lactate": 0 });
   });
 
   it("refuses a day with a slip in the year", () => {

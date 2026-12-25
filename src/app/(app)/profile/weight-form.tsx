@@ -12,7 +12,7 @@ import { saveWeightAction } from "./actions";
 const save = withRetry(saveWeightAction);
 
 /** Notes today's weight. */
-export function WeightForm({ last }: { last: Weight | undefined }) {
+export function WeightForm({ day, last }: { day: string; last: Weight | undefined }) {
   const [state, submit, pending] = useActionState(save, { errors: [], doubts: [], saved: null });
   return (
     <form
@@ -24,6 +24,7 @@ export function WeightForm({ last }: { last: Weight | undefined }) {
       }}
       className="flex flex-col gap-3"
     >
+      <input type="hidden" name="day" value={day} />
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <Field label="Cân nặng hôm nay (kg)">

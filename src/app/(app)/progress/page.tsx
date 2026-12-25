@@ -81,7 +81,7 @@ async function Progress() {
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
       {isBackupDue(lastExport, day) ? <Backup last={lastExport} /> : null}
-      <WeightCard weights={weights} />
+      <WeightCard today={day} weights={weights} />
       <Lifts lifts={liftHistories(logs)} weights={weights} />
       <Workouts activities={activities} />
     </>
@@ -111,7 +111,7 @@ function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekSt
   const sum = (value: number, known: number, unit: string) => (value === 0 && known === 0 && current.workouts.total > 0 ? "–" : `${number.format(value)} ${unit}`);
   const before = (value: number, known: number, week: WeekStats) => [number.format(value), coverage(known, week)].filter(Boolean).join(", ");
   const tiles: { label: string; value: string; note?: string | null; before: string | null }[] = [
-    { label: "Đã tập", value: `${current.done}/${current.planned} buổi`, before: previous ? `${previous.done} buổi` : null },
+    { label: "Đã tập", value: `${current.done}/${current.planned} buổi`, note: current.extra > 0 ? `Thêm ${current.extra} buổi ngoài lịch` : null, before: previous ? `${previous.done} buổi` : null },
     { label: "Tạ đã nâng", value: `${number.format(current.tonnage)} kg`, before: previous ? number.format(previous.tonnage) : null },
     { label: "Phút cường độ cao", value: sum(current.hardMinutes, current.workouts.withZones, "phút"), note: coverage(current.workouts.withZones, current), before: previous ? before(previous.hardMinutes, previous.workouts.withZones, previous) : null },
     // The watch estimates these from the pulse.

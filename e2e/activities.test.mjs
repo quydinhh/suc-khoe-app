@@ -79,6 +79,28 @@ test("the same session saved as another kind changes its kind instead of countin
   assert.equal(await planned(YESTERDAY), "zone2 true");
 });
 
+test("a session without a start whose answer gets lost is not asked about", async () => {
+  await app.sql("delete from activities");
+  await app.open(page, `/activity?day=${YESTERDAY}&session=zone2`);
+  let sent = 0;
+  await page.route("**/activity**", async (route) => {
+    if (!(route.request().method() === "POST" && "next-action" in route.request().headers())) return route.continue();
+    sent += 1;
+    if (sent > 1) return route.continue();
+    await route.fetch();
+    return route.abort("connectionreset");
+  });
+  await save({ durationMinutes: "40", calories: "400" });
+  await page.waitForURL(/workouts\/zone2/);
+  assert.equal(sent, 2);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  assert.equal(await activities(), `${YESTERDAY} zone2 40`);
+  // Back to what the next test builds on.
+  await app.sql("delete from activities");
+  await app.sql("insert into activities (day, session, start_time, duration_minutes) values ($1, 'zone2', '06:15', 41)", [YESTERDAY]);
+});
+
 test("two sessions of a day that began at different times are both kept, without a question", async () => {
   await app.open(page, `/activity?day=${YESTERDAY}&session=match_sim`);
   await save({ startTime: "18:15", durationMinutes: "30" });

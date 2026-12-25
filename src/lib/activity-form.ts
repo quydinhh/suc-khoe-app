@@ -54,6 +54,13 @@ export type ActivityInput = ActivityMetrics & {
   source: "manual" | "screenshot";
 };
 
+const ZONE_KEYS = ["zone1Minutes", "zone2Minutes", "zone3Minutes", "zone4Minutes", "zone5Minutes"] as const;
+
+/** Minutes per heart rate zone under the watch's own names. By number they mislead: an easy "zone2" run is spent in the watch's lowest zone. */
+export function namedZones(metrics: Pick<ActivityMetrics, (typeof ZONE_KEYS)[number]>): Record<string, number> {
+  return Object.fromEntries(ZONE_KEYS.flatMap((key) => (metrics[key] === null ? [] : [[ACTIVITY_FIELDS[key].label, metrics[key]]])));
+}
+
 export function limitsAllow(key: ActivityKey, value: number): boolean {
   const { min, max } = ACTIVITY_FIELDS[key];
   return value >= min && value <= max;
@@ -190,6 +197,11 @@ type SavedActivity = Pick<ActivityInput, "startTime" | "durationMinutes">;
 /** A day keeps one activity of each kind. The same start means the same one, for example its picture sent twice. */
 export function isSameActivity(input: SavedActivity, saved: SavedActivity): boolean {
   return input.startTime !== null && input.startTime === (saved.startTime?.slice(0, 5) ?? null);
+}
+
+/** Exactly what is saved already, such as a form sent again because its answer got lost. */
+export function isUnchanged(input: ActivityInput, saved: ActivityMetrics & Pick<ActivityInput, "startTime" | "effort">): boolean {
+  return ACTIVITY_KEYS.every((key) => input[key] === saved[key]) && input.effort === saved.effort && input.startTime === (saved.startTime?.slice(0, 5) ?? null);
 }
 
 /** Asks before another match or run of the day would be lost. */

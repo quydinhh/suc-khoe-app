@@ -80,7 +80,7 @@ async function OwnProfile() {
     <>
       <ProfileForm profile={profile} />
       <div className="border-t border-border pt-4">
-        <WeightForm last={weight} />
+        <WeightForm day={today()} last={weight} />
       </div>
       {weight && birthYear && heightCm && sex ? (
         <p className="text-sm text-muted">Khi nghỉ hoàn toàn, cơ thể dùng khoảng {number.format(restingEnergy({ kg: weight.kg, birthYear, heightCm, sex }, day))} kcal mỗi ngày (ước tính).</p>

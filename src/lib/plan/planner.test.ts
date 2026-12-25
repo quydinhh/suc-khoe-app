@@ -34,6 +34,14 @@ describe("planDays", () => {
     expect(result.sessions).toEqual(["strength_a", "match_sim", "rest", "match_sim", "strength_b", "zone2", "rest"]);
   });
 
+  it("counts a match played on top of a lift as one of the week's hard sessions", () => {
+    const hard = (days: Session[]) => days.filter((session) => session === "football" || session === "match_sim").length;
+    const lifted = { [TUE]: { football: true, locked: "strength_b" as const } };
+    const alone = plan(week({ [MON]: { locked: "strength_a" }, ...lifted }));
+    const both = plan(week({ [MON]: { locked: "strength_a" }, [TUE]: { ...lifted[TUE], intenseToo: true } }));
+    expect(hard(both.sessions)).toBeLessThan(hard(alone.sessions));
+  });
+
   it("moves a session off a busy day instead of dropping it", () => {
     const result = plan(week({ ...USUAL_FOOTBALL, [MON]: { busy: true } }));
     expect(result.sessions[MON]).toBe("rest");

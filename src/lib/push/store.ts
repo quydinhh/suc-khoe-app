@@ -12,7 +12,8 @@ import { lastExportDay } from "@/lib/export";
 import { isStrength } from "@/lib/plan/sessions";
 import { getWeek } from "@/lib/plan/week";
 import { now } from "@/lib/today";
-import { listActivities, listLogsOn } from "@/lib/training-log";
+import { listActivities, listLogsOn, listLogsSince } from "@/lib/training-log";
+import { weekStats } from "@/lib/training/coach";
 import { DEFAULT_REMINDER_HOURS, dueReminders, type PushMessage, type ReminderHours } from "./reminders";
 
 const VAPID_KEYS = "vapid_keys";
@@ -94,15 +95,16 @@ export async function runReminders(): Promise<void> {
   const plan = week?.days.find((row) => row.day === day);
   if (!week || !plan) return;
 
-  const [hours, checkin, logs, workouts, lastExport, sent] = await Promise.all([
+  const [hours, checkin, logs, weekLogs, weekWorkouts, lastExport, sent] = await Promise.all([
     getReminderHours(),
     getCheckin(day),
     listLogsOn(day),
-    listActivities(day, 0),
+    listLogsSince(week.monday),
+    listActivities(day, weekdayIndex(day)),
     lastExportDay(),
     db().select({ kind: sentReminders.kind }).from(sentReminders).where(eq(sentReminders.day, day)),
   ]);
-  const training = week.days.filter((row) => row.session !== "rest");
+  const { done, planned, extra } = weekStats(week.days, weekLogs, weekWorkouts);
 
   const reminders = dueReminders(
     hours,
@@ -114,8 +116,8 @@ export async function runReminders(): Promise<void> {
       session: plan.session,
       busy: plan.busy,
       done: plan.done,
-      recorded: isStrength(plan.session) ? logs.length > 0 : plan.session === "zone2" || workouts.length > 0,
-      week: { done: training.filter((row) => row.done).length, planned: training.length },
+      recorded: isStrength(plan.session) ? logs.length > 0 : plan.session === "zone2" || weekWorkouts.some((workout) => workout.day === day),
+      week: { done, planned, extra },
       backupDue: isBackupDue(lastExport, day),
     },
     new Set(sent.map((row) => row.kind)),

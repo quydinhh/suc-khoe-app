@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt } from "@/lib/activity-form";
+import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, isUnchanged, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
 import { getHeart } from "@/lib/profile";
@@ -30,7 +30,7 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   // A form opened from a saved activity already says which one it corrects.
   const [existing, twin] = await Promise.all([getActivity(day, session), edited ? undefined : getTwin(parsed.value)]);
   const movedFrom = edited && activityId(edited) !== activityId(parsed.value) ? edited : (twin ?? null);
-  const isSaved = existing !== undefined && isSameActivity(parsed.value, existing);
+  const isSaved = existing !== undefined && (isSameActivity(parsed.value, existing) || isUnchanged(parsed.value, existing));
   const doubts = activityDoubts(parsed.value);
   if (existing && !isSaved && (movedFrom || !edited)) doubts.push(replacementDoubt(session, existing));
   if (twin) doubts.push(retypeDoubt(session, twin));

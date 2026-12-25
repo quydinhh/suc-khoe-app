@@ -1,13 +1,14 @@
 import "server-only";
 import { and, desc, eq, gte, inArray, lt, max, ne, sql } from "drizzle-orm";
 import { db, type Transaction } from "@/db";
-import { activities, exerciseLogs, type Activity, type ExerciseLog } from "@/db/schema";
+import { differs } from "@/db/changes";
+import { activities, exerciseLogs, type Activity, type ExerciseLog, type PlanDay } from "@/db/schema";
 import { isCardioSession, type ActivityInput, type CardioSession } from "@/lib/activity-form";
 import { noteRemoval } from "@/lib/analysis/freshness";
 import { CYCLE_ANCHOR_KEY, readState, writeState } from "@/lib/app-state";
 import { addDays } from "@/lib/dates";
-import type { Session } from "@/lib/plan/sessions";
-import { changePlan, isEditableDay, planDayToChange, updateDay } from "@/lib/plan/week";
+import { isStrength, type Session } from "@/lib/plan/sessions";
+import { changePlan, planDayToChange, replanAround, updateDay, type DayPatch } from "@/lib/plan/week";
 import { cycleAnchor, cycleOn, keepAnchor, type Cycle } from "@/lib/training/cycle";
 import type { ExerciseId } from "@/lib/training/exercises";
 import { mainSetsOnly, type LoggedSet } from "@/lib/training/progression";
@@ -141,6 +142,7 @@ export async function saveActivity(input: ActivityInput, movedFrom: ActivityKeyC
       .onConflictDoUpdate({
         target: [activities.day, activities.session],
         set: { ...input, updatedAt: sql`now()` },
+        setWhere: differs(activities, input),
       });
     await markTrained(tx, input.day, input.session, today);
   });
@@ -163,22 +165,22 @@ async function removeActivity(tx: Transaction, activity: ActivityKeyColumns, tod
  * what was planned, except a strength session: that one is still to be done.
  */
 async function markTrained(tx: Transaction, day: string, session: Session, today: string): Promise<void> {
-  if (day > today || !isEditableDay(day, today)) return;
+  if (day > today) return;
   const row = await planDayToChange(tx, day, today);
-  if (!row) return;
+  if (row?.done && !row.busy && row.session === session) return;
+  const mark = row && markFor(row, session);
+  if (mark) await updateDay(tx, day, mark, today);
+  else await replanAround(tx, today);
+}
 
-  if (row.session === session && !row.busy) {
-    if (!row.done) await updateDay(tx, day, { done: true }, today);
-    return;
-  }
-  const strengthStillDue = (row.session === "strength_a" || row.session === "strength_b") && !row.busy;
-  if (row.done || strengthStillDue) return;
-  if (session === "football") {
-    // `manual` tells it from a planned match, should the record be deleted.
-    await updateDay(tx, day, { busy: false, football: true, manual: true, session, done: true }, today);
-  } else if (!row.football) {
-    await updateDay(tx, day, { busy: false, manual: true, session, done: true }, today);
-  }
+/** How a recorded session changes the plan of its day, or null when it is kept beside it. */
+function markFor(row: PlanDay, session: Session): DayPatch | null {
+  if (row.session === session && !row.busy) return { done: true };
+  const strengthStillDue = isStrength(row.session) && !row.busy && !isStrength(session);
+  if (row.done || strengthStillDue) return null;
+  // `manual` tells it from a planned match, should the record be deleted.
+  if (session === "football") return { busy: false, football: true, manual: true, session, done: true };
+  return row.football ? null : { busy: false, manual: true, session, done: true };
 }
 
 /**
@@ -188,8 +190,8 @@ async function markTrained(tx: Transaction, day: string, session: Session, today
  * had planned goes with its record.
  */
 async function unmarkTrained(tx: Transaction, day: string, session: Session, today: string): Promise<void> {
-  if (day > today || !isEditableDay(day, today)) return;
+  if (day > today) return;
   const row = await planDayToChange(tx, day, today);
-  if (!row?.done || row.busy || row.session !== session) return;
+  if (!row?.done || row.busy || row.session !== session) return replanAround(tx, today);
   await updateDay(tx, day, { done: false, ...(isCardioSession(session) ? { manual: false, football: row.football && !row.manual } : {}) }, today);
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq, gte, sql } from "drizzle-orm";
 import { db, inTransaction } from "@/db";
+import { differs } from "@/db/changes";
 import { dailyCheckins, type DailyCheckin } from "@/db/schema";
 import { noteRemoval } from "@/lib/analysis/freshness";
 import type { CheckinInput } from "@/lib/checkin-form";
@@ -28,6 +29,7 @@ export async function upsertCheckin(input: CheckinInput): Promise<void> {
     .onConflictDoUpdate({
       target: dailyCheckins.day,
       set: { ...input, updatedAt: sql`now()` },
+      setWhere: differs(dailyCheckins, input),
     });
 }
 

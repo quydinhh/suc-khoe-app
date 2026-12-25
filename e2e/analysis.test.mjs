@@ -68,6 +68,24 @@ test("numbers sent later in the day ask for a second reading", async () => {
   assert.equal(await page.getByText("Bản buổi sáng").count(), 0);
 });
 
+test("saving the same numbers again is nothing new", async () => {
+  await letTimePass();
+  await read();
+  await write("Lần ba");
+  await app.open(page, `/checkin?day=${day()}`);
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await page.waitForURL(`${app.base}/`);
+  assert.equal((await read()).newNumbers, false);
+});
+
+test("minutes per heart rate zone go out under the watch's names", async () => {
+  await app.sql("insert into activities (day, session, duration_minutes, zone1_minutes, zone2_minutes) values ($1, 'zone2', 60, 47, 9)", [day(-7)]);
+  const { activities } = await (await call()).json();
+  assert.deepEqual(activities[0].heartZoneMinutes, { "Ưa khí cơ bản": 47, "Ưa khí nâng cao": 9 });
+  assert.equal("zone2Minutes" in activities[0], false);
+  await app.sql("delete from activities");
+});
+
 test("numbers sent while Claude is writing are not taken as read", async () => {
   await read();
   await saveCheckin("restingHr", "56");

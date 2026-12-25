@@ -17,7 +17,7 @@ import { getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand } from "@/lib/training/readiness";
-import { sessionResult } from "@/lib/training/results";
+import { extraSessions, sessionResult } from "@/lib/training/results";
 import { clockTime, today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
@@ -102,6 +102,7 @@ async function TodayContent() {
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
           run={cardio && cardio !== "football" ? planFor(cardio, activities, heart, cycle, advice?.level) : null}
           result={result}
+          extras={extraSessions(plan, logs, activities)}
         />
       ) : null}
 

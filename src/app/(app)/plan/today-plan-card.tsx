@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AdviceNote } from "@/components/advice-note";
 import { ExerciseThumb } from "@/components/exercise";
-import { SessionResultView } from "@/components/session-result";
+import { ExtraSessions, SessionResultView } from "@/components/session-result";
 import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card, TextLink } from "@/components/ui";
@@ -18,7 +18,7 @@ import { exerciseChoices } from "@/lib/training/next";
 import { LOADS } from "@/lib/training/loads";
 import { formatKg } from "@/lib/training/progression";
 import type { Advice, Feeling } from "@/lib/training/readiness";
-import type { SessionResult } from "@/lib/training/results";
+import type { ExtraSession, SessionResult } from "@/lib/training/results";
 import { FeelingButtons } from "./feeling-buttons";
 
 export type TodayPlan = {
@@ -43,6 +43,7 @@ export function TodayPlanCard({
   lifts,
   run,
   result,
+  extras,
 }: {
   plan: TodayPlan;
   cycle: Cycle;
@@ -52,6 +53,7 @@ export function TodayPlanCard({
   run: RunPlan | null;
   /** What has been recorded of the session so far. */
   result: SessionResult | null;
+  extras: readonly ExtraSession[];
 }) {
   const [state, formAction, pending] = usePlanAction();
   const guide = guideFor(plan.session, cycle);
@@ -82,6 +84,7 @@ export function TodayPlanCard({
       {advice ? <AdviceNote advice={advice} /> : null}
       {trains && !result ? <FeelingButtons feeling={feeling} /> : null}
 
+      <ExtraSessions day={plan.day} extras={extras} />
       {result ? (
         <SessionResultView result={result} />
       ) : items.length > 0 ? (

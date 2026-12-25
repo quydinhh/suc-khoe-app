@@ -11,7 +11,7 @@ import { WeightForm } from "./weight-form";
 const SHOWN = 8;
 
 /** Body weight over time. `weights` are oldest first. */
-export function WeightCard({ weights }: { weights: readonly Weight[] }) {
+export function WeightCard({ today, weights }: { today: string; weights: readonly Weight[] }) {
   const last = weights.at(-1);
   const trend = weightTrend(weights);
   return (
@@ -36,7 +36,7 @@ export function WeightCard({ weights }: { weights: readonly Weight[] }) {
       {last && trend?.tooFast ? (
         <p className="rounded-xl border border-intense bg-intense/10 px-3 py-2 text-sm">Giảm nhanh dễ mất cơ. Mỗi tuần không nên quá {formatWeight(last.kg * FASTEST_LOSS)}.</p>
       ) : null}
-      <WeightForm last={last} />
+      <WeightForm day={today} last={last} />
       {weights.length > 0 ? (
         <details className="group">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium [&::-webkit-details-marker]:hidden">

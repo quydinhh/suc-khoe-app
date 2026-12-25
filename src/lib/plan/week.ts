@@ -2,12 +2,13 @@ import "server-only";
 import { cache } from "react";
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { db, inTransaction, type Executor, type Transaction } from "@/db";
-import { planDays, planSettings, type PlanDay } from "@/db/schema";
+import { activities, exerciseLogs, planDays, planSettings, type PlanDay } from "@/db/schema";
 import { readState, writeState } from "@/lib/app-state";
 import { addDays, weekdayIndex, weekStart } from "@/lib/dates";
+import { mainSetsOnly } from "@/lib/training/progression";
 import { DAYS_IN_WEEK, planDays as layOut, trainingFor, weekNotes, type PlanDayInput, type PlanNote } from "./planner";
 import type { PlanDefaults } from "./form";
-import type { Session } from "./sessions";
+import { isHighIntensity, isStrength, type Session } from "./sessions";
 
 /** How many weeks ahead of the current one can be planned and edited. */
 export const WEEKS_AHEAD = 3;
@@ -19,7 +20,7 @@ const LOOKAHEAD_WEEKS = 3;
 const HISTORY_DAYS = 14;
 
 /** Raise this when the planning rules change, so stored weeks are laid out again. */
-const PLANNER_VERSION = 2;
+const PLANNER_VERSION = 3;
 const REFRESHED_KEY = "plan_refreshed";
 
 export type WeekPlan = { monday: string; days: PlanDay[]; notes: PlanNote[] };
@@ -90,19 +91,50 @@ async function sessionOn(executor: Executor, day: string): Promise<Session | nul
   return row?.session ?? null;
 }
 
+/** What was recorded on a day. Of several sessions the most telling one leads: a lift, then a match, then a run. */
+type Recorded = ReadonlyMap<string, { session: Session; intenseToo: boolean }>;
+
+const TELLING: readonly Session[] = ["zone2", "match_sim", "football", "strength_a", "strength_b"];
+
+/** What was really done on each day from `from` to today, whatever the plan said. */
+async function recordedSince(executor: Executor, from: string, today: string): Promise<Recorded> {
+  const moved = await executor
+    .select({ day: activities.day, session: activities.session })
+    .from(activities)
+    .where(and(gte(activities.day, from), lte(activities.day, today)));
+  const lifted = mainSetsOnly(
+    await executor.select().from(exerciseLogs).where(and(gte(exerciseLogs.day, from), lte(exerciseLogs.day, today))),
+  );
+  const byDay = Map.groupBy([...moved, ...lifted], ({ day }) => day);
+  return new Map(
+    [...byDay].map(([day, records]) => {
+      const sessions = records.map(({ session }) => session).sort((a, b) => TELLING.indexOf(b) - TELLING.indexOf(a));
+      return [day, { session: sessions[0], intenseToo: isStrength(sessions[0]) && sessions.some(isHighIntensity) }];
+    }),
+  );
+}
+
+/** A day with a record holds what was recorded. Today only once it was a lift: a match does not replace strength that is still due. */
+function withRecord(input: PlanDayInput, day: string, today: string, recorded: Recorded): PlanDayInput {
+  const record = recorded.get(day);
+  if (!record || (day === today && !isStrength(record.session))) return input;
+  return { ...input, busy: false, locked: record.session, intenseToo: record.intenseToo };
+}
+
 /** The days before `monday` as they went, oldest first and ending on the Sunday. */
-async function historyBefore(executor: Executor, monday: string, today: string): Promise<Session[]> {
+async function historyBefore(executor: Executor, monday: string, today: string, recorded: Recorded): Promise<Session[]> {
   const rows = await executor
     .select()
     .from(planDays)
     .where(and(gte(planDays.day, addDays(monday, -HISTORY_DAYS)), lt(planDays.day, monday)))
     .orderBy(asc(planDays.day));
-  if (rows.length === 0) return [];
   const byDay = new Map(rows.map((row) => [row.day, row]));
+  const first = [...byDay.keys(), ...recorded.keys()].filter((day) => day < monday).sort()[0];
+  if (!first) return [];
   const history: Session[] = [];
-  for (let day = rows[0].day; day < monday; day = addDays(day, 1)) {
+  for (let day = first; day < monday; day = addDays(day, 1)) {
     const row = byDay.get(day);
-    history.push(row ? sessionHeld(row, today) : "rest");
+    history.push(recorded.get(day)?.session ?? (row ? sessionHeld(row, today) : "rest"));
   }
   return history;
 }
@@ -144,7 +176,7 @@ function defaultWeek(settings: PlanDefaults): PlanDayInput[] {
 }
 
 /** The planner's view of `count` weeks from `monday` on; weeks not stored yet follow the defaults. */
-async function weeksFrom(executor: Executor, monday: string, count: number, today: string, settings: PlanDefaults): Promise<PlanDayInput[]> {
+async function weeksFrom(executor: Executor, monday: string, count: number, today: string, settings: PlanDefaults, recorded: Recorded): Promise<PlanDayInput[]> {
   const rows = await executor
     .select()
     .from(planDays)
@@ -152,18 +184,36 @@ async function weeksFrom(executor: Executor, monday: string, count: number, toda
   const byDay = new Map(rows.map((row) => [row.day, toPlannerDay(row, today)]));
   return Array.from({ length: count }, () => defaultWeek(settings))
     .flat()
-    .map((day, index) => byDay.get(addDays(monday, index)) ?? day);
+    .map((day, index) => {
+      const date = addDays(monday, index);
+      return withRecord(byDay.get(date) ?? day, date, today, recorded);
+    });
 }
 
 async function createWeek(executor: Executor, monday: string, today: string, settings: PlanDefaults): Promise<void> {
-  const days = await weeksFrom(executor, monday, 1 + LOOKAHEAD_WEEKS, today, settings);
-  const sessions = layOut({ days, coachDayMode: settings.coachDayMode, before: await historyBefore(executor, monday, today) });
+  const recorded = await recordedSince(executor, addDays(monday, -HISTORY_DAYS), today);
+  const days = await weeksFrom(executor, monday, 1 + LOOKAHEAD_WEEKS, today, settings, recorded);
+  const sessions = layOut({ days, coachDayMode: settings.coachDayMode, before: await historyBefore(executor, monday, today, recorded) });
   await executor
     .insert(planDays)
     .values(
       defaultWeek(settings).map(({ football, coach }, index) => ({ day: addDays(monday, index), football, coach, session: sessions[index] })),
     )
     .onConflictDoNothing();
+}
+
+/**
+ * What a day is shown as once its week was laid out again. A record tells the
+ * planner what was done, but it does not rewrite what the day was meant for.
+ * Only when that is gone, such as a match taken off, the record takes its place.
+ */
+function sessionShown(row: PlanDay, planned: Session, today: string, recorded: Recorded): Session {
+  if (row.day > today) return planned;
+  if (row.busy) return "rest";
+  const record = recorded.get(row.day)?.session;
+  if (row.day === today && !(record && isStrength(record))) return planned;
+  const session = pastSession(row);
+  return session === "rest" && !row.manual && record ? record : session;
 }
 
 /**
@@ -181,18 +231,21 @@ async function replanFrom(executor: Executor, monday: string, today: string): Pr
   if (stored.length < DAYS_IN_WEEK) return null;
 
   const weeks = Math.ceil(stored.length / DAYS_IN_WEEK) + LOOKAHEAD_WEEKS;
+  const recorded = await recordedSince(executor, addDays(monday, -HISTORY_DAYS), today);
   const planned = layOut({
-    days: await weeksFrom(executor, monday, weeks, today, settings),
+    days: await weeksFrom(executor, monday, weeks, today, settings, recorded),
     coachDayMode: settings.coachDayMode,
-    before: await historyBefore(executor, monday, today),
+    before: await historyBefore(executor, monday, today, recorded),
   });
-  const sessions = stored.map((row, index) => (row.day < today && !row.busy ? pastSession(row) : planned[index]));
+  const sessions = stored.map((row, index) => sessionShown(row, planned[index], today, recorded));
 
   for (const [index, row] of stored.entries()) {
-    if (row.session === sessions[index]) continue;
+    const session = sessions[index];
+    if (row.session === session) continue;
+    const isRecorded = recorded.get(row.day)?.session === session;
     await executor
       .update(planDays)
-      .set({ session: sessions[index], updatedAt: sql`now()` })
+      .set({ session, ...(isRecorded ? { done: true } : {}), updatedAt: sql`now()` })
       .where(eq(planDays.day, row.day));
   }
   return { monday, before: stored.slice(0, DAYS_IN_WEEK).map((row) => row.session), after: sessions.slice(0, DAYS_IN_WEEK) };
@@ -276,7 +329,8 @@ export async function planDayToChange(tx: Transaction, day: string, today: strin
  * and taking the day back leaves it open for the planner to fill.
  */
 export async function updateDay(tx: Transaction, day: string, patch: DayPatch, today: string): Promise<Replan | null> {
-  const monday = weekStart(day);
+  // An older week is history: it can still be marked, but only the weeks from this one on are laid out again.
+  const monday = [weekStart(day), firstEditableMonday(today)].sort()[1];
   await prepareWeek(tx, monday, today);
   const values: DayPatch = patch.busy ? { ...patch, football: false, done: false, manual: false } : patch;
 
@@ -288,6 +342,13 @@ export async function updateDay(tx: Transaction, day: string, patch: DayPatch, t
   const replan = await replanFrom(tx, monday, today);
   // Compared with the week as it was before this change, not only before the re-plan.
   return replan && { ...replan, before };
+}
+
+/** Lays the plan out again after a record that changes no mark. */
+export async function replanAround(tx: Transaction, today: string): Promise<void> {
+  const monday = firstEditableMonday(today);
+  await prepareWeek(tx, monday, today);
+  await replanFrom(tx, monday, today);
 }
 
 /**
@@ -313,8 +374,9 @@ export async function suggestTraining(tx: Transaction, day: string, today: strin
   const monday = weekStart(day);
   await prepareWeek(tx, monday, today);
   const settings = await getPlanSettings(tx);
-  const days = await weeksFrom(tx, monday, 1 + LOOKAHEAD_WEEKS, today, settings);
-  const before = await historyBefore(tx, monday, today);
+  const recorded = await recordedSince(tx, addDays(monday, -HISTORY_DAYS), today);
+  const days = await weeksFrom(tx, monday, 1 + LOOKAHEAD_WEEKS, today, settings, recorded);
+  const before = await historyBefore(tx, monday, today, recorded);
   return trainingFor({ days, coachDayMode: settings.coachDayMode, before }, weekdayIndex(day));
 }
 

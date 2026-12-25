@@ -11,6 +11,8 @@ export type PlanDayInput = {
   busy: boolean;
   /** A session the planner must keep: a past day, a finished session or a manual pick. */
   locked: Session | null;
+  /** A match or hard run was done on top of the locked session. */
+  intenseToo?: boolean;
   /** The owner wants to train on this day, so rest is not an option. */
   train?: boolean;
 };
@@ -166,7 +168,7 @@ function keyOf({ strength, previous, previousForced, beforePrevious, hardStreak,
  * a session twice in a week, strength on neighbouring days, or a run on top of
  * enough matches.
  */
-function addDay(state: State, day: number, session: Session, forced: boolean): State | null {
+function addDay(state: State, day: number, session: Session, forced: boolean, intenseToo = false): State | null {
   const { previous } = state;
   const how: Placed = forced ? "forced" : "planned";
   const week = { ...state.week };
@@ -178,7 +180,7 @@ function addDay(state: State, day: number, session: Session, forced: boolean): S
     week[session] = how;
   }
   if (session === "match_sim" && week.run !== "planned") week.run = how;
-  if (isHighIntensity(session)) week.highIntensity++;
+  if (isHighIntensity(session) || intenseToo) week.highIntensity++;
   if (week.highIntensity > HIGH_INTENSITY_TARGET && week.run === "planned") return null;
   if (session === "rest") week.rested = true;
   if (!forced && templateSlot(session) !== TEMPLATE[day % DAYS_IN_WEEK]) cost += COST.offTemplate;
@@ -285,7 +287,7 @@ function cheapestPlan({ days, coachDayMode, before }: PlanInput): Session[] | nu
     const reached = new Map<string, State>();
     for (const state of states) {
       for (const option of options) {
-        const next = addDay(state, index, option, forced);
+        const next = addDay(state, index, option, forced, day.intenseToo);
         if (!next) continue;
         const key = keyOf(next);
         const known = reached.get(key);

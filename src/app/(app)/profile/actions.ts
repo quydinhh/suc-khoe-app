@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/dal";
-import { isIsoDay } from "@/lib/dates";
+import { addDays, formatDayShortVi, isIsoDay } from "@/lib/dates";
 import { isConfirmed } from "@/lib/doubts";
 import { deleteWeight, lastWeightBefore, saveProfile, saveWeight } from "@/lib/profile";
 import { formatWeight, parseProfileForm, parseWeight, profileDoubts, weightDoubts } from "@/lib/profile-form";
@@ -28,13 +28,15 @@ export async function saveWeightAction(_prev: ProfileState, formData: FormData):
   await requireOwner();
   const parsed = parseWeight(formData);
   if (!parsed.ok) return { errors: parsed.errors, doubts: [], saved: null };
-  const day = today();
+  // The day the form was opened on, so a weight sent again after midnight is not a second one.
+  const now = today();
+  const day = formData.get("day") === addDays(now, -1) ? addDays(now, -1) : now;
   const doubts = weightDoubts(parsed.value, day, await lastWeightBefore(day));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
   await saveWeight(day, parsed.value);
   revalidatePath("/", "layout");
-  return { errors: [], doubts: [], saved: `Đã lưu ${formatWeight(parsed.value)} cho hôm nay.` };
+  return { errors: [], doubts: [], saved: `Đã lưu ${formatWeight(parsed.value)} cho ${day === now ? "hôm nay" : formatDayShortVi(day)}.` };
 }
 
 export async function deleteWeightAction(formData: FormData): Promise<void> {

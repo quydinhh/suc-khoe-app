@@ -10,7 +10,7 @@ const STATUS: DayStatus = {
   busy: false,
   done: false,
   recorded: false,
-  week: { done: 0, planned: 5 },
+  week: { done: 0, planned: 5, extra: 0 },
   backupDue: false,
 };
 
@@ -56,6 +56,9 @@ describe("dueReminders", () => {
     const [without] = dueReminders(DEFAULT_REMINDER_HOURS, sunday, new Set());
     const [withCopy] = dueReminders(DEFAULT_REMINDER_HOURS, { ...sunday, backupDue: true }, new Set());
     expect(without.body).not.toContain("tải dữ liệu");
+    expect(without.body).toContain("0/5 buổi. ");
     expect(withCopy.body).toContain("tải dữ liệu");
+    const [withExtra] = dueReminders(DEFAULT_REMINDER_HOURS, { ...sunday, week: { done: 3, planned: 5, extra: 1 } }, new Set());
+    expect(withExtra.body).toContain("3/5 buổi, thêm 1 buổi ngoài lịch. ");
   });
 });

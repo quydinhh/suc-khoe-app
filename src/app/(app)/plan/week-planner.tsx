@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
-import { SessionResultView } from "@/components/session-result";
+import { ExtraSessions, SessionResultView } from "@/components/session-result";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { OpButton, PlanStatus, usePlanAction } from "@/components/plan-controls";
@@ -11,7 +11,7 @@ import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
-import type { SessionResult } from "@/lib/training/results";
+import type { ExtraSession, SessionResult } from "@/lib/training/results";
 import { setDayOpen, useOpenDays } from "./open-days";
 import { WeekOverview } from "./week-overview";
 
@@ -28,6 +28,7 @@ export type PlannerDay = {
   reached: boolean;
   /** What was lifted or run. */
   result: SessionResult | null;
+  extras: ExtraSession[];
 };
 
 const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
@@ -190,6 +191,7 @@ function DayCard({
         </summary>
 
         <div className="flex flex-col gap-3 px-4 pb-4 empty:hidden">
+          <ExtraSessions day={day.day} extras={day.extras} />
           {day.result ? (
             <SessionResultView result={day.result} />
           ) : exercises.length > 0 ? (

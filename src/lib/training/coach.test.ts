@@ -4,7 +4,7 @@ import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type Co
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
-import { sessionResult } from "./results";
+import { extraSessions, sessionResult } from "./results";
 
 /** Nothing known besides the workouts. */
 const NO_HEART: Heart = { watchMax: null, ageMax: null, resting: null };
@@ -160,6 +160,7 @@ describe("week numbers", () => {
     expect(stats).toEqual({
       planned: 4,
       done: 2,
+      extra: 0,
       tonnage: 960,
       barLeftOut: false,
       workouts: { total: 1, withZones: 1, withCalories: 0 },
@@ -197,9 +198,11 @@ describe("week numbers", () => {
     });
     expect(sessionResult(DAYS[1], [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual({
       kind: "activity",
-      stats: [{ value: "6,5", unit: "km" }, { value: "60", unit: "phút" }, { value: "160", unit: "nhịp/phút" }],
+      stats: [{ value: "6,45", unit: "km" }, { value: "60", unit: "phút" }, { value: "160", unit: "nhịp/phút" }],
     });
     expect(sessionResult(DAYS[0], [], [])).toBeNull();
+    expect(extraSessions(DAYS[1], [squat(DAYS[1].day, 60)], [{ ...MATCH, distanceKm: 6.45 }])).toEqual([{ session: "strength_a", text: "1 bài" }]);
+    expect(extraSessions({ ...DAYS[1], session: "strength_a" }, [], [{ ...MATCH, distanceKm: 6.45 }])).toEqual([{ session: "football", text: "6,45 km · 60 phút · 160 nhịp/phút" }]);
     const [lift] = liftHistories([squat("2026-11-16", 60), squat("2026-11-09", 55)]);
     expect(lift).toMatchObject({ basis: "max", trend: [{ day: "2026-11-09", value: 73 }, { day: "2026-11-16", value: 80 }] });
     // Without reps left on one of the days, none of them count.
