@@ -235,7 +235,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
             // The browser cannot point at an invalid field while it is folded away.
             onInvalidCapture={() => setShowDetails(true)}
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
               Chi tiết giấc ngủ
               <Chevron className="group-open:rotate-180" />
             </summary>

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { ExerciseRow } from "@/components/exercise";
-import { Card } from "@/components/ui";
+import { Card, TextLink } from "@/components/ui";
 import { requireOwner } from "@/lib/dal";
 import { EXERCISE_GROUP_LABEL, EXERCISE_GROUPS, EXERCISE_IDS, EXERCISES } from "@/lib/training/exercises";
 
@@ -11,9 +10,9 @@ export const metadata: Metadata = { title: "Thư viện bài tập" };
 export default function ExercisesPage() {
   return (
     <>
-      <Link href="/plan" className="text-sm font-medium text-accent">
-        Lịch tuần
-      </Link>
+      <div className="flex">
+        <TextLink href="/plan">Lịch tuần</TextLink>
+      </div>
       <h1 className="-mt-2 text-2xl font-bold">Thư viện bài tập</h1>
       <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <Library />
