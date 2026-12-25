@@ -107,6 +107,30 @@ test("a lift with a standard bar is compared with the weight of that time", asyn
   assert.equal(await page.getByText("lần cân nặng").count(), 1);
 });
 
+test("trends show averages of what is known, over four weeks or three months", async () => {
+  await app.sql("delete from daily_checkins");
+  await app.open(page, "/progress");
+  await page.getByText("Có sau 7 sáng nhập số liệu đồng hồ.").waitFor();
+
+  // Seven hours of late, six before, and every third morning without a number. HRV is known only twice.
+  for (let ago = 0; ago < 84; ago += 1) {
+    if (ago % 3 === 2) continue;
+    await app.sql("insert into daily_checkins (day, sleep_minutes, resting_hr, hrv_ms) values ($1, $2, $3, $4)", [day(-ago), ago < 28 ? 420 : 360, 60 + (ago % 2), ago < 2 ? 50 : null]);
+  }
+  await app.open(page, "/progress");
+  const card = page.locator("section", { has: page.getByRole("heading", { name: "Xu hướng" }) });
+  const row = (label) => card.locator("dl > div").filter({ hasText: label });
+  assert.match(await row("Giấc ngủ đêm").innerText(), /7 giờ\nChưa thay đổi rõ/);
+  assert.match(await row("Nhịp tim nghỉ").innerText(), /6[01] nhịp\/phút\nChưa thay đổi rõ/);
+  assert.match(await row("HRV").innerText(), /–\nCần thêm 5 sáng có số/);
+  assert.match(await row("Buổi tập").innerText(), /–\nCần một tuần trọn vẹn/);
+
+  await card.getByRole("button", { name: "3 tháng" }).click();
+  assert.match(await row("Giấc ngủ đêm").innerText(), /6 giờ 20 phút\nTăng /);
+  assert.equal(await card.getByRole("button", { name: "3 tháng" }).getAttribute("aria-pressed"), "true");
+  await card.getByText(/^Số liệu có từ /).waitFor();
+});
+
 test("a weigh-in can be deleted", async () => {
   await app.open(page, "/progress");
   await page.getByText("Các lần cân").click();

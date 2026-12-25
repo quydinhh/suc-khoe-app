@@ -7,8 +7,9 @@ import { ExportButton } from "@/components/export-button";
 import { SessionIcon } from "@/components/session-badge";
 import { Sparkline } from "@/components/sparkline";
 import { Card } from "@/components/ui";
-import type { Activity } from "@/db/schema";
+import type { Activity, DailyCheckin } from "@/db/schema";
 import { isBackupDue } from "@/lib/backup";
+import { listCheckinsSince } from "@/lib/checkins";
 import { weightNear, type Weight } from "@/lib/body";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, formatDayShortVi, formatDayVi, weekStart } from "@/lib/dates";
@@ -26,7 +27,22 @@ import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
 import { LOADS } from "@/lib/training/loads";
 import { workingSets } from "@/lib/training/progression";
 import { formatActivity, formatLog } from "@/lib/training/results";
+import {
+  daysMissing,
+  formatBeats,
+  formatChange,
+  formatMinutes,
+  formatMs,
+  formatSessions,
+  LONGEST_RANGE,
+  measureTrend,
+  sessionsPerWeek,
+  sessionTrend,
+  TREND_RANGES,
+  type Point,
+} from "@/lib/trends";
 import { WeightCard } from "../profile/weight-card";
+import { TrendCard, type TrendRange, type TrendRow } from "./trend-card";
 
 export const metadata: Metadata = { title: "Tiến bộ" };
 
@@ -50,16 +66,18 @@ async function Progress() {
   const day = today();
   const monday = weekStart(day);
   const lastMonday = addDays(monday, -DAYS_IN_WEEK);
-  const [week, lastWeek, logs, activities, firstDay, lastExport, weights] = await Promise.all([
+  const [week, past, logs, activities, firstDay, lastExport, weights, checkins] = await Promise.all([
     getWeek(monday, day),
-    // Up to the same weekday, or every week would look like a bad one until Sunday.
-    listPlanDays(lastMonday, addDays(day, -DAYS_IN_WEEK)),
+    listPlanDays(addDays(monday, -LONGEST_RANGE * DAYS_IN_WEEK), addDays(monday, -1)),
     listLogsSince(addDays(day, -HISTORY_DAYS)),
     listActivities(day, HISTORY_DAYS),
     setupDay(),
     lastExportDay(),
     listWeights(addDays(day, -HISTORY_DAYS)),
+    listCheckinsSince(addDays(day, 1 - LONGEST_RANGE * DAYS_IN_WEEK)),
   ]);
+  // Up to the same weekday, or every week would look like a bad one until Sunday.
+  const lastWeek = past.filter((row) => row.day >= lastMonday && row.day <= addDays(day, -DAYS_IN_WEEK));
   const days = week?.days ?? [];
   const current = weekStats(days, logs, activities);
   const previous = lastWeek.length > 0 ? weekStats(lastWeek, logs, activities) : null;
@@ -81,11 +99,62 @@ async function Progress() {
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
       {isBackupDue(lastExport, day) ? <Backup last={lastExport} /> : null}
+      <Trends day={day} checkins={checkins} perWeek={sessionsPerWeek({ firstDay, today: day, weeks: LONGEST_RANGE }, past, logs, activities)} />
       <WeightCard today={day} weights={weights} />
       <Lifts lifts={liftHistories(logs)} weights={weights} />
       <Workouts activities={activities} />
     </>
   );
+}
+
+const MEASURES = [
+  { label: "Giấc ngủ đêm", read: (row: DailyCheckin) => row.sleepMinutes, format: formatMinutes },
+  { label: "Nhịp tim nghỉ", read: (row: DailyCheckin) => row.restingHr, format: formatBeats },
+  { label: "HRV", read: (row: DailyCheckin) => row.hrvMs, format: formatMs },
+];
+
+function Trends({ day, checkins, perWeek }: { day: string; checkins: readonly DailyCheckin[]; perWeek: readonly Point[] }) {
+  const measures = MEASURES.map((measure) => ({
+    ...measure,
+    known: checkins.flatMap((row) => {
+      const value = measure.read(row);
+      return value === null ? [] : [{ day: row.day, value }];
+    }),
+  }));
+  const ranges: TrendRange[] = TREND_RANGES.map(({ weeks, label }) => {
+    const training = sessionTrend(perWeek.slice(-weeks));
+    const rows: TrendRow[] = [
+      {
+        label: "Buổi tập mỗi tuần",
+        value: training ? formatSessions(training.average) : "–",
+        note: !training ? "Cần một tuần trọn vẹn" : training.change === null ? `Tính ${training.count} tuần đã xong` : formatChange(training.change, formatSessions),
+        line: training?.line ?? [],
+        // One session more or less is an ordinary week.
+        minSpan: 0.6,
+      },
+      ...measures.map(({ label, known, format }) => {
+        const trend = measureTrend(known, day, weeks);
+        return {
+          label,
+          value: trend ? format(trend.average) : "–",
+          note: !trend ? `Cần thêm ${daysMissing(known, day, weeks)} sáng có số` : trend.change === null ? `Tính ${trend.count} sáng có số` : formatChange(trend.change, format),
+          line: trend?.line ?? [],
+        };
+      }),
+    ];
+    const first = measures.flatMap(({ known }) => known.slice(0, 1).map((point) => point.day)).sort()[0];
+    const short = first !== undefined && first > addDays(day, (1 - weeks) * DAYS_IN_WEEK);
+    return { label, rows, note: short ? `Số liệu có từ ${formatDayMonth(first)}.` : null };
+  });
+  if (ranges.every(({ rows }) => rows.every(({ line }) => line.length === 0))) {
+    return (
+      <Card>
+        <h2 className="font-semibold">Xu hướng</h2>
+        <p className="mt-1 text-sm text-muted">Có sau 7 sáng nhập số liệu đồng hồ.</p>
+      </Card>
+    );
+  }
+  return <TrendCard ranges={ranges} />;
 }
 
 function Backup({ last }: { last: string | null }) {
