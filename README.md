@@ -71,12 +71,16 @@ Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
 ## Khôi phục từ file đã tải về
 
-Chỉ nạp vào database trống; database đã có dữ liệu thì script dừng và không ghi gì. Làm trước khi mở `/setup`, vì app tự tạo lịch tuần ngay lần mở đầu tiên.
+Tạo một project Neon mới, bấm **Connect** và chép chuỗi kết nối. Chỉ nạp vào database trống; database đã có dữ liệu thì script dừng và không ghi gì. Làm trước khi mở `/setup`, vì app tự tạo lịch tuần ngay lần mở đầu tiên.
 
 ```powershell
-$env:DATABASE_URL = "postgresql://..."   # database mới, trống
+npm ci
+$env:DATABASE_URL = Read-Host "Chuoi ket noi"   # dan vao day de chuoi khong nam trong lich su lenh
 npm run db:restore -- suc-khoe-2026-12-24.json
+Remove-Item Env:DATABASE_URL
 ```
+
+Script in số dòng của từng bảng. Sau đó đổi `DATABASE_URL` trong Vercel sang database mới rồi deploy lại.
 
 Không chạy `db:migrate` trước. Script tự tạo bảng đúng như lúc file được tải, nạp dữ liệu, rồi mới chạy các migration sau đó, để số cũ được đổi theo nếu cách ghi đã đổi (ví dụ số kí mỗi bên).
 
