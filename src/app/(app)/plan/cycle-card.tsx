@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Chevron } from "@/components/exercise";
 import { Card } from "@/components/ui";
 import { CYCLE_WEEKS, nextCycle, stageOf, type Cycle } from "@/lib/training/cycle";
@@ -22,6 +23,11 @@ export function CycleCard({ cycle }: { cycle: Cycle }) {
         ))}
       </div>
       <p className="text-sm text-muted">{cycle.light ? "Tuần nhẹ: giữ mức tạ, bớt một nửa số hiệp, chạy nửa bài." : `Tăng dần tới tuần ${CYCLE_WEEKS - 1}, tuần ${CYCLE_WEEKS} tập nhẹ.`}</p>
+      {cycle.light ? (
+        <Link href="/progress" className="flex min-h-11 items-center text-sm font-medium text-accent">
+          Xem tổng kết chu kỳ {cycle.number}
+        </Link>
+      ) : null}
 
       <details className="group/next border-t border-border">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">

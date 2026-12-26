@@ -35,7 +35,7 @@ function didLess(log: SetLog, before: SetLog): boolean {
 }
 
 /** Newest first, without the tired days that fell short of the time before: less was the plan then, not a setback. */
-function withoutTiredDays<T extends SetLog>(logs: readonly T[], tired: ReadonlySet<string>): T[] {
+export function withoutTiredDays<T extends SetLog>(logs: readonly T[], tired: ReadonlySet<string>): T[] {
   const kept: T[] = [];
   for (const log of [...logs].reverse()) {
     const before = kept.at(-1);

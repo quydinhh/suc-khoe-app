@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db, inTransaction } from "@/db";
 import { differs } from "@/db/changes";
 import { dailyCheckins, type DailyCheckin } from "@/db/schema";
@@ -12,12 +12,12 @@ export async function getCheckin(day: string): Promise<DailyCheckin | undefined>
   return rows[0];
 }
 
-/** Check-ins from `fromDay` (inclusive) onwards, oldest first. */
-export async function listCheckinsSince(fromDay: string): Promise<DailyCheckin[]> {
+/** Check-ins from `fromDay` up to `toDay` (both inclusive, open-ended without it), oldest first. */
+export async function listCheckinsSince(fromDay: string, toDay?: string): Promise<DailyCheckin[]> {
   return db()
     .select()
     .from(dailyCheckins)
-    .where(gte(dailyCheckins.day, fromDay))
+    .where(and(gte(dailyCheckins.day, fromDay), toDay ? lte(dailyCheckins.day, toDay) : undefined))
     .orderBy(asc(dailyCheckins.day));
 }
 

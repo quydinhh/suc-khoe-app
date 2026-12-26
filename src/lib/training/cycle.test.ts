@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleAnchor, cycleOn, keepAnchor, nextCycle, stageOf } from "./cycle";
+import { buildingDays, cycleAnchor, cycleNumbered, cycleOn, keepAnchor, lastBuilt, nextCycle, stageOf } from "./cycle";
 import { cycleChanges } from "./cycle-changes";
 import { guideFor, mainPrescriptions } from "./guides";
 
@@ -20,6 +20,19 @@ describe("cycleOn", () => {
 
   it("goes through the three stages and round again", () => {
     expect([1, 2, 3, 4].map((number) => stageOf({ number }).name)).toEqual(["Nền tảng", "Sức mạnh", "Khối lượng", "Nền tảng"]);
+  });
+});
+
+describe("lastBuilt", () => {
+  it("is this cycle from its light week on, and the one before until then", () => {
+    expect(lastBuilt(cycleOn("2026-11-29", MONDAY))).toBeNull();
+    expect(lastBuilt(cycleOn("2026-11-30", MONDAY))).toEqual(first);
+    expect(lastBuilt(cycleOn("2027-01-03", MONDAY))).toEqual(first);
+    expect(lastBuilt(cycleOn("2027-01-04", MONDAY))).toEqual(cycleNumbered(2, first));
+  });
+
+  it("leaves the light week out", () => {
+    expect(buildingDays(cycleNumbered(2, first))).toEqual(["2026-12-07", "2027-01-03"]);
   });
 });
 

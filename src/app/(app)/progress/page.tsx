@@ -10,6 +10,7 @@ import { Card } from "@/components/ui";
 import type { Activity, DailyCheckin } from "@/db/schema";
 import { isBackupDue } from "@/lib/backup";
 import { listCheckinsSince } from "@/lib/checkins";
+import { getCycleReview } from "@/lib/cycle-data";
 import { weightNear, type Weight } from "@/lib/body";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, formatDayShortVi, formatDayVi, weekStart } from "@/lib/dates";
@@ -20,9 +21,10 @@ import { SESSION_LABEL } from "@/lib/plan/sessions";
 import { listWeights } from "@/lib/profile";
 import { setupDay } from "@/lib/setup";
 import { today } from "@/lib/today";
-import { listActivities, listLogsSince } from "@/lib/training-log";
+import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
 import { weekStats, weekVerdict, type WeekStats } from "@/lib/training/coach";
 import { matchDistances, runSpeeds } from "@/lib/training/conditioning";
+import { lastBuilt } from "@/lib/training/cycle";
 import { EXERCISES } from "@/lib/training/exercises";
 import { liftHistories, type LiftHistory } from "@/lib/training/lifts";
 import { LOADS } from "@/lib/training/loads";
@@ -46,6 +48,7 @@ import {
   type Point,
 } from "@/lib/trends";
 import { WeightCard } from "../profile/weight-card";
+import { CycleReviewCard } from "./cycle-review";
 import { TrendCard, TrendRows, type TrendRange, type TrendRow } from "./trend-card";
 
 export const metadata: Metadata = { title: "Tiến bộ" };
@@ -102,6 +105,9 @@ async function Progress() {
         {previous && day < addDays(monday, DAYS_IN_WEEK - 1) ? <p className="text-xs text-muted">Tuần trước chỉ tính tới {formatDayVi(day).split(",")[0]}.</p> : null}
         {verdict.length > 0 ? <CoachNotes notes={verdict} /> : null}
       </Card>
+      <Suspense>
+        <LastCycle day={day} />
+      </Suspense>
       {isBackupDue(lastExport, day) ? <Backup last={lastExport} /> : null}
       <Trends day={day} checkins={checkins} perWeek={sessionsPerWeek({ firstDay, today: day, weeks: LONGEST_RANGE }, past, logs, activities)} />
       <WeightCard today={day} weights={weights} />
@@ -109,6 +115,12 @@ async function Progress() {
       <Workouts activities={activities} today={day} />
     </>
   );
+}
+
+async function LastCycle({ day }: { day: string }) {
+  const cycle = await getCycle(day, day);
+  const built = lastBuilt(cycle);
+  return built && <CycleReviewCard review={await getCycleReview(built)} open={cycle.light} />;
 }
 
 const MEASURES = [

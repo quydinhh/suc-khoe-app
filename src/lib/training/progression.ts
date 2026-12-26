@@ -40,7 +40,7 @@ const MOST_REPS = 30;
 const RESERVE = 2;
 
 /** The one-rep maximum as a multiple of the weight lifted `reps` times, by Epley's formula, and back. */
-const epley = (reps: number) => 1 + reps / 30;
+export const epley = (reps: number) => 1 + reps / 30;
 const repsAt = (share: number) => (share - 1) * 30;
 
 /** Logs without their warm-up sets, which say nothing about progress. */

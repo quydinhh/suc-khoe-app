@@ -72,6 +72,22 @@ export function isLightDay(day: string, { anchor }: Cycle): boolean {
   return cycleOn(day, anchor).light;
 }
 
+/** The first week of cycle `number`, counted from the same start of training. */
+export function cycleNumbered(number: number, { anchor }: Pick<Cycle, "anchor">): Cycle {
+  return cycleOn(addDays(anchor, (number - 1) * CYCLE_WEEKS * 7), anchor);
+}
+
+/** The last cycle whose building weeks are over, or null during the first ones. */
+export function lastBuilt(cycle: Cycle): Cycle | null {
+  const number = cycle.light ? cycle.number : cycle.number - 1;
+  return number > 0 ? cycleNumbered(number, cycle) : null;
+}
+
+/** The first and last day of the weeks that build up. The light one is easy on purpose and would only blur the result. */
+export function buildingDays({ start }: Pick<Cycle, "start">): [from: string, to: string] {
+  return [start, addDays(start, (CYCLE_WEEKS - 1) * 7 - 1)];
+}
+
 /** The first week of the next cycle. */
 export function nextCycle({ anchor, start }: Cycle): Cycle {
   return cycleOn(addDays(start, CYCLE_WEEKS * 7), anchor);
