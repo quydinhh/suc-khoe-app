@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineActivity, readActivity } from "./activity";
+import { combineActivity, readActivity, sessionFor } from "./activity";
 import type { TextBox } from "./text";
 
 // Made-up numbers laid out like a shared Huawei Health workout, in thousandths
@@ -118,6 +118,21 @@ describe("readActivity", () => {
   it("leaves the day open when the date is missing or in the future", () => {
     expect(readOne(MATCH.filter(([text]) => !text.includes("2026")))?.day).toBeNull();
     expect(readOne(MATCH, "2026-11-01")?.day).toBeNull();
+  });
+});
+
+describe("sessionFor", () => {
+  it("takes a run for the one that was planned", () => {
+    expect(sessionFor("run", "match_sim")).toBe("match_sim");
+    expect(sessionFor("run", "zone2")).toBe("zone2");
+    expect(sessionFor("run", "strength_a")).toBe("match_sim");
+    expect(sessionFor("run", undefined)).toBe("match_sim");
+    expect(sessionFor("football", "match_sim")).toBe("football");
+  });
+
+  it("never takes another sport for the planned run", () => {
+    expect(sessionFor("other", "match_sim")).toBe("zone2");
+    expect(sessionFor("other", undefined)).toBe("zone2");
   });
 });
 

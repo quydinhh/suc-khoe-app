@@ -133,7 +133,7 @@ export function ActivityForm({
           <Choices
             legend="Buổi này là"
             name="session"
-            options={CARDIO_SESSIONS.map((value) => ({ value, label: SESSION_LABEL[value] }))}
+            options={CARDIO_SESSIONS.map((value) => ({ value, label: value === "zone2" ? "Zone 2 hoặc môn khác" : SESSION_LABEL[value] }))}
             value={values.session}
             onChange={(value) => setValues((current) => ({ ...current, session: value }))}
           />

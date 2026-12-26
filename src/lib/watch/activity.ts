@@ -1,4 +1,5 @@
-import { limitsAllow, type ActivityKey, type ActivityMetrics } from "@/lib/activity-form";
+import { limitsAllow, type ActivityKey, type ActivityMetrics, type CardioSession } from "@/lib/activity-form";
+import type { Session } from "@/lib/plan/sessions";
 import {
   fold,
   groupBy,
@@ -44,6 +45,17 @@ const TITLES: readonly { kind: ActivityKind; pattern: RegExp }[] = [
   { kind: "run", pattern: /^chay / },
   { kind: "other", pattern: /^(?:di bo|dap xe|leo nui|dien kinh|tap |may )/ },
 ];
+
+/**
+ * What a picture is saved as unless the owner says otherwise. A run is whatever
+ * that day's plan had; without a plan, an indoor run stands in for a match.
+ * Another sport is never that run: its speed would set the next one's.
+ */
+export function sessionFor(kind: ActivityKind, planned: Session | undefined): CardioSession {
+  if (kind === "football") return "football";
+  if (kind === "other" || planned === "zone2") return "zone2";
+  return "match_sim";
+}
 
 /** The summary card holds the title and the headline number within this height. */
 const HEADER = 0.42;
