@@ -215,7 +215,7 @@ scripts/restore.mjs Nạp file đã tải về vào database trống. Thêm bả
 
 Cấu hình nằm trong `vercel.json`:
 
-- Build command: `npm run build && npm run db:migrate`, nên build hỏng thì database chưa bị đổi. Bản cũ vẫn chạy thêm vài giây với database mới, vì vậy migration chỉ nên thêm cột hoặc bảng, không bỏ cột: bản sao đã tải về vẫn cần cột cũ để nạp lại. Hai lần deploy cùng lúc thì lần sau chờ lần trước migrate xong.
+- Build command: `npm test && npm run lint && npm run build && npm run db:migrate`, nên test, lint hay build hỏng thì bản đang chạy và database giữ nguyên. Unit test chạy với `DATABASE_URL` trống (`vitest.config.ts`), không chạm database thật. Test trình duyệt không chạy ở đây: chạy tay trước khi push. Bản cũ vẫn chạy thêm vài giây với database mới, vì vậy migration chỉ nên thêm cột hoặc bảng, không bỏ cột: bản sao đã tải về vẫn cần cột cũ để nạp lại. Hai lần deploy cùng lúc thì lần sau chờ lần trước migrate xong.
 - Function chạy ở `sin1` (Singapore), cùng khu vực với database Neon.
 - Chỉ nhánh production (`main`) được build. Các nhánh khác bị bỏ qua để bản preview không chạy migration vào database thật. Việc này do `scripts/vercel-ignore.mjs` quyết định theo `VERCEL_ENV`.
 
