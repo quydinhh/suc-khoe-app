@@ -89,7 +89,8 @@ test("a day off on a match day gives the match back", async () => {
 });
 
 test("training recorded after the change is not taken back with it", async () => {
-  await (await openControls(day(1))).getByRole("button", { name: "Có trận đá banh" }).click();
+  // Both on the same day: tomorrow is in another week on Sundays, and today's training has no part in a change there.
+  await (await openControls(TODAY)).getByRole("button", { name: "Có trận đá banh" }).click();
   await undo().waitFor();
   await app.sql("update plan_days set done = true where day = $1", [TODAY]);
   const before = await plan();
