@@ -1,4 +1,4 @@
-import { daysBetween, formatDayShortVi, formatDurationVi } from "@/lib/dates";
+import { addDays, daysBetween, formatDayShortVi, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, isStrength, SESSION_LABEL, sessionInText, type Session } from "@/lib/plan/sessions";
 import { hardMinutes, hasHardZones, isTaxing, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import type { ExerciseId } from "./exercises";
@@ -48,6 +48,8 @@ const wallClock = (day: string, time: string) => Date.parse(`${day}T${time.slice
  * first two days are the ones worth a warning; after that it is a few percent.
  */
 const RECOVERY_HOURS = 48;
+/** Strength work, matches and match-like runs, on the guides' scale from 0 to 3. */
+const HARD_LOAD = 2;
 
 /**
  * The last match or match-like session that ended so recently that the legs are
@@ -59,6 +61,18 @@ export function unrecovered(workouts: readonly Workout[], heart: Heart, day: str
   if (!workout) return null;
   const end = wallClock(workout.day, workout.startTime ?? "20:00") + (workout.durationMinutes ?? 60) * 60_000;
   return wallClock(day, time) - end < RECOVERY_HOURS * HOUR_MS ? workout : null;
+}
+
+/** Whether both of the last two days were hard, by what was ticked off or by what was recorded beside the plan. */
+export function isStrained(day: string, days: readonly CoachDay[], logs: readonly Pick<ExerciseSetLog, "day">[], workouts: readonly Workout[], heart: Heart): boolean {
+  return [-1, -2].every((offset) => {
+    const date = addDays(day, offset);
+    return (
+      days.some((row) => row.day === date && row.done && !row.busy && GUIDES[row.session].load >= HARD_LOAD) ||
+      logs.some((log) => log.day === date) ||
+      workouts.some((w) => w.day === date && isTaxing(w, workouts.filter((other) => other !== w), heart))
+    );
+  });
 }
 
 /** What a coach would bring up today, most important first. Pure. */
@@ -86,11 +100,11 @@ export function dailyNotes({ day, time, days, nights, workouts, heart, logs, inc
     });
   }
 
-  const hard = trainsToday && GUIDES[today.session].load >= 2 ? unrecovered(workouts, heart, day, time, today.session) : null;
+  const hard = trainsToday && GUIDES[today.session].load >= HARD_LOAD ? unrecovered(workouts, heart, day, time, today.session) : null;
   if (hard && today) {
     notes.push({
       tone: "watch",
-      title: `Chân chưa hồi hết sau ${sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
+      title: `Chân chưa hồi hết sau ${hard.session === "zone2" ? "buổi nặng" : sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
       text: isStrength(today.session) ? "Bài chân dừng khi còn làm thêm được 3–4 lần." : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
       before: true,
     });

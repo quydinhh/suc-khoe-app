@@ -6,7 +6,7 @@ type Morning = { hrvMs: number | null; restingHr: number | null };
 export type Usual = { [K in keyof Morning]: Range | null };
 
 /** Long enough to be steady, short enough to follow the owner's fitness. */
-export const USUAL_DAYS = 28;
+const USUAL_DAYS = 28;
 const MIN_MORNINGS = 14;
 /**
  * How many standard deviations away from the middle still count as ordinary. With both numbers needed, this cries

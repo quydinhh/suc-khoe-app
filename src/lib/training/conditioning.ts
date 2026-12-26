@@ -44,6 +44,8 @@ export const PULSE_LABEL: Record<RunKind, string> = {
 const MATCH_LIKE_MINUTES = 12;
 /** Out of 10, from here on a session was very hard by the owner's own judgement. */
 const VERY_HARD = 9;
+/** The lowest answer to how hard it felt. */
+const LIGHT = 3;
 
 /** Peaks of two hard sessions differ by a few beats. One that stands out further is more likely a slip of the watch. */
 const PEAK_SPREAD = 8;
@@ -183,18 +185,7 @@ export function reviewWorkout(w: Workout, others: readonly Workout[], heart: Hea
 
   if (w.session === "match_sim") remarks.push(...reviewSimulation(w, others, peak));
 
-  // Held against the zone the app had asked for, which this run itself had no part in.
-  const easyLimit = heartLimit(others, heart);
-  if (w.session === "zone2" && w.avgHr !== null && easyLimit !== null) {
-    const [low, high] = easyBand(easyLimit.max, heart.resting);
-    remarks.push(
-      w.avgHr > high
-        ? { tone: "watch", text: `Nhịp tim ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại.` }
-        : w.avgHr < low
-          ? { tone: "good", text: `Nhịp tim ${w.avgHr}, nhẹ hơn vùng ${low}–${high}. Lần sau có thể nhanh hơn một chút.` }
-          : { tone: "good", text: `Nhịp tim ${w.avgHr}, đúng vùng nhẹ (tối đa ${high}).` },
-    );
-  }
+  if (w.session === "zone2") remarks.push(...reviewEasy(w, others, heart));
 
   const drop = pulseDrop(w);
   const before = others.find((other) => other.session === w.session && other.day < w.day && pulseDrop(other) !== null);
@@ -205,6 +196,17 @@ export function reviewWorkout(w: Workout, others: readonly Workout[], heart: Hea
     remarks.push({ tone: "good", text: `Sau 2 phút nghỉ, nhịp tim giảm ${drop} nhịp${trend}.` });
   }
   return remarks;
+}
+
+function reviewEasy(w: Workout, others: readonly Workout[], heart: Heart): Remark[] {
+  if (isTaxing(w, others, heart)) return [{ tone: "watch", text: "Nặng gần bằng một trận nên được tính là buổi nặng." }];
+  // Held against the zone the app had asked for, which this run itself had no part in.
+  const limit = heartLimit(others, heart);
+  if (w.avgHr === null || limit === null) return [];
+  const [low, high] = easyBand(limit.max, heart.resting);
+  if (w.avgHr > high) return [{ tone: "watch", text: `Nhịp tim ${w.avgHr}, cao hơn vùng nhẹ ${low}–${high}. Lần sau chạy chậm lại.` }];
+  if (w.avgHr < low) return [{ tone: "good", text: `Nhịp tim ${w.avgHr}, nhẹ hơn vùng ${low}–${high}. Lần sau có thể nhanh hơn một chút.` }];
+  return [{ tone: "good", text: `Nhịp tim ${w.avgHr}, đúng vùng nhẹ (tối đa ${high}).` }];
 }
 
 function reviewSimulation(w: Workout, others: readonly Workout[], peak: number | null): Remark[] {
@@ -226,10 +228,18 @@ function isMatchLike(w: Workout, peak: number | null): boolean | null {
   return w.avgHr !== null && peak !== null ? w.avgHr >= peak * LOWEST_MATCH_SHARE : null;
 }
 
-/** Whether a session leaves the legs heavy for days. A match always does, a run only when it was not clearly easier than one. */
+/**
+ * Whether a session leaves the legs heavy for days. It is the time at a high
+ * heart rate that takes them longer to get over, not the kind of session
+ * (Stanley et al. 2013). A match always counts, a run in its place unless it
+ * was clearly easier. Anything recorded as easy, which any other sport is too,
+ * only counts when its numbers show a match's worth of hard minutes, and not
+ * against the owner's own word: a watch can take the steps for the pulse.
+ */
 export function isTaxing(w: Workout, others: readonly Workout[], heart: Heart): boolean {
-  if (w.session !== "match_sim") return w.session === "football";
-  return (w.effort ?? 0) >= VERY_HARD || isMatchLike(w, limitFor(w, others, heart)) !== false;
+  if (w.session === "football" || (w.effort ?? 0) >= VERY_HARD) return true;
+  if (w.session === "match_sim") return isMatchLike(w, limitFor(w, others, heart)) !== false;
+  return w.effort !== LIGHT && enoughHardMinutes(w) === true;
 }
 
 export type RunPlan = {

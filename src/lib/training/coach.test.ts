@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
-import { dailyNotes, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
+import { dailyNotes, isStrained, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
@@ -140,6 +140,35 @@ describe("dailyNotes", () => {
     expect(ran({ zone3Minutes: 8, zone4Minutes: 9 })).toMatchObject({ session: "match_sim" });
     // Nothing known about it: better to be careful.
     expect(ran({ avgHr: null, zone4Minutes: null })).toMatchObject({ session: "match_sim" });
+  });
+
+  it("counts an easy session or another sport once its numbers show a match", () => {
+    const sport = (metrics: Partial<Workout>) => unrecovered([workout("2026-11-18", "zone2", { avgHr: 150, zone3Minutes: 4, zone4Minutes: 7, zone5Minutes: 0, ...metrics })], NO_HEART, "2026-11-19", "09:00", "football");
+    expect(sport({})).toBeNull();
+    expect(sport({ zone3Minutes: 5 })).toMatchObject({ session: "zone2" });
+    expect(sport({ effort: 9 })).toMatchObject({ session: "zone2" });
+    // Without zones there is nothing to say that it was not easy.
+    expect(sport({ zone3Minutes: null, zone4Minutes: null, zone5Minutes: null })).toBeNull();
+    // The owner felt it was light, so the watch must have got the pulse wrong.
+    expect(sport({ zone4Minutes: 40, effort: 3 })).toBeNull();
+    const hard = workout("2026-11-18", "zone2", { avgHr: 165, zone3Minutes: 20, zone4Minutes: 25, zone5Minutes: 2 });
+    expect(reviewWorkout(hard, [MATCH], NO_HEART)[0]).toEqual({ tone: "watch", text: "Nặng gần bằng một trận nên được tính là buổi nặng." });
+    expect(titles({ day: "2026-11-19", days: [{ day: "2026-11-19", session: "football", busy: false, done: false }], workouts: [hard] })[0]).toBe("Chân chưa hồi hết sau buổi nặng Thứ Tư 18/11");
+  });
+
+  it("finds two hard days in a row in the plan or beside it", () => {
+    const row = (day: string, session: CoachDay["session"], done = true): CoachDay => ({ day, session, busy: false, done });
+    const strained = (days: CoachDay[], workouts: Workout[] = [], logs: ExerciseSetLog[] = []) => isStrained("2026-11-19", days, logs, workouts, NO_HEART);
+    const matchDay = row("2026-11-17", "football");
+    expect(strained([matchDay, row("2026-11-18", "strength_b")])).toBe(true);
+    expect(strained([matchDay, row("2026-11-18", "strength_b", false)])).toBe(false);
+    expect(strained([matchDay, row("2026-11-18", "zone2")])).toBe(false);
+    expect(strained([row("2026-11-16", "football"), row("2026-11-18", "strength_b")])).toBe(false);
+    // Recorded beside the plan: a match instead of lifting, a lift on a free day, another sport as hard as a match.
+    const played = { ...MATCH, day: "2026-11-18" };
+    expect(strained([matchDay, row("2026-11-18", "strength_b", false)], [played])).toBe(true);
+    expect(strained([matchDay], [], [squat("2026-11-18", 60)])).toBe(true);
+    expect(strained([matchDay, row("2026-11-18", "zone2")], [{ ...played, session: "zone2" }])).toBe(true);
   });
 
   it("notices short nights", () => {

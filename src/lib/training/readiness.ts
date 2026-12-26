@@ -1,4 +1,4 @@
-import { addDays, formatDurationVi } from "@/lib/dates";
+import { daysBetween, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, type Session } from "@/lib/plan/sessions";
 import { GUIDES } from "./guides";
 
@@ -31,6 +31,8 @@ export type MorningState = {
   heavyLegs: boolean;
   /** HRV and resting heart rate are both worse than usual. */
   unusual: boolean;
+  /** Days since the pain began, today included. 0 without pain. */
+  painDays: number;
 };
 
 /**
@@ -41,23 +43,30 @@ export type MorningState = {
 const SHORT_NIGHT = 6 * 60;
 const VERY_SHORT_NIGHT = 5 * 60;
 const HARDLY_SLEPT = 4 * 60;
-/** Strength work, matches and match-like runs, on the guides' scale from 0 to 3. */
-const HARD_LOAD = 2;
-
-type TrainedDay = { day: string; session: Session; busy: boolean; done: boolean };
 
 /** What is known about the owner today, without asking them to rate anything. */
 export function morningState(
   day: string,
-  checkin: { readiness: number | null; sleepMinutes: number | null; feeling: Feeling | null } | undefined,
-  days: readonly TrainedDay[],
-  { heavyLegs, unusual }: Pick<MorningState, "heavyLegs" | "unusual">,
+  checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[],
+  body: Pick<MorningState, "strained" | "heavyLegs" | "unusual">,
 ): MorningState {
-  const strained = [-1, -2].every((offset) => {
-    const row = days.find((candidate) => candidate.day === addDays(day, offset));
-    return row !== undefined && row.done && !row.busy && GUIDES[row.session].load >= HARD_LOAD;
-  });
-  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, strained, heavyLegs, unusual };
+  const checkin = checkins.find((row) => row.day === day);
+  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, painDays: painDays(day, checkins), ...body };
+}
+
+/** The buttons only show before training, so one day without a word does not mean that the pain was gone. */
+const PAIN_GAP = 2;
+
+/** How many days the pain reported on `day` has lasted, or 0 without any. */
+export function painDays(day: string, checkins: readonly { day: string; feeling: Feeling | null }[]): number {
+  let first = day;
+  const reported = checkins.filter((row) => row.feeling === "pain" && row.day <= day).map((row) => row.day).sort().reverse();
+  if (reported[0] !== day) return 0;
+  for (const earlier of reported) {
+    if (daysBetween(earlier, first) > PAIN_GAP) break;
+    first = earlier;
+  }
+  return daysBetween(first, day) + 1;
 }
 
 /** From training as planned down to leaving it for another day. */
@@ -99,8 +108,8 @@ function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusu
 
 /** The days whose own numbers called for less, so that lifting less then is no step back. */
 export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[]): ReadonlySet<string> {
-  const tired = checkins.filter(({ day, ...checkin }) => {
-    const level = levelFor(morningState(day, checkin, [], { heavyLegs: false, unusual: false }));
+  const tired = checkins.filter((checkin) => {
+    const level = levelFor({ ...checkin, strained: false, heavyLegs: false, unusual: false, painDays: 0 });
     return level === "reduced" || level === "recover";
   });
   return new Set(tired.map(({ day }) => day));
@@ -160,7 +169,13 @@ const EASY: Record<AdviceLevel, string> = {
 };
 
 const STOP = "Đau nhói, chóng mặt hoặc tức ngực thì dừng tập.";
-const PAIN = "Tránh bài làm chỗ đau nặng hơn. Vài ngày không giảm thì đi khám.";
+const PAIN = "Tránh bài làm chỗ đau nặng hơn. Sưng to hoặc không trụ được chân thì đi khám ngay.";
+/** Rest and care for two to three days come first, and pain that is no better after it is worth a doctor's look (NHS). The exact day is a convention. */
+const LASTING_PAIN_DAYS = 4;
+
+function painWarning(days: number): string {
+  return days < LASTING_PAIN_DAYS ? PAIN : `Đã đau ${days} ngày, nên đi khám. Tránh bài làm chỗ đau nặng hơn.`;
+}
 
 /** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */
 export function trainingAdvice(session: Session, morning: MorningState): Advice | null {
@@ -179,7 +194,7 @@ export function trainingAdvice(session: Session, morning: MorningState): Advice 
     title,
     text,
     reason: reasonFor(state),
-    warning: state.feeling === "pain" ? PAIN : level === "recover" ? STOP : null,
+    warning: state.feeling === "pain" ? painWarning(state.painDays) : level === "recover" ? STOP : null,
     instead: level !== "recover" || tone === "easy" ? null : session === "football" ? "rest" : "zone2",
   };
 }

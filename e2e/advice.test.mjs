@@ -107,6 +107,48 @@ test("HRV and pulse that are both worse than usual hold the weights when there i
   assert.match(await today(), /Tập đủ như lịch/);
 });
 
+test("a hard session beside the plan holds the next one back, on every page", async () => {
+  await morning(0, { readiness: 85, sleep_minutes: 450 });
+  const sport = (hard) =>
+    app.sql(
+      `insert into activities (day, session, start_time, duration_minutes, avg_hr, zone3_minutes, zone4_minutes, zone5_minutes, source)
+       values ($1, 'zone2', '19:00', 80, 155, $2, 0, 0, 'screenshot')
+       on conflict (day, session) do update set zone3_minutes = excluded.zone3_minutes`,
+      [day(-1), hard],
+    );
+  await app.sql("update plan_days set session = 'football', football = true where day = $1", [day()]);
+  await sport(11);
+  assert.match(await today(), /Tập đủ như lịch/);
+  await sport(40);
+  const shown = await today();
+  assert.match(shown, /Chân chưa hồi hết sau buổi nặng/);
+  assert.match(shown, /Tập như lịch, giữ sức một chút/);
+  await app.open(page, `/workouts/football?day=${day()}`);
+  assert.match(await text(), /Tập như lịch, giữ sức một chút/);
+  assert.equal((await analyse()).appToday.advice.level, "steady");
+
+  // A match two days ago, on a day the plan had for something else: two hard days in a row hold the weights too.
+  await app.sql("update plan_days set session = 'strength_a', football = false where day = $1", [day()]);
+  assert.match(await today(), /Tập đủ như lịch/);
+  await app.sql("insert into activities (day, session, start_time, duration_minutes, source) values ($1, 'football', '19:00', 60, 'manual')", [day(-2)]);
+  assert.match(await today(), /Tập như lịch, không tăng tạ .* Hai ngày liền tập nặng/);
+  await app.open(page, `/workouts/strength_a?day=${day()}`);
+  assert.match(await text(), /Tập như lịch, không tăng tạ .* Hai ngày liền tập nặng/);
+  await app.sql("update activities set day = day - 90");
+});
+
+test("pain that lasts sends the owner to a doctor, on every page", async () => {
+  const pain = { readiness: 85, feeling: "pain" };
+  for (const ago of [0, 1]) await morning(ago, pain);
+  assert.match(await today(), /Sưng to hoặc không trụ được chân thì đi khám ngay/);
+  // Nothing was said two days ago.
+  await morning(3, pain);
+  assert.match(await today(), /Đã đau 4 ngày, nên đi khám/);
+  await app.open(page, `/workouts/strength_a?day=${day()}`);
+  assert.match(await text(), /Đã đau 4 ngày, nên đi khám/);
+  for (const ago of [1, 3]) await morning(ago, {});
+});
+
 const top = async (target) => (await target.boundingBox()).y;
 const link = (name) => page.locator("main:visible").getByRole("link", { name });
 const button = (name) => page.locator("main:visible").getByRole("button", { name, exact: true });

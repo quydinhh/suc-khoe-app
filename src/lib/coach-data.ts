@@ -5,7 +5,7 @@ import { listPlanDays } from "@/lib/plan/week";
 import { getHeart } from "@/lib/profile";
 import { now } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
-import { dailyNotes, unrecovered, type CoachNote } from "@/lib/training/coach";
+import { dailyNotes, isStrained, unrecovered, type CoachNote } from "@/lib/training/coach";
 import type { Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISES } from "@/lib/training/exercises";
@@ -48,7 +48,11 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
   const advice = trains
     ? trainingAdvice(
         plan.session,
-        morningState(day, checkin, days, { heavyLegs: unrecovered(activities, heart, day, time, plan.session) !== null, unusual: isUnusual(checkin, usual) }),
+        morningState(day, checkins, {
+          strained: isStrained(day, days, logs, activities, heart),
+          heavyLegs: unrecovered(activities, heart, day, time, plan.session) !== null,
+          unusual: isUnusual(checkin, usual),
+        }),
       )
     : null;
   const earlier = logs.filter((log) => log.day < day);

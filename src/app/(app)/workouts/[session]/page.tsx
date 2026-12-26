@@ -12,14 +12,14 @@ import { addDays, formatDayShortVi, formatDayVi, isIsoDay } from "@/lib/dates";
 import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import { isEditableDay, listPlanDays } from "@/lib/plan/week";
 import { getHeart } from "@/lib/profile";
-import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore, listLogsOn } from "@/lib/training-log";
-import { unrecovered } from "@/lib/training/coach";
+import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore, listLogsOn, listLogsSince } from "@/lib/training-log";
+import { isStrained, unrecovered } from "@/lib/training/coach";
 import type { Heart, Workout as Activity } from "@/lib/training/conditioning";
 import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
 import { loggableExercises } from "@/lib/training/logger-options";
 import { morningState, tiredDays, trainingAdvice, type Advice } from "@/lib/training/readiness";
-import { isUnusual, USUAL_DAYS, usualBefore } from "@/lib/training/usual";
+import { isUnusual, usualBefore } from "@/lib/training/usual";
 import { isStillOn, now as clock, today } from "@/lib/today";
 import { ActivitySection } from "./activity-result";
 import { GuideBlock, type Logging } from "./guide-block";
@@ -49,15 +49,19 @@ async function loadLogging(session: Logging["session"], day: string, live: boole
   return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live };
 }
 
-/** `workouts` and `heart` matter to matches and runs only. */
 async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart): Promise<Advice | null> {
-  const [checkins, days] = await Promise.all([listCheckinsSince(addDays(day, -USUAL_DAYS)), listPlanDays(addDays(day, -2), addDays(day, -1))]);
+  const [from, to] = [addDays(day, -2), addDays(day, -1)];
+  const [checkins, days, logs] = await Promise.all([listCheckinsSince(addDays(day, -HISTORY_DAYS)), listPlanDays(from, to), listLogsSince(from, to)]);
   const checkin = checkins.find((row) => row.day === day);
   const current = clock();
   const time = day === current.day ? current.time : "23:59";
   return trainingAdvice(
     session,
-    morningState(day, checkin, days, { heavyLegs: unrecovered(workouts, heart, day, time, session) !== null, unusual: isUnusual(checkin, usualBefore(day, checkins)) }),
+    morningState(day, checkins, {
+      strained: isStrained(day, days, logs, workouts, heart),
+      heavyLegs: unrecovered(workouts, heart, day, time, session) !== null,
+      unusual: isUnusual(checkin, usualBefore(day, checkins)),
+    }),
   );
 }
 
@@ -85,9 +89,9 @@ async function Workout({ params, searchParams }: Props) {
   const moved = day === now && from !== null ? await movedNote(session, from) : null;
   const cycle = await getCycle(day ?? now, now);
   const until = day !== null && day < now ? day : now;
-  const [workouts, heart] = await Promise.all([isCardioSession(session) ? listActivities(until) : [], getHeart(until)]);
   // A session trained past midnight goes on as it began.
   const live = day !== null && isStillOn(day);
+  const [workouts, heart] = await Promise.all([isCardioSession(session) || live ? listActivities(until) : [], getHeart(until)]);
   const advice = live ? await adviceFor(session, day, workouts, heart) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
