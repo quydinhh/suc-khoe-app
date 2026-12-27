@@ -35,16 +35,21 @@ function toCanvas(bitmap: ImageBitmap, width: number, maxHeight: number): HTMLCa
   return canvas;
 }
 
-/** Makes everything but the near-white background darker. Works on light screens, which shared workouts always are. */
+/** Makes pale text stand out from its background. A picture shared in dark mode comes out as dark text on white. */
 function raiseContrast(canvas: HTMLCanvasElement): HTMLCanvasElement {
   const context = canvas.getContext("2d");
   if (!context) return canvas;
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const { data } = image;
-  for (let i = 0; i < data.length; i += 4) {
-    const luma = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    data[i] = data[i + 1] = data[i + 2] = luma >= 235 ? 255 : luma * 0.75;
-  }
+  const lumaAt = (i: number) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+  const shades = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4) shades[Math.round(lumaAt(i))]++;
+  const background = shades.indexOf(Math.max(...shades));
+  const contrast =
+    background < 128
+      ? (luma: number) => 255 - Math.max(0, luma - background) * 2
+      : (luma: number) => (luma >= 235 ? 255 : luma * 0.75);
+  for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = contrast(lumaAt(i));
   context.putImageData(image, 0, 0);
   return canvas;
 }

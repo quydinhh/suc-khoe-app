@@ -2,15 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, isUnchanged, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt } from "@/lib/activity-form";
+import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, isUnchanged, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt, type ActivityInput } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
 import { getHeart } from "@/lib/profile";
 import { today } from "@/lib/today";
 import { deleteActivity, getActivity, getTwin, listActivities, saveActivity } from "@/lib/training-log";
-import { reviewWorkout, type Remark } from "@/lib/training/conditioning";
+import { estimateEffort, ownEffort, reviewWorkout, type Remark } from "@/lib/training/conditioning";
 
 export type ActivityState = { errors: string[]; doubts: string[]; saved: { remarks: Remark[]; href: string } | null };
+
+/** Without the owner's own answer the watch's numbers say how hard it was. */
+const withEffort = (activity: ActivityInput): ActivityInput => ({ ...activity, effort: activity.effort ?? estimateEffort(activity) });
 
 /**
  * Saves one match or run and ticks it off in the plan. A picture may be one of
@@ -30,14 +33,14 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
   // A form opened from a saved activity already says which one it corrects.
   const [existing, twin] = await Promise.all([getActivity(day, session), edited ? undefined : getTwin(parsed.value)]);
   const movedFrom = edited && activityId(edited) !== activityId(parsed.value) ? edited : (twin ?? null);
-  const isSaved = existing !== undefined && (isSameActivity(parsed.value, existing) || isUnchanged(parsed.value, existing));
+  const isSaved = existing !== undefined && (isSameActivity(parsed.value, existing) || isUnchanged(withEffort(parsed.value), existing));
   const doubts = activityDoubts(parsed.value);
   if (existing && !isSaved && (movedFrom || !edited)) doubts.push(replacementDoubt(session, existing));
   if (twin) doubts.push(retypeDoubt(session, twin));
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts, saved: null };
 
   const known = twin ?? (isSaved && !edited && parsed.value.source === "screenshot" ? existing : undefined);
-  await saveActivity(known ? fillGaps(parsed.value, known) : parsed.value, movedFrom, now);
+  await saveActivity(withEffort(known ? fillGaps(parsed.value, { ...known, effort: ownEffort(known) }) : parsed.value), movedFrom, now);
 
   const href = `/workouts/${session}?day=${day}`;
   revalidatePath("/", "layout");

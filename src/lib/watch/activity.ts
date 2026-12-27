@@ -26,7 +26,8 @@ type Candidate = Reading<number> & { key: ActivityKey };
 export type ActivityPass = {
   kind: ActivityKind;
   date: PrintedDate | null;
-  startTime: string | null;
+  /** Not exact when the hour has one digit: the pale first one gets lost easily. */
+  startTime: Reading<string> | null;
   candidates: Candidate[];
 };
 
@@ -36,8 +37,8 @@ export type ActivityReading = {
   day: string | null;
   startTime: string | null;
   metrics: Partial<ActivityMetrics>;
-  /** Numbers to compare with the picture before saving. */
-  review: ActivityKey[];
+  /** What to compare with the picture before saving. */
+  review: (ActivityKey | "startTime")[];
 };
 
 const TITLES: readonly { kind: ActivityKind; pattern: RegExp }[] = [
@@ -182,7 +183,7 @@ export function readActivity(boxes: readonly TextBox[]): ActivityPass | null {
   return {
     kind,
     date: printed ? { day: Number(printed[3]), month: Number(printed[4]), year: Number(printed[5]) } : null,
-    startTime: printed && Number(printed[1]) < 24 ? `${printed[1].padStart(2, "0")}:${printed[2]}` : null,
+    startTime: printed && Number(printed[1]) < 24 ? { value: `${printed[1].padStart(2, "0")}:${printed[2]}`, exact: printed[1].length === 2 } : null,
     candidates: candidates.filter(({ key, value }) => limitsAllow(key, value)),
   };
 }
@@ -214,11 +215,16 @@ export function combineActivity(passes: readonly ActivityPass[], maxDay: string)
     doubt("durationMinutes", "zone1Minutes", "zone2Minutes", "zone3Minutes", "zone4Minutes", "zone5Minutes");
   }
 
+  const startTimes = passes.flatMap((pass) => pass.startTime ?? []);
+  const startTime = startTimes.length > 0 ? settle(startTimes) : null;
+  // One digit in every pass is how a morning may be printed. Only clean readings that differ are a reason to ask.
+  const isTimeUnsure = startTimes.some(({ exact }) => exact) && !startTime?.sure;
+
   return {
     kind,
     day: mostCommon(passes.flatMap((pass) => (pass.date ? (toIsoDay(pass.date, maxDay) ?? []) : []))),
-    startTime: mostCommon(passes.flatMap((pass) => pass.startTime ?? [])),
+    startTime: startTime?.value ?? null,
     metrics: Object.fromEntries([...settled].map(([key, entry]) => [key, entry.value])),
-    review: [...settled].flatMap(([key, { sure }]) => (sure ? [] : [key])),
+    review: [...[...settled].flatMap(([key, { sure }]) => (sure ? [] : [key])), ...(isTimeUnsure ? (["startTime"] as const) : [])],
   };
 }

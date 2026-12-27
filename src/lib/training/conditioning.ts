@@ -42,9 +42,9 @@ export const PULSE_LABEL: Record<RunKind, string> = {
 };
 /** Minutes at or above the lactate threshold that make a run count as match-like. */
 const MATCH_LIKE_MINUTES = 12;
-/** Out of 10, from here on a session was very hard by the owner's own judgement. */
+/** Out of 10, from here on a session was very hard. Only the owner says so, `estimateEffort` never does. */
 const VERY_HARD = 9;
-/** The lowest answer to how hard it felt. */
+/** The lowest of `EFFORTS`. */
 const LIGHT = 3;
 
 /** Peaks of two hard sessions differ by a few beats. One that stands out further is more likely a slip of the watch. */
@@ -150,11 +150,35 @@ export function hardMinutes(w: HardZones): number | null {
 /** Whether the watch gave all the zones that `hardMinutes` adds up. */
 export const hasHardZones = (w: HardZones) => !hardZones(w).includes(null);
 
-/** Whether those minutes are as many as in a match, or null when a missing zone could still make the difference. */
-function enoughHardMinutes(w: HardZones): boolean | null {
-  if ((hardMinutes(w) ?? 0) >= MATCH_LIKE_MINUTES) return true;
-  return hasHardZones(w) ? false : null;
+/** Whether zones add up to so many minutes, or null when a missing one could still make the difference. */
+function addUpTo(minutes: number, zones: readonly (number | null)[]): boolean | null {
+  if (zones.reduce<number>((sum, zone) => sum + (zone ?? 0), 0) >= minutes) return true;
+  return zones.includes(null) ? null : false;
 }
+
+/** Whether there are as many hard minutes as in a match. */
+const enoughHardMinutes = (w: HardZones) => addUpTo(MATCH_LIKE_MINUTES, hardZones(w));
+
+type Rated = HardZones & Pick<ActivityMetrics, "zone2Minutes" | "durationMinutes">;
+
+/**
+ * How hard a session was by the watch's zones, as one of `EFFORTS`, or null
+ * when they do not tell. Athletes rate a session about 4 at most when it stays
+ * below the first threshold and 7 or more when it goes above the second (Seiler
+ * & Kjerland 2006). That a third of the session or as many minutes as in a
+ * match are enough for that is a convention. Nothing above 7 is ever guessed,
+ * because the heart rate hardly differs between very hard sessions.
+ */
+export function estimateEffort(w: Rated): 3 | 5 | 7 | null {
+  const minutes = Math.min(MATCH_LIKE_MINUTES, (w.durationMinutes ?? Infinity) / 3);
+  const hard = addUpTo(minutes, hardZones(w));
+  if (hard !== false) return hard ? 7 : null;
+  const moderate = addUpTo(minutes, [w.zone2Minutes, ...hardZones(w)]);
+  return moderate === null ? null : moderate ? 5 : 3;
+}
+
+/** The effort on record when it is the owner's own answer. An estimate has to follow when its numbers are corrected. */
+export const ownEffort = (w: Rated & Pick<Workout, "effort">) => (w.effort === estimateEffort(w) ? null : w.effort);
 
 /** Beats the heart slows down in the two minutes after stopping. */
 export function pulseDrop(w: Pick<ActivityMetrics, "hrEnd" | "hrAfter">): number | null {

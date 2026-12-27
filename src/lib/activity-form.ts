@@ -35,7 +35,7 @@ export type ActivityKey = keyof typeof ACTIVITY_FIELDS;
 export const ACTIVITY_KEYS = Object.keys(ACTIVITY_FIELDS) as ActivityKey[];
 export type ActivityMetrics = Record<ActivityKey, number | null>;
 
-/** How hard the session felt, on the 1–10 RPE scale. */
+/** How hard the session was, on the 1–10 RPE scale. */
 export const EFFORTS = [
   { value: 3, label: "Nhẹ" },
   { value: 5, label: "Vừa" },
@@ -89,6 +89,11 @@ export function readNumberVi(value: string, { min, max, decimals }: NumberRange)
   const parsed = Number(whole && GROUPED.test(value) ? value.replace(/[.,]/g, "") : value.replace(",", "."));
   if (value === "" || !Number.isFinite(parsed) || parsed < min || parsed > max || (whole && !Number.isInteger(parsed))) return null;
   return Number(parsed.toFixed(decimals));
+}
+
+/** The numbers in a form as far as they can be read. */
+export function readMetrics(values: Record<ActivityKey, string>): ActivityMetrics {
+  return Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, readNumberVi(values[key].trim(), ACTIVITY_FIELDS[key])])) as ActivityMetrics;
 }
 
 /** Empty means "not measured". */

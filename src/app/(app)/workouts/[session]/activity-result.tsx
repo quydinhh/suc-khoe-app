@@ -5,7 +5,7 @@ import { RunTargets } from "@/components/run-targets";
 import { Card, TextLink } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
-import { planFor, planSimulation, reviewWorkout, type Heart } from "@/lib/training/conditioning";
+import { estimateEffort, planFor, planSimulation, reviewWorkout, type Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import type { AdviceLevel } from "@/lib/training/readiness";
 import { RunPlanCard } from "./run-plan-card";
@@ -82,7 +82,8 @@ export function ActivitySection({
 }
 
 function Stats({ activity }: { activity: Activity }) {
-  const effort = EFFORTS.find((option) => option.value === activity.effort);
+  const rating = activity.effort ?? estimateEffort(activity);
+  const effort = EFFORTS.find((option) => option.value === rating);
   return (
     <dl className="grid grid-cols-3 gap-3">
       {STATS.map((key) => {
@@ -101,7 +102,7 @@ function Stats({ activity }: { activity: Activity }) {
       })}
       {effort ? (
         <div>
-          <dt className="text-xs text-muted">Bạn thấy</dt>
+          <dt className="text-xs text-muted">Mức nặng</dt>
           <dd className="font-semibold">{effort.label}</dd>
         </div>
       ) : null}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
 import { dailyNotes, isStrained, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
-import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
+import { estimateEffort, heartBand, ownEffort, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
 import { mainPrescriptions } from "./guides";
@@ -188,6 +188,42 @@ describe("dailyNotes", () => {
 
   it("announces heavier lifts on the day they are due", () => {
     expect(titles({ day: "2026-11-20", days: DAYS.slice(-1), increases: ["Hip Thrust"] })).toEqual(["Hôm nay tăng một bài"]);
+  });
+});
+
+describe("how hard a session was", () => {
+  const rated = (metrics: Partial<Workout>) => estimateEffort(workout("2026-11-18", "zone2", { durationMinutes: 45, zone1Minutes: 0, zone2Minutes: 0, zone3Minutes: 0, zone4Minutes: 0, zone5Minutes: 0, ...metrics }));
+
+  it("goes by the minutes in the higher zones", () => {
+    expect(rated({})).toBe(3);
+    expect(rated({ zone1Minutes: 40, zone2Minutes: 3 })).toBe(3);
+    expect(rated({ zone1Minutes: 20, zone2Minutes: 11, zone3Minutes: 1 })).toBe(5);
+    expect(rated({ zone2Minutes: 20, zone3Minutes: 7, zone4Minutes: 4 })).toBe(5);
+    expect(rated({ zone3Minutes: 7, zone4Minutes: 5 })).toBe(7);
+  });
+
+  it("needs a third of a short session", () => {
+    expect(rated({ durationMinutes: 12, zone4Minutes: 4 })).toBe(7);
+    expect(rated({ durationMinutes: 15, zone2Minutes: 5 })).toBe(5);
+    expect(rated({ durationMinutes: 15, zone2Minutes: 4 })).toBe(3);
+  });
+
+  it("stops at hard, which leaves the rules for very hard sessions to the owner", () => {
+    expect(rated({ durationMinutes: 90, zone4Minutes: 40, zone5Minutes: 40 })).toBe(7);
+  });
+
+  it("says nothing when a missing zone could change it", () => {
+    expect(estimateEffort(MATCH)).toBe(7);
+    expect(rated({ zone4Minutes: null })).toBeNull();
+    expect(rated({ zone2Minutes: null })).toBeNull();
+    expect(rated({ zone2Minutes: null, zone3Minutes: 12 })).toBe(7);
+    expect(estimateEffort(workout("2026-11-18", "football"))).toBeNull();
+  });
+
+  it("tells the owner's answer from an estimate", () => {
+    expect(ownEffort({ ...MATCH, effort: 7 })).toBeNull();
+    expect(ownEffort({ ...MATCH, effort: 9 })).toBe(9);
+    expect(ownEffort({ ...workout("2026-11-18", "football"), effort: 5 })).toBe(5);
   });
 });
 

@@ -13,12 +13,14 @@ import {
   EDITED_FIELD,
   EFFORTS,
   isCardioSession,
+  readMetrics,
   type ActivityFormValues,
   type ActivityKey,
 } from "@/lib/activity-form";
 import { FIRST_RECORD_DAY, formatDayVi, isIsoDay } from "@/lib/dates";
 import { withRetry } from "@/lib/lost-answer";
 import { SESSION_LABEL, sessionInText } from "@/lib/plan/sessions";
+import { estimateEffort } from "@/lib/training/conditioning";
 import { saveActivityAction, type ActivityState } from "./actions";
 
 const INITIAL: ActivityState = { errors: [], doubts: [], saved: null };
@@ -26,9 +28,10 @@ const save = withRetry(saveActivityAction);
 
 /** Shown as plain numbers, so checking a picture takes one look. */
 const HEADLINES = ["durationMinutes", "distanceKm", "calories", "avgHr", "maxHr", "recoveryHours"] as const satisfies ActivityKey[];
+const ZONES: readonly ActivityKey[] = ["zone5Minutes", "zone4Minutes", "zone3Minutes", "zone2Minutes", "zone1Minutes"];
 const GROUPS: { title: string; keys: readonly ActivityKey[] }[] = [
   { title: "Số chính", keys: [...HEADLINES, "activeCalories", "topSpeed"] },
-  { title: "Vùng nhịp tim", keys: ["zone5Minutes", "zone4Minutes", "zone3Minutes", "zone2Minutes", "zone1Minutes"] },
+  { title: "Vùng nhịp tim", keys: ZONES },
   { title: "Hiệu suất và hồi phục", keys: ["aerobicEffect", "anaerobicEffect", "hrEnd", "hrAfter"] },
 ];
 
@@ -43,7 +46,7 @@ export function ActivityForm({
 }: {
   initial: ActivityFormValues;
   /** Fields the picture reader was not sure about. */
-  review?: readonly (ActivityKey | "day")[];
+  review?: readonly (ActivityKey | "day" | "startTime")[];
   source: "manual" | "screenshot";
   /** The saved activity this form corrects, from `activityId`. */
   edited?: string;
@@ -79,6 +82,9 @@ export function ActivityForm({
       </Card>
     );
   }
+
+  // Until the owner picks one, the watch's numbers decide.
+  const estimate = values.effort === "" ? estimateEffort(readMetrics(values)) : null;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,10 +146,12 @@ export function ActivityForm({
         )}
 
         <Choices
-          legend="Bạn thấy nặng cỡ nào?"
-          name="effort"
+          legend="Mức nặng"
+          hint={estimate === null ? undefined : "App chấm theo nhịp tim. Bạn thấy khác thì đổi."}
+          // The action works out the same, unless an earlier answer is saved. Under its own name that one is kept.
+          name={estimate === null ? "effort" : "estimate"}
           options={EFFORTS.map((effort) => ({ value: String(effort.value), label: effort.label }))}
-          value={values.effort}
+          value={estimate === null ? values.effort : String(estimate)}
           onChange={(value) => setValues((current) => ({ ...current, effort: value }))}
         />
 
@@ -175,6 +183,7 @@ export function ActivityForm({
             {GROUPS.map((group) => (
               <fieldset key={group.title}>
                 <legend className="mb-2 text-sm font-semibold">{group.title}</legend>
+                {source === "screenshot" ? <PictureNote keys={group.keys} values={values} /> : null}
                 <div className="grid grid-cols-2 gap-x-3 gap-y-4">
                   {group.keys.map((key) => (
                     <Field key={key} label={ACTIVITY_FIELDS[key].label} hint={ACTIVITY_FIELDS[key].unit}>
@@ -191,14 +200,26 @@ export function ActivityForm({
   );
 }
 
+/** Says why numbers are empty or all zero, which otherwise looks like a picture that was read badly. */
+function PictureNote({ keys, values }: { keys: readonly ActivityKey[]; values: ActivityFormValues }) {
+  const missing = keys.filter((key) => values[key] === "");
+  const notes = [
+    missing.length > 0 ? `Không thấy trong ảnh: ${missing.map((key) => ACTIVITY_FIELDS[key].label.toLowerCase()).join(", ")}.` : null,
+    keys === ZONES && keys.every((key) => values[key] === "0") ? "Gần như cả buổi nhịp tim thấp hơn vùng nhẹ nhất." : null,
+  ].filter(Boolean);
+  return notes.length > 0 ? <p className="-mt-1 mb-3 text-sm text-muted">{notes.join(" ")}</p> : null;
+}
+
 function Choices({
   legend,
+  hint,
   name,
   options,
   value,
   onChange,
 }: {
   legend: string;
+  hint?: string;
   name: string;
   options: readonly { value: string; label: string }[];
   value: string;
@@ -207,6 +228,7 @@ function Choices({
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      {hint ? <p className="-mt-1 mb-2 text-sm text-muted">{hint}</p> : null}
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <label key={option.value} className="relative">

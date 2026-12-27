@@ -30,6 +30,32 @@ async function drawHeartRate(date) {
   return { name: "heart-rate.png", mimeType: "image/png", buffer: picture };
 }
 
+/** Draws the top of a workout picture shared from Huawei Health with made-up numbers. In dark mode, and without any training stress, as after an easy run. */
+async function drawRun(date) {
+  const [year, month, dayOfMonth] = date.split("-");
+  const tile = (label, value) => `<div style="width:50%;margin-bottom:44px"><div style="font-size:23px;color:#b0b0b2">${label}</div><div style="font-size:40px;font-weight:700">${value}</div></div>`;
+  const row = (label, value) => `<div style="display:flex;justify-content:space-between;margin:26px 0;font-size:25px"><span>${label}</span><span>${value}</span></div>`;
+  const { page: canvas, context } = await app.newDevice();
+  await canvas.setViewportSize({ width: 768, height: 1700 });
+  await canvas.setContent(
+    `<body style="margin:0;padding:60px;box-sizing:border-box;background:#37383a;color:#eee;font-family:'Segoe UI','Noto Sans','DejaVu Sans',Arial,sans-serif">
+      <div style="font-size:28px">Chạy trong nhà</div>
+      <div style="font-size:72px;font-weight:700">4,20 <span style="font-size:28px">km</span></div>
+      <div style="text-align:right;font-size:24px;color:#7c7d7f;margin-bottom:40px">18:05 ${dayOfMonth}/${month}/${year}</div>
+      <div style="display:flex;flex-wrap:wrap">
+        ${tile("Thời lượng", "00:36:12")}${tile("Tổng lượng calo", "240 kcal")}
+        ${tile("Nhịp tim trung bình", "112 nhịp/phút")}
+      </div>
+      ${row("Thời gian phục hồi", "3 giờ")}
+      ${row("Kỵ khí nâng cao", "0 phút")}${row("Kỵ khí cơ bản", "0 phút")}${row("Ngưỡng lactate", "0 phút")}
+      ${row("Ưa khí nâng cao", "0 phút")}${row("Ưa khí cơ bản", "0 phút")}
+    </body>`,
+  );
+  const picture = await canvas.screenshot();
+  await context.close();
+  return { name: "run.png", mimeType: "image/png", buffer: picture };
+}
+
 before(async () => {
   app = await startApp();
   ({ page } = await app.newDevice());
@@ -81,6 +107,37 @@ test("one more picture goes in at the top of Today and is saved with one tap", a
   await page.waitForURL(/checkin/);
   await page.locator('main:visible input[name="restingHr"]:visible').waitFor();
   assert.equal(await page.locator('main:visible input[name="restingHr"]:visible').inputValue(), "58");
+});
+
+test("a run is rated by its heart rate, and sent again it keeps the owner's own answer", async () => {
+  const picture = await drawRun(day());
+  const send = async () => {
+    await app.open(page, "/activity");
+    await page.locator('main:visible input[type="file"]').last().setInputFiles(picture);
+    await page.locator('input[name="source"][value="screenshot"]').waitFor({ state: "attached", timeout: 40_000 });
+  };
+  const rated = () => page.locator('fieldset:has-text("Mức nặng") input:checked').inputValue();
+  const run = () => app.sql("select start_time::text, duration_minutes, avg_hr, recovery_hours, zone4_minutes, effort from activities");
+
+  await send();
+  assert.equal(await rated(), "3");
+  // What the picture does not show is not left as an empty box that looks like a mistake.
+  await page.getByText("Tất cả số liệu").click();
+  await page.getByText("Không thấy trong ảnh: căng thẳng ưa khí, căng thẳng kỵ khí,").waitFor();
+  await page.getByText("Gần như cả buổi nhịp tim thấp hơn vùng nhẹ nhất.").waitFor();
+
+  await page.locator('label:has(input[value="match_sim"])').click();
+  await page.locator('label:has(input[value="5"])').click();
+  await page.getByRole("button", { name: "Lưu buổi này" }).click();
+  await page.getByRole("status").filter({ hasText: "Đã lưu" }).waitFor();
+  assert.equal(await run(), "18:05:00 36 112 3 0 5");
+
+  await send();
+  assert.equal(await rated(), "3");
+  await page.locator('label:has(input[value="match_sim"])').click();
+  await page.getByRole("button", { name: "Lưu buổi này" }).click();
+  await page.getByRole("status").filter({ hasText: "Đã lưu" }).waitFor();
+  assert.equal(await run(), "18:05:00 36 112 3 0 5");
 });
 
 test("all data can be downloaded as one file", async () => {

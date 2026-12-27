@@ -157,6 +157,39 @@ test("without a run or match in the plan the kind has to be chosen", async () =>
   assert.equal(await activities(), `${TODAY} zone2 42`);
 });
 
+test("the watch's zones say how hard it was until the owner does", async () => {
+  await app.sql("delete from activities");
+  const rated = () => page.locator('fieldset:has-text("Mức nặng") input:checked').evaluateAll((inputs) => inputs.map((input) => input.value).join());
+  const effort = () => app.sql("select effort from activities");
+  const edit = () => app.open(page, `/activity?day=${YESTERDAY}&session=match_sim`);
+  const zones = { zone5Minutes: "2", zone4Minutes: "8", zone3Minutes: "6", zone2Minutes: "9" };
+
+  await edit();
+  assert.equal(await rated(), "");
+  await save({ durationMinutes: "40", ...zones });
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await effort(), "7");
+  await page.locator("main:visible dl").first().getByText("Mức nặng").waitFor();
+
+  // A corrected number changes the estimate with it.
+  await edit();
+  assert.equal(await rated(), "7");
+  await save({ zone4Minutes: "0", zone3Minutes: "1" });
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await effort(), "5");
+
+  await edit();
+  await page.locator('label:has(input[type="radio"][value="9"])').click();
+  await save({});
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await effort(), "9");
+
+  await edit();
+  await save({ zone2Minutes: "0" });
+  await page.waitForURL(/workouts\/match_sim/);
+  assert.equal(await effort(), "9");
+});
+
 test("a run saved as a match can be corrected and stays one session", async () => {
   await app.sql("delete from activities");
   await app.sql("insert into activities (day, session, start_time, duration_minutes) values ($1, 'football', '06:30', 35)", [YESTERDAY]);

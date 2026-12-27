@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/dal";
 import { isIsoDay } from "@/lib/dates";
 import { today } from "@/lib/today";
 import { getActivity } from "@/lib/training-log";
+import { ownEffort } from "@/lib/training/conditioning";
 import { ActivityEditor } from "./activity-editor";
 import { recentSessions } from "./recent-sessions";
 
@@ -41,7 +42,7 @@ async function ActivityContent({ searchParams }: Pick<PageProps<"/activity">, "s
         day,
         version: `${start}:${saved ? saved.updatedAt.getTime() : "new"}`,
         isToday: picked === null,
-        values: activityFormValues({ day, session: start, startTime: saved?.startTime, effort: saved?.effort }, saved ?? {}),
+        values: activityFormValues({ day, session: start, startTime: saved?.startTime, effort: saved && ownEffort(saved) }, saved ?? {}),
         edited: saved ? activityId(saved) : undefined,
       }}
       sessions={sessions}

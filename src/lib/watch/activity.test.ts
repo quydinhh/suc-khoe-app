@@ -146,6 +146,17 @@ describe("combineActivity", () => {
     expect(reading?.review).toEqual(["activeCalories"]);
   });
 
+  it("prefers a start time with both digits of the hour", () => {
+    const read = (...times: string[]) => {
+      const passes = times.map((time) => readActivity(boxes(RUN.map((line): Line => (line[0].startsWith("18:30") ? [`${time} 2/11/2026`, line[1], line[2], line[3], line[4]] : line))))!);
+      const { startTime, review } = combineActivity(passes, TODAY)!;
+      return { startTime, review };
+    };
+    expect(read("8:30", "18:30")).toEqual({ startTime: "18:30", review: [] });
+    expect(read("6:15", "6:15")).toEqual({ startTime: "06:15", review: [] });
+    expect(read("18:30", "13:30", "18:30")).toEqual({ startTime: "18:30", review: ["startTime"] });
+  });
+
   it("flags heart rates and zones that contradict each other", () => {
     expect(readOne(change("184", "154"))?.review).toEqual(expect.arrayContaining(["avgHr", "maxHr"]));
     expect(readOne(change("22 phút", "82 phút"))?.review).toEqual(expect.arrayContaining(["durationMinutes", "zone2Minutes"]));
