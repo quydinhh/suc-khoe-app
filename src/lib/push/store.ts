@@ -6,11 +6,12 @@ import { db } from "@/db";
 import { pushSubscriptions, reminderSettings, sentReminders } from "@/db/schema";
 import { ensureState } from "@/lib/app-state";
 import { isBackupDue } from "@/lib/backup";
-import { getCheckin, hasWatchNumbers } from "@/lib/checkins";
-import { weekdayIndex, weekStart } from "@/lib/dates";
+import { getCheckin, getIllness, hasWatchNumbers, isIll } from "@/lib/checkins";
+import { addDays, weekdayIndex, weekStart } from "@/lib/dates";
 import { lastExportDay } from "@/lib/export";
 import { isStrength } from "@/lib/plan/sessions";
-import { getWeek } from "@/lib/plan/week";
+import { isLongBreak } from "@/lib/plan/days-off";
+import { getWeek, listPlanDays } from "@/lib/plan/week";
 import { now } from "@/lib/today";
 import { listActivities, listLogsOn, listLogsSince } from "@/lib/training-log";
 import { weekStats } from "@/lib/training/coach";
@@ -96,13 +97,15 @@ export async function runReminders(): Promise<void> {
   const plan = week?.days.find((row) => row.day === day);
   if (!week || !plan) return;
 
-  const [hours, checkin, logs, weekLogs, weekWorkouts, lastExport, sent] = await Promise.all([
+  const [hours, checkin, logs, weekLogs, weekWorkouts, lastExport, illness, around, sent] = await Promise.all([
     getReminderHours(),
     getCheckin(day),
     listLogsOn(day),
     listLogsSince(week.monday),
     listActivities(day, weekdayIndex(day)),
     lastExportDay(),
+    getIllness(day),
+    listPlanDays(addDays(day, -2), addDays(day, 2)),
     db().select({ kind: sentReminders.kind }).from(sentReminders).where(eq(sentReminders.day, day)),
   ]);
   const { done, planned, extra } = weekStats(week.days, weekLogs, weekWorkouts);
@@ -116,6 +119,7 @@ export async function runReminders(): Promise<void> {
       checkedIn: hasWatchNumbers(checkin),
       session: plan.session,
       busy: plan.busy,
+      quiet: isIll(illness) || isLongBreak(day, around),
       done: plan.done,
       recorded: isStrength(plan.session) ? logs.length > 0 : plan.session === "zone2" || weekWorkouts.some((workout) => workout.day === day),
       replaced: isReplaced(plan, weekWorkouts),

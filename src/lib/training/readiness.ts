@@ -1,6 +1,7 @@
 import { daysBetween, formatDurationVi } from "@/lib/dates";
 import { isHighIntensity, type Session } from "@/lib/plan/sessions";
-import { GUIDES } from "./guides";
+import { GUIDES, type Tone } from "./guides";
+import { easyDays, easyDaysAfter, illnessOn, type Illness } from "./illness";
 
 export type ReadinessBand = { min: number; label: string; tone: "good" | "fair" | "low" };
 
@@ -18,7 +19,7 @@ export function readinessBand(score: number): ReadinessBand {
 }
 
 /** Said by the owner only when the numbers miss something. */
-export const FEELINGS = ["tired", "pain"] as const;
+export const FEELINGS = ["tired", "pain", "sick", "well"] as const;
 export type Feeling = (typeof FEELINGS)[number];
 
 export type MorningState = {
@@ -33,6 +34,8 @@ export type MorningState = {
   unusual: boolean;
   /** Days since the pain began, today included. 0 without pain. */
   painDays: number;
+  /** An illness, or the first days after one. */
+  illness: Illness | null;
 };
 
 /**
@@ -51,7 +54,7 @@ export function morningState(
   body: Pick<MorningState, "strained" | "heavyLegs" | "unusual">,
 ): MorningState {
   const checkin = checkins.find((row) => row.day === day);
-  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, painDays: painDays(day, checkins), ...body };
+  return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, painDays: painDays(day, checkins), illness: illnessOn(day, checkins), ...body };
 }
 
 /** The buttons only show before training, so one day without a word does not mean that the pain was gone. */
@@ -85,6 +88,9 @@ export type Advice = {
   instead: "zone2" | "rest" | null;
 };
 
+/** After an illness the body is tried at an easy effort first (IOC consensus 2022). How many days each kind waits is a convention. */
+const DAYS_TO_WAIT: Record<Tone, number> = { rest: 0, easy: 0, strength: 1, intense: 2 };
+
 /**
  * The watch's score sets the level and a short night caps it. No maker has
  * published how its score is worked out, let alone validated it (Doherty et
@@ -94,32 +100,35 @@ export type Advice = {
  * and legs that are still heavy hold back a match or run; those rules are a
  * coach's habit, not a finding. So do HRV and resting heart rate that are both
  * worse than usual, but only without a score, which already has them in it.
+ * An illness rules training out, and the days after it stay light.
  */
-function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual }: MorningState): AdviceLevel | null {
-  if (readiness === null && sleepMinutes === null && feeling === null && !strained && !heavyLegs && !unusual) return null;
+function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual, illness }: MorningState, tone: Tone = "easy"): AdviceLevel | null {
+  if (readiness === null && sleepMinutes === null && feeling === null && !strained && !heavyLegs && !unusual && !illness) return null;
 
   let index = readiness === null || readiness >= 80 ? 0 : readiness >= 70 ? 1 : readiness >= 60 ? 2 : 3;
   if (strained || heavyLegs || (unusual && readiness === null)) index = Math.max(index, 1);
   if (sleepMinutes !== null) index = Math.max(index, sleepMinutes < HARDLY_SLEPT ? 3 : sleepMinutes < VERY_SHORT_NIGHT ? 2 : sleepMinutes <= SHORT_NIGHT ? 1 : 0);
   if (feeling === "tired") index = Math.max(index + 1, 2);
   if (feeling === "pain") index = LEVELS.length - 1;
+  if (illness) index = Math.max(index, illness.back === null || illness.back <= DAYS_TO_WAIT[tone] ? LEVELS.length - 1 : 2);
   return LEVELS[Math.min(index, LEVELS.length - 1)];
 }
 
 /** The days whose own numbers called for less, so that lifting less then is no step back. */
 export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[]): ReadonlySet<string> {
   const tired = checkins.filter((checkin) => {
-    const level = levelFor({ ...checkin, strained: false, heavyLegs: false, unusual: false, painDays: 0 });
+    const level = levelFor({ ...checkin, strained: false, heavyLegs: false, unusual: false, painDays: 0, illness: null });
     return level === "reduced" || level === "recover";
   });
-  return new Set(tired.map(({ day }) => day));
+  return new Set([...tired.map(({ day }) => day), ...easyDays(checkins)]);
 }
 
-const FEELING_TEXT: Record<Feeling, string> = { tired: "Bạn thấy mệt", pain: "Bạn đang đau" };
+const FEELING_TEXT: Record<Feeling, string | null> = { tired: "Bạn thấy mệt", pain: "Bạn đang đau", sick: null, well: null };
 
 /** The facts behind the level, so it never looks like a guess. */
-function reasonFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual }: MorningState): string {
+function reasonFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusual, illness }: MorningState): string {
   return [
+    illness?.back ? `Tập nhẹ sau ốm, ngày ${illness.back}/${easyDaysAfter(illness)}` : null,
     feeling === null ? null : FEELING_TEXT[feeling],
     readiness === null ? null : `Sẵn sàng ${readiness}`,
     sleepMinutes === null ? null : `Ngủ ${formatDurationVi(sleepMinutes)}`,
@@ -177,14 +186,31 @@ function painWarning(days: number): string {
   return days < LASTING_PAIN_DAYS ? PAIN : `Đã đau ${days} ngày, nên đi khám. Tránh bài làm chỗ đau nặng hơn.`;
 }
 
+/** Flu that is no better after a week is worth a doctor's look (NHS). */
+const LONG_ILLNESS_DAYS = 7;
+
+/** What to do while ill. Nothing about training: that waits until the owner is well. */
+export function illnessAdvice(days: number): Advice {
+  const urgent = "Khó thở hoặc tức ngực thì đi khám ngay.";
+  return {
+    level: "recover",
+    title: "Nghỉ hẳn khi đang ốm",
+    text: "Ngủ nhiều, uống đủ nước. Khỏe lại rồi mới tập.",
+    reason: `Ngày ốm thứ ${days}`,
+    warning: days > LONG_ILLNESS_DAYS ? `Đã ốm ${days} ngày, nên đi khám. ${urgent}` : urgent,
+    instead: "rest",
+  };
+}
+
 /** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */
 export function trainingAdvice(session: Session, morning: MorningState): Advice | null {
   // Lifting keeps its level: a match on Thursday would otherwise rule out more weight every Friday.
   const state = { ...morning, heavyLegs: morning.heavyLegs && isHighIntensity(session) };
-  const level = levelFor(state);
-  if (level === null || session === "rest") return null;
-
   const tone = GUIDES[session].tone;
+  const level = levelFor(state, tone);
+  if (level === null || session === "rest") return null;
+  if (state.illness?.back === null) return illnessAdvice(state.illness.days);
+
   const text =
     tone === "strength" ? STRENGTH[level] : session === "football" ? FOOTBALL[level] : session === "match_sim" ? MATCH_SIM[level] : EASY[level];
   // Only lifting has weights to hold back.
@@ -194,7 +220,7 @@ export function trainingAdvice(session: Session, morning: MorningState): Advice 
     title,
     text,
     reason: reasonFor(state),
-    warning: state.feeling === "pain" ? painWarning(state.painDays) : level === "recover" ? STOP : null,
+    warning: state.feeling === "pain" ? painWarning(state.painDays) : level === "recover" || state.illness ? STOP : null,
     instead: level !== "recover" || tone === "easy" ? null : session === "football" ? "rest" : "zone2",
   };
 }

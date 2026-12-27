@@ -4,9 +4,11 @@ import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { db, inTransaction, type Executor, type Transaction } from "@/db";
 import { activities, exerciseLogs, planDays, planSettings, type PlanDay } from "@/db/schema";
 import { readState, writeState } from "@/lib/app-state";
+import { getIllness, isIll } from "@/lib/checkins";
 import { addDays, weekdayIndex, weekStart } from "@/lib/dates";
 import { mainSetsOnly } from "@/lib/training/progression";
 import { DAYS_IN_WEEK, planDays as layOut, trainingFor, weekNotes, type PlanDayInput, type PlanNote } from "./planner";
+import { daysOffFrom, type DaysOff } from "./days-off";
 import type { PlanDefaults } from "./form";
 import { isHighIntensity, isStrength, type Session } from "./sessions";
 
@@ -257,8 +259,27 @@ async function replanFrom(executor: Executor, monday: string, today: string): Pr
  */
 async function refreshPlan(tx: Transaction, today: string): Promise<void> {
   if (await isRefreshed(tx, today)) return;
+  await restWhileIll(tx, today);
   await replanFrom(tx, firstEditableMonday(today), today);
   await writeState(REFRESHED_KEY, refreshStamp(today), tx);
+}
+
+/** What a day off leaves of a day. */
+const DAY_OFF = { busy: true, football: false, done: false, manual: false } as const;
+
+/** Nobody has to call off every single day of an illness: it goes on until the owner is well again. */
+async function restWhileIll(tx: Transaction, today: string): Promise<void> {
+  const illness = await getIllness(today, tx);
+  if (!isIll(illness)) return;
+  await callOff(tx, addDays(today, 1 - illness.days), today);
+}
+
+/** Calls off the days from `from` to `to`, except the ones that were trained. */
+async function callOff(tx: Transaction, from: string, to: string): Promise<void> {
+  await tx
+    .update(planDays)
+    .set({ ...DAY_OFF, updatedAt: sql`now()` })
+    .where(and(gte(planDays.day, from), lte(planDays.day, to), eq(planDays.done, false), eq(planDays.busy, false)));
 }
 
 const refreshStamp = (today: string) => `${PLANNER_VERSION}:${today}`;
@@ -332,7 +353,7 @@ export async function updateDay(tx: Transaction, day: string, patch: DayPatch, t
   // An older week is history: it can still be marked, but only the weeks from this one on are laid out again.
   const monday = [weekStart(day), firstEditableMonday(today)].sort()[1];
   await prepareWeek(tx, monday, today);
-  const values: DayPatch = patch.busy ? { ...patch, football: false, done: false, manual: false } : patch;
+  const values: DayPatch = patch.busy ? { ...patch, ...DAY_OFF } : patch;
 
   const before = (await selectWeek(tx, monday)).map((row) => row.session);
   await tx
@@ -342,6 +363,50 @@ export async function updateDay(tx: Transaction, day: string, patch: DayPatch, t
   const replan = await replanFrom(tx, monday, today);
   // Compared with the week as it was before this change, not only before the re-plan.
   return replan && { ...replan, before };
+}
+
+/** Changes several days as one and lays the plan out again. Compared with the first week as it was before. */
+async function updateDays(tx: Transaction, from: string, to: string, today: string, change: () => Promise<void>): Promise<Replan | null> {
+  const monday = [weekStart(from), firstEditableMonday(today)].sort()[1];
+  await prepareWeek(tx, weekStart(to), today);
+  const before = (await selectWeek(tx, monday)).map((row) => row.session);
+  await change();
+  const replan = await replanFrom(tx, monday, today);
+  return replan && { ...replan, before };
+}
+
+/** Calls off every day from `from` to `to`, such as for a trip. */
+export async function takeDaysOff(tx: Transaction, from: string, to: string, today: string): Promise<Replan | null> {
+  return updateDays(tx, from, to, today, () => callOff(tx, from, to));
+}
+
+/** For each of `days` that is off, the days off in a row from there on. */
+export async function daysOff(days: readonly Pick<PlanDay, "day" | "busy">[], today: string, executor: Executor = db()): Promise<Map<string, DaysOff>> {
+  const off = days.filter((row) => row.busy);
+  if (off.length === 0) return new Map();
+  const last = addDays(lastEditableMonday(today), DAYS_IN_WEEK - 1);
+  const rows = await executor.select({ day: planDays.day, busy: planDays.busy }).from(planDays).where(gte(planDays.day, off[0].day));
+  const found = off.map(({ day }) => [day, daysOffFrom(day, rows, last)] as const);
+  return new Map(found.filter((entry): entry is [string, DaysOff] => entry[1] !== null));
+}
+
+/** A day off that is open again gets its usual match back: calling it off forgot whether there was one. */
+export async function openAgain(tx: Transaction, day: string): Promise<DayPatch> {
+  const { defaultFootballDays } = await getPlanSettings(tx);
+  return { busy: false, football: defaultFootballDays.includes(weekdayIndex(day)) };
+}
+
+/** Takes the days off from `from` on back. */
+export async function endDaysOff(tx: Transaction, from: string, today: string): Promise<Replan | null> {
+  const to = (await daysOff([{ day: from, busy: true }], today, tx)).get(from)?.until ?? from;
+  return updateDays(tx, from, to, today, async () => {
+    for (let day = from; day <= to; day = addDays(day, 1)) {
+      await tx
+        .update(planDays)
+        .set({ ...(await openAgain(tx, day)), updatedAt: sql`now()` })
+        .where(eq(planDays.day, day));
+    }
+  });
 }
 
 /** Lays the plan out again after a record that changes no mark. */

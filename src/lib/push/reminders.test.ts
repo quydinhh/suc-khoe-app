@@ -8,6 +8,7 @@ const STATUS: DayStatus = {
   checkedIn: false,
   session: "strength_a",
   busy: false,
+  quiet: false,
   done: false,
   recorded: false,
   replaced: false,
@@ -36,6 +37,11 @@ describe("dueReminders", () => {
     expect(kinds({ hour: 17, done: true })).toEqual([]);
     expect(kinds({ hour: 17, busy: true })).toEqual([]);
     expect(kinds({ hour: 17, session: "rest" })).toEqual([]);
+  });
+
+  it("leaves the owner alone while ill or away, except for the weekly look back", () => {
+    expect([7, 17, 21].flatMap((hour) => kinds({ hour, quiet: true }))).toEqual([]);
+    expect(kinds({ hour: 20, isSunday: true, quiet: true })).toEqual(kinds({ hour: 20, isSunday: true }).filter((kind) => kind === "weekly"));
   });
 
   it("checks in the evening on training days and rest days alike", () => {

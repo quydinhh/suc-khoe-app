@@ -23,6 +23,8 @@ export type DayStatus = {
   checkedIn: boolean;
   session: Session;
   busy: boolean;
+  /** Ill, or away for several days: nothing to ask for. */
+  quiet: boolean;
   done: boolean;
   /** Sets were logged or a workout picture was saved for today's session. */
   recorded: boolean;
@@ -39,7 +41,7 @@ const GRACE_HOURS = 3;
 /** Reminders to send now. Something already done is never asked for. Pure. */
 export function dueReminders(hours: ReminderHours, status: DayStatus, sent: ReadonlySet<ReminderKind>): Reminder[] {
   const isDue = (kind: ReminderKind, hour: number | null) =>
-    hour !== null && status.hour >= hour && status.hour < hour + GRACE_HOURS && !sent.has(kind);
+    hour !== null && status.hour >= hour && status.hour < hour + GRACE_HOURS && !sent.has(kind) && (!status.quiet || kind === "weekly");
 
   const training = status.session !== "rest" && !status.busy;
   const label = SESSION_LABEL[status.session];

@@ -84,7 +84,7 @@ export const dailyCheckins = pgTable(
     check("daily_checkins_hrv_ms", sql`${t.hrvMs} between 1 and 300`),
     check("daily_checkins_energy", sql`${t.energy} between 1 and 5`),
     check("daily_checkins_soreness", sql`${t.soreness} between 1 and 5`),
-    check("daily_checkins_feeling", sql`${t.feeling} in ('tired', 'pain')`),
+    check("daily_checkins_feeling", sql`${t.feeling} in ('tired', 'pain', 'sick', 'well')`),
     check("daily_checkins_readiness", sql`${t.readiness} between 0 and 100`),
     check("daily_checkins_deep_minutes", sql`${t.deepMinutes} between 0 and 1440`),
     check("daily_checkins_light_minutes", sql`${t.lightMinutes} between 0 and 1440`),

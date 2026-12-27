@@ -3,25 +3,30 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Transaction } from "@/db";
+import { getIllness, isIll, saveFeeling } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
-import { formatDayShortVi, isIsoDay, weekdayIndex } from "@/lib/dates";
+import { addDays, formatDayShortVi, isIsoDay, weekdayIndex } from "@/lib/dates";
 import { describeChanges } from "@/lib/plan/changes";
 import { parsePlanDefaults, parsePlanOp, type PlanOp } from "@/lib/plan/form";
 import { isFreeSession, SESSION_LABEL } from "@/lib/plan/sessions";
-import { takeBack, undoable } from "@/lib/plan/undo";
+import { takeBack, takeBackDayOff, undoable } from "@/lib/plan/undo";
 import {
   bringForward,
   changePlan,
+  endDaysOff,
   isEditableDay,
+  openAgain,
   planDayToChange,
   savePlanSettings,
   setCoachDays,
   suggestTraining,
+  takeDaysOff,
   updateDay,
   type DayPatch,
   type Replan,
 } from "@/lib/plan/week";
 import { today } from "@/lib/today";
+import { easyDaysAfter } from "@/lib/training/illness";
 
 /** `message` says what was done, `changes` what the re-plan moved because of it, `undo` is the id to take it back with. */
 export type PlanActionState = { message: string | null; changes: string[]; errors: string[]; undo: string | null };
@@ -43,17 +48,52 @@ function refreshPlanViews() {
   revalidatePath("/", "layout");
 }
 
-async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_week" | "undo" }>, now: string): Promise<PlanActionState> {
+/** An illness calls today off, and every further day until the owner is well again. */
+async function applyIllness(tx: Transaction, value: boolean, now: string): Promise<PlanActionState> {
+  const illness = await getIllness(now, tx);
+  const saved = (message: string, change: string): PlanActionState => ({ message, changes: [change], errors: [], undo: null });
+  if (value) {
+    if (!isIll(illness)) {
+      const plan = await planDayToChange(tx, now, now);
+      // What was trained before it began stays.
+      if (!plan?.done) await undoable(tx, now, now, () => updateDay(tx, now, { busy: true }, now));
+      await saveFeeling(now, "sick", tx);
+    }
+    return saved("Đã báo ốm, hôm nay nghỉ.", "Tạm ngưng nhắc nhập số và nhắc tập.");
+  }
+  if (!isIll(illness)) return saved("Đã bỏ báo ốm.", UNCHANGED);
+
+  const isMistake = !isIll(await getIllness(addDays(now, -1), tx));
+  await saveFeeling(now, null, tx);
+  if (!(isMistake && (await takeBackDayOff(tx, now)))) await updateDay(tx, now, await openAgain(tx, now), now);
+  if (isMistake) return saved("Đã bỏ báo ốm.", "Lịch về như trước.");
+  const over = (await getIllness(now, tx)) ?? illness;
+  return saved("Mừng bạn khỏe lại.", `Tập nhẹ ${easyDaysAfter(over)} ngày rồi trở lại bình thường.`);
+}
+
+async function applyDayOp(tx: Transaction, op: Exclude<PlanOp, { kind: "coach_week" | "undo" | "ill" }>, now: string): Promise<PlanActionState> {
   if (!isEditableDay(op.day, now)) return fail("Chỉ sửa được tuần này và ba tuần tới.");
   const row = await planDayToChange(tx, op.day, now);
   if (!row) return fail("Không tìm thấy lịch của ngày này.");
   const label = formatDayShortVi(op.day);
 
+  if (op.kind === "days_off") {
+    if (!isEditableDay(op.to, now)) return fail("Chỉ sửa được tuần này và ba tuần tới.");
+    const replan = await undoable(tx, op.day, now, () => takeDaysOff(tx, op.day, op.to, now));
+    return { ...done(`Đã báo nghỉ từ ${label} tới hết ${formatDayShortVi(op.to)}.`, replan), changes: ["App tự xếp lại các buổi còn lại."] };
+  }
+  if (op.kind === "days_on") {
+    if (op.day === now && isIll(await getIllness(now, tx))) await saveFeeling(now, null, tx);
+    return done(`Đã bỏ báo nghỉ từ ${label}.`, await undoable(tx, op.day, now, () => endDaysOff(tx, op.day, now)));
+  }
+  // Opening today again says that the illness is over.
+  if (op.kind === "flag" && op.flag === "busy" && !op.value && op.day === now && isIll(await getIllness(now, tx))) return applyIllness(tx, false, now);
+
   let patch: DayPatch;
   let message: string;
 
   if (op.kind === "flag" && op.flag === "busy") {
-    patch = { busy: op.value };
+    patch = op.value ? { busy: true } : await openAgain(tx, op.day);
     message = op.value ? `Đã báo nghỉ ${label}.` : `Đã bỏ báo nghỉ ${label}.`;
   } else if (row.busy) {
     return fail(`${label} đang báo nghỉ. Bỏ báo nghỉ trước khi sửa ngày này.`);
@@ -103,6 +143,9 @@ export async function planAction(_prev: PlanActionState, formData: FormData): Pr
   } else if (op.kind === "undo") {
     const isBack = await changePlan((tx) => takeBack(tx, op.id));
     result = isBack ? { message: "Đã hoàn tác.", changes: ["Lịch về như trước khi đổi."], errors: [], undo: null } : fail("Lịch đã đổi thêm sau đó nên không hoàn tác được.");
+  } else if (op.kind === "ill") {
+    if (op.day !== now) return fail("Đã sang ngày mới. Tải lại trang rồi thử lại.");
+    result = await changePlan((tx) => applyIllness(tx, op.value, now));
   } else {
     result = await changePlan((tx) => applyDayOp(tx, op, now));
   }
@@ -124,6 +167,7 @@ export async function trainEarly(_prev: { error: string | null }, formData: Form
     const row = await planDayToChange(tx, now, now);
     if (row?.done) return `Hôm nay đã tập ${SESSION_LABEL[row.session]} rồi.`;
     if (row?.football) return "Hôm nay có trận đá banh. Bỏ trận trong Lịch tuần trước.";
+    if (isIll(await getIllness(now, tx))) await saveFeeling(now, null, tx);
     await bringForward(tx, session, from, now);
     return null;
   });

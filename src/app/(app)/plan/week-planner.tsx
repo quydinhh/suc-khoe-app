@@ -6,12 +6,15 @@ import { ExtraSessions, SessionResultView } from "@/components/session-result";
 import { SessionIcon } from "@/components/session-badge";
 import { Card } from "@/components/ui";
 import { OpButton, PlanToast, usePlanAction } from "@/components/plan-controls";
+import { WEEKDAYS_SHORT } from "@/lib/dates";
+import type { DaysOff } from "@/lib/plan/days-off";
 import { planOp } from "@/lib/plan/form";
 import { FREE_SESSIONS, isStrength, SESSION_LABEL, SESSIONS, type Session } from "@/lib/plan/sessions";
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISE_IDS } from "@/lib/training/exercises";
 import { formatMinutes, guideFor, mainExercises } from "@/lib/training/guides";
 import type { ExtraSession, SessionResult } from "@/lib/training/results";
+import { DaysOffControls } from "./days-off-controls";
 import { setDayOpen, useOpenDays } from "./open-days";
 import { WeekOverview } from "./week-overview";
 
@@ -21,6 +24,8 @@ export type PlannerDay = {
   football: boolean;
   coach: boolean;
   busy: boolean;
+  /** The days off in a row from this one on, when it is one. */
+  off: DaysOff | null;
   manual: boolean;
   done: boolean;
   isToday: boolean;
@@ -31,7 +36,6 @@ export type PlannerDay = {
   extras: ExtraSession[];
 };
 
-const WEEKDAY_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 /** Pictures on a day card before the "+n" tile. */
 const PREVIEW = 4;
@@ -60,7 +64,7 @@ export function WeekPlanner({
 
   return (
     <>
-      <WeekOverview days={days} weekdays={WEEKDAY_SHORT} cycle={cycle} />
+      <WeekOverview days={days} weekdays={WEEKDAYS_SHORT} cycle={cycle} />
 
       {notes.length > 0 ? (
         <Card className="flex flex-col gap-2">
@@ -79,7 +83,7 @@ export function WeekPlanner({
             <DayCard
               day={day}
               cycle={cycle}
-              weekday={WEEKDAY_SHORT[index]}
+              weekday={WEEKDAYS_SHORT[index]}
               editable={editable}
               pending={pending}
               formAction={formAction}
@@ -275,11 +279,11 @@ function TrainingLibrary() {
 }
 
 function DayControls({ day }: { day: PlannerDay }) {
-  if (day.busy) {
+  if (day.off) {
     return (
       <>
         <p className="text-sm">Bạn đã báo nghỉ ngày này, buổi tập của nó đã được dời sang ngày khác nếu còn chỗ.</p>
-        <OpButton value={planOp.flag("busy", false)}>Bỏ báo nghỉ</OpButton>
+        <DaysOffControls day={day.day} off={day.off} />
       </>
     );
   }

@@ -1,0 +1,2 @@
+ALTER TABLE "daily_checkins" DROP CONSTRAINT "daily_checkins_feeling";--> statement-breakpoint
+ALTER TABLE "daily_checkins" ADD CONSTRAINT "daily_checkins_feeling" CHECK ("daily_checkins"."feeling" in ('tired', 'pain', 'sick', 'well'));

@@ -8,16 +8,17 @@ import { Chevron } from "@/components/exercise";
 import { Card, TextLink } from "@/components/ui";
 import type { DailyCheckin } from "@/db/schema";
 import { isCardioSession } from "@/lib/activity-form";
+import type { DaysOff } from "@/lib/plan/days-off";
 import { contradicts, coveredLevel } from "@/lib/analysis/freshness";
 import { getAnalysis } from "@/lib/analysis/store";
 import { hasWatchNumbers, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
-import { getPlanDay, isEditableDay } from "@/lib/plan/week";
+import { daysOff, getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
-import { readinessBand } from "@/lib/training/readiness";
+import { readinessBand, type Feeling } from "@/lib/training/readiness";
 import { extraSessions, isReplaced, sessionResult } from "@/lib/training/results";
 import type { Range, Usual } from "@/lib/training/usual";
 import { clockTime, today } from "@/lib/today";
@@ -52,7 +53,7 @@ async function TodayContent() {
   const checkins = await listCheckinsSince(addDays(day, -(HISTORY_DAYS - 1)));
   const checkin = checkins.find((c) => c.day === day);
   const history = checkins.filter((c) => c.day !== day).reverse();
-  const [{ days, cycle, notes, advice, usual, lifts, activities, heart, logs }, written, covered, name] = await Promise.all([
+  const [{ days, cycle, notes, advice, illness, usual, lifts, activities, heart, logs }, written, covered, name] = await Promise.all([
     coachToday(plan, checkin),
     getAnalysis(day),
     coveredLevel(),
@@ -74,6 +75,7 @@ async function TodayContent() {
   const result = plan ? sessionResult(plan, logs, activities) : null;
   const needsNumbers = !hasWatchNumbers(checkin);
   const missing = missingToday({ needsNumbers, workout: cardio && !result ? cardio : null });
+  const off = plan ? await daysOff([plan], day) : new Map<string, DaysOff>();
   const metrics = checkin ? metricsOf(checkin, usual) : [];
 
   return (
@@ -112,9 +114,11 @@ async function TodayContent() {
             busy: plan.busy,
             done: plan.done,
             tomorrow: tomorrow?.session ?? null,
+            off: off.get(day) ?? null,
           }}
           cycle={cycle}
           advice={advice}
+          illness={illness}
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
           run={cardio && cardio !== "football" ? planFor(cardio, activities, heart, cycle, advice?.level) : null}
@@ -200,13 +204,15 @@ function metricsOf({ readiness, sleepMinutes, napMinutes, sleepScore, restingHr,
   return metrics.filter((metric) => metric.value !== null);
 }
 
+const FEELING_LABEL: Record<Feeling, string> = { tired: "Thấy mệt", pain: "Bị đau", sick: "Bị ốm", well: "Khỏe lại" };
+
 function summarize(checkin: DailyCheckin): string {
   const parts = [
     checkin.readiness === null ? null : `Sẵn sàng ${checkin.readiness}`,
     checkin.sleepMinutes === null ? null : `Ngủ ${formatDurationVi(checkin.sleepMinutes)}`,
     checkin.restingHr === null ? null : `${checkin.restingHr} bpm`,
     checkin.hrvMs === null ? null : `HRV ${checkin.hrvMs}`,
-    checkin.feeling === null ? null : checkin.feeling === "tired" ? "Thấy mệt" : "Bị đau",
+    checkin.feeling === null ? null : FEELING_LABEL[checkin.feeling],
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(" · ") : "Đã nhập";
 }

@@ -14,6 +14,12 @@ export type PlanOp =
   /** Train on a day the plan leaves free; the planner picks the session. */
   | { kind: "train"; day: string }
   | { kind: "done"; day: string; value: boolean }
+  /** Every day from `day` to `to` is off, such as for a trip. */
+  | { kind: "days_off"; day: string; to: string }
+  /** `day` and the days off right after it are open again. */
+  | { kind: "days_on"; day: string }
+  /** The owner is ill, or well again. Only ever about today. */
+  | { kind: "ill"; day: string; value: boolean }
   | { kind: "coach_week"; monday: string; weekdays: number[] }
   /** Takes the change with this id back. */
   | { kind: "undo"; id: string };
@@ -38,6 +44,9 @@ export const planOp = {
   session: (session: FreeSession | null) => `session:${session ?? AUTO}`,
   train: () => "train",
   done: (value: boolean) => `done:${value ? 1 : 0}`,
+  daysOff: (to: string) => `days_off:${to}`,
+  daysOn: () => "days_on",
+  ill: (value: boolean) => `ill:${value ? 1 : 0}`,
   coachWeek: (weekdays: readonly number[]) => `coach_week:${weekdays.join(",")}`,
   undo: (id: string) => `undo:${id}`,
 };
@@ -94,7 +103,11 @@ export function parsePlanOp(formData: FormData): Parsed<PlanOp> {
     return invalid;
   }
   if (kind === "train" && first === undefined) return { ok: true, value: { kind, day } };
-  if (kind === "done" && second === undefined) {
+  if (kind === "days_off" && second === undefined) {
+    return isIsoDay(first ?? "") && first > day ? { ok: true, value: { kind, day, to: first } } : invalid;
+  }
+  if (kind === "days_on" && first === undefined) return { ok: true, value: { kind, day } };
+  if ((kind === "done" || kind === "ill") && second === undefined) {
     const value = parseBit(first);
     if (value === null) return invalid;
     return { ok: true, value: { kind, day, value } };

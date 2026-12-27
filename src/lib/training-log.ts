@@ -6,6 +6,7 @@ import { activities, exerciseLogs, type Activity, type ExerciseLog, type PlanDay
 import { isCardioSession, type ActivityInput, type CardioSession } from "@/lib/activity-form";
 import { noteRemoval } from "@/lib/analysis/freshness";
 import { CYCLE_ANCHOR_KEY, readState, writeState } from "@/lib/app-state";
+import { getIllness, isIll, saveFeeling } from "@/lib/checkins";
 import { addDays } from "@/lib/dates";
 import { isStrength, type Session } from "@/lib/plan/sessions";
 import { changePlan, planDayToChange, replanAround, updateDay, type DayPatch } from "@/lib/plan/week";
@@ -168,6 +169,8 @@ async function removeActivity(tx: Transaction, activity: ActivityKeyColumns, tod
 async function markTrained(tx: Transaction, day: string, session: Session, today: string): Promise<void> {
   if (day > today) return;
   const row = await planDayToChange(tx, day, today);
+  // Whoever trains again is well again.
+  if (isIll(await getIllness(addDays(day, -1), tx)) && isIll(await getIllness(day, tx))) await saveFeeling(day, null, tx);
   if (row?.done && !row.busy && row.session === session) return;
   const mark = row && markFor(row, session);
   if (mark) await updateDay(tx, day, mark, today);

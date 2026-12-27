@@ -6,7 +6,8 @@ import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, isIsoDay, weekStart } from "@/lib/dates";
 import { noteText } from "@/lib/plan/changes";
 import { DAYS_IN_WEEK } from "@/lib/plan/planner";
-import { getWeek, lastEditableMonday } from "@/lib/plan/week";
+import type { DaysOff } from "@/lib/plan/days-off";
+import { daysOff, getWeek, lastEditableMonday } from "@/lib/plan/week";
 import { today } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
 import { extraSessions, sessionResult } from "@/lib/training/results";
@@ -43,6 +44,8 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
     getCycle(monday, now),
   ]);
 
+  const off = week ? await daysOff(week.days, now) : new Map<string, DaysOff>();
+
   const previous = addDays(monday, -DAYS_IN_WEEK);
   const next = addDays(monday, DAYS_IN_WEEK);
   const href = (target: string) => (target === thisMonday ? "/plan" : `/plan?week=${target}`);
@@ -57,6 +60,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
     football: row.football,
     coach: row.coach,
     busy: row.busy,
+    off: off.get(row.day) ?? null,
     manual: row.manual,
     done: row.done,
     isToday: row.day === now,

@@ -33,6 +33,9 @@ describe("parsePlanOp", () => {
       value: { kind: "done", day, value: true },
     });
     expect(parsePlanOp(form({ day, op: planOp.train() }))).toEqual({ ok: true, value: { kind: "train", day } });
+    expect(parsePlanOp(form({ day, op: planOp.daysOff("2026-12-27") }))).toEqual({ ok: true, value: { kind: "days_off", day, to: "2026-12-27" } });
+    expect(parsePlanOp(form({ day, op: planOp.daysOn() }))).toEqual({ ok: true, value: { kind: "days_on", day } });
+    expect(parsePlanOp(form({ day, op: planOp.ill(true) }))).toEqual({ ok: true, value: { kind: "ill", day, value: true } });
     const id = "0b6f7f0e-54a4-4a0c-9a55-0f7a3d1c2b11";
     expect(parsePlanOp(form({ op: planOp.undo(id) }))).toEqual({ ok: true, value: { kind: "undo", id } });
   });
@@ -68,6 +71,10 @@ describe("parsePlanOp", () => {
     ["missing day", { op: "done:1" }],
     ["undo without an id", { op: "undo" }],
     ["undo with something else than an id", { op: "undo:1" }],
+    ["days off that end before they start", { day: "2026-12-23", op: "days_off:2026-12-22" }],
+    ["days off without an end", { day: "2026-12-23", op: "days_off" }],
+    ["days off until an impossible date", { day: "2026-12-23", op: "days_off:2026-12-32" }],
+    ["an illness without a value", { day: "2026-12-23", op: "ill" }],
     ["weekday out of range", { monday: "2026-12-21", op: "coach_week:7" }],
   ])("rejects %s", (_name, fields) => {
     expect(parsePlanOp(form(fields)).ok).toBe(false);

@@ -43,6 +43,9 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
+/** Monday first, like `weekdayIndex`. */
+export const WEEKDAYS_SHORT = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+
 /** "Thứ Tư, 23/12" style label for a YYYY-MM-DD day. */
 export function formatDayVi(day: string): string {
   const label = new Intl.DateTimeFormat("vi-VN", {

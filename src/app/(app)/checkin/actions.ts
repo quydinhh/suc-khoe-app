@@ -36,7 +36,8 @@ export async function deleteCheckinAction(formData: FormData): Promise<void> {
   redirect("/");
 }
 
-const feelingSchema = z.enum(FEELINGS).nullable();
+/** Being ill or well again changes the plan as well, so that goes through `planAction`. */
+const feelingSchema = z.enum(FEELINGS).extract(["tired", "pain"]).nullable();
 
 /** Saves how the owner feels today from a single tap. `null` takes it back. */
 export async function setFeeling(value: Feeling | null): Promise<{ ok: boolean }> {

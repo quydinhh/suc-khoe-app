@@ -50,6 +50,14 @@ export async function undoable<Result>(tx: Transaction, day: string, today: stri
   return { result, undo: kept.id };
 }
 
+/** Puts a day back that was called off by the last change. False when something else changed since. */
+export async function takeBackDayOff(tx: Transaction, day: string): Promise<boolean> {
+  const stored = await readState(UNDO_KEY, tx);
+  const kept = stored === null ? null : (JSON.parse(stored) as Kept);
+  const isOff = (days: readonly KeptDay[] | undefined) => days?.find((row) => row.day === day)?.busy;
+  return kept !== null && isOff(kept.before) === false && isOff(kept.after) === true && takeBack(tx, kept.id);
+}
+
 /** Puts the days back. False when another change came in between: training recorded since then must not be lost. */
 export async function takeBack(tx: Transaction, id: string): Promise<boolean> {
   const stored = await readState(UNDO_KEY, tx);

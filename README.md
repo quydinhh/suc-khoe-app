@@ -11,7 +11,7 @@ Hiện có:
 - Trận đấu và buổi chạy: chọn ảnh chia sẻ dài của Huawei Health, app đọc số, nhận xét và chỉnh buổi chạy sau theo nhịp tim.
 - Trang "Tiến bộ": tổng kết tuần, tổng kết từng chu kỳ 5 tuần, xu hướng 4 tuần và 3 tháng (gồm giờ đi ngủ), mức tạ từng bài, các trận và buổi chạy với tốc độ và quãng đường mỗi phút theo thời gian.
 - Thông báo đẩy: nhắc nhập số liệu sáng, giờ tập, và buổi tối khi hôm đó còn thiếu.
-- Lịch tuần linh hoạt: báo nghỉ, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại, báo buổi nào đã dời và cho hoàn tác thay đổi vừa rồi.
+- Lịch tuần linh hoạt: báo ốm, báo nghỉ một hay nhiều ngày, trận đá banh, ngày làm coach; app tự xếp lại các buổi còn lại, báo buổi nào đã dời và cho hoàn tác thay đổi vừa rồi.
 - Bản phân tích mỗi ngày do Claude viết từ bên ngoài, xem mục "Claude phân tích".
 - Hồ sơ trong Cài đặt (tên, năm sinh, giới tính, chiều cao, nhịp tim tối đa trên đồng hồ) và cân nặng, mục nào cũng có thể để trống.
 - Tải toàn bộ dữ liệu về máy thành một file JSON, trong Cài đặt. Quá 7 ngày chưa tải thì app nhắc ở trang Tiến bộ và trong thông báo tối Chủ nhật.
@@ -69,6 +69,14 @@ Chỉ cần `DATABASE_URL`. Trang `/setup` đặt mật khẩu cho chủ app và
 
 Sau khi có mật khẩu, `/setup` đóng hẳn trong cả hai trường hợp.
 
+### Quên mật khẩu
+
+1. Trong Neon, mở **SQL Editor** của database và chạy `delete from app_credentials;`. Lệnh này chỉ xóa mật khẩu, mọi số liệu còn nguyên.
+2. Trong Vercel, mở **Deployments**, chọn bản mới nhất rồi bấm **Redeploy**.
+3. Deploy xong thì mở `/setup` ngay và đặt mật khẩu mới. Trong 60 phút đó ai mở trang trước thì người đó đặt mật khẩu.
+
+Máy nào đang đăng nhập thì vẫn vào được như cũ.
+
 ## Khôi phục từ file đã tải về
 
 Tạo một project Neon mới, bấm **Connect** và chép chuỗi kết nối. Chỉ nạp vào database trống; database đã có dữ liệu thì script dừng và không ghi gì. Làm trước khi mở `/setup`, vì app tự tạo lịch tuần ngay lần mở đầu tiên.
@@ -99,6 +107,7 @@ File không chứa mật khẩu và các khóa của app, nên sau đó cần đ
 Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 
 - `readiness.ts`: mức tập trong ngày từ điểm sẵn sàng, giấc ngủ và các buổi vừa tập.
+- `illness.ts`: ốm kéo dài tới khi chủ app nói khác, kể cả những ngày không mở app. Sau đó mỗi ngày ốm đổi một ngày tập nhẹ (ít nhất 2, nhiều nhất 14): ngày đầu chỉ tập nhẹ, ngày thứ hai có tạ nhẹ, từ ngày thứ ba mới đá banh lại. Ốm lại trong những ngày tập nhẹ thì tính là cùng một đợt. Số ngày là quy ước của app.
 - `usual.ts`: mức thường của HRV và nhịp tim nghỉ, là trung vị 28 ngày trước đó, cần ít nhất 14 sáng. Khi không có điểm sẵn sàng mà HRV thấp và nhịp tim nghỉ cao hơn mức thường cùng lúc thì giữ mức tạ, không hạ thêm. Các mốc này tự chọn qua mô phỏng, không phải mốc y khoa.
 - `progression.ts`: làm đủ số lần ở mọi hiệp rồi mới tăng tạ, mỗi lần không quá 10% (theo ACSM) và tính trên tổng tạ, kể cả đòn và cả hai bên. Tạ nhỏ mà nấc kế tiếp vượt 10% thì phải làm được nhiều lần hơn, tính theo công thức Epley. Mức giảm làm tròn về nấc tạ gần nhất, không dưới thanh đòn 20 kg. Hụt hai buổi liền hoặc bỏ một bài hơn 3 tuần thì giảm khoảng 10%. Nghỉ tạ hơn 2 tuần thì giữ mức cũ, hơn 4 tuần giảm khoảng 20%, hơn 8 tuần giảm khoảng 40%. Buổi tập lúc mệt hoặc trong tuần nhẹ không bị tính là hụt.
 - `cycle.ts`: chu kỳ 5 tuần (4 tuần tăng dần, tuần 5 nhẹ), xoay ba giai đoạn Nền tảng, Sức mạnh, Khối lượng. Tuần bắt đầu lưu ở `app_state`, khóa `cycle_anchor`; chỉ tính lại khi nghỉ quá 3 tuần, nên nhập bù hay xóa buổi cũ không làm lệch chu kỳ. `guides.ts` đổi số hiệp, số lần và bài phụ theo chu kỳ, `conditioning.ts` đổi số vòng chạy và độ dốc.
@@ -114,7 +123,7 @@ Toàn bộ là hàm thuần trong `src/lib/training`, có unit test:
 ## Thông báo
 
 - `vercel.json` khai báo một Vercel Schedule gọi `/api/reminders` mỗi giờ từ 5 đến 22 giờ, giờ Việt Nam. Trên gói Hobby, Vercel có thể gọi trễ tối đa 15 phút.
-- `src/lib/push/reminders.ts` quyết định nhắc gì: việc đã làm rồi thì không nhắc, mỗi loại tối đa một lần mỗi ngày.
+- `src/lib/push/reminders.ts` quyết định nhắc gì: việc đã làm rồi thì không nhắc, mỗi loại tối đa một lần mỗi ngày. Đang ốm hoặc nghỉ từ ba ngày liền thì chỉ còn tổng kết tuần.
 - Cặp khóa VAPID do app tự sinh ở lần dùng đầu và lưu trong bảng `app_state`.
 - iPhone chỉ nhận thông báo khi app được mở từ Màn hình chính (iOS 16.4 trở lên) và người dùng tự bấm "Bật thông báo".
 

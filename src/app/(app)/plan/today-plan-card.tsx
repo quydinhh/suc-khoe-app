@@ -8,6 +8,7 @@ import { RunTargets } from "@/components/run-targets";
 import { SessionIcon } from "@/components/session-badge";
 import { Card, TextLink } from "@/components/ui";
 import { OpButton, PlanToast, usePlanAction } from "@/components/plan-controls";
+import type { DaysOff } from "@/lib/plan/days-off";
 import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
 import type { RunPlan } from "@/lib/training/conditioning";
@@ -17,9 +18,11 @@ import { formatMinutes, formatTarget, guideFor, mainPrescriptions } from "@/lib/
 import { exerciseChoices } from "@/lib/training/next";
 import { LOADS } from "@/lib/training/loads";
 import { formatKg } from "@/lib/training/progression";
+import type { Illness } from "@/lib/training/illness";
 import type { Advice, Feeling } from "@/lib/training/readiness";
 import type { ExtraSession, SessionResult } from "@/lib/training/results";
 import { FeelingButtons } from "./feeling-buttons";
+import { DaysOffControls } from "./days-off-controls";
 
 export type TodayPlan = {
   day: string;
@@ -29,6 +32,7 @@ export type TodayPlan = {
   done: boolean;
   /** Tomorrow's session, when its week is already planned. */
   tomorrow: Session | null;
+  off: DaysOff | null;
 };
 
 /** A lift with the weight to use today. */
@@ -39,6 +43,7 @@ export function TodayPlanCard({
   plan,
   cycle,
   advice,
+  illness,
   feeling,
   lifts,
   run,
@@ -48,6 +53,7 @@ export function TodayPlanCard({
   plan: TodayPlan;
   cycle: Cycle;
   advice: Advice | null;
+  illness: Illness | null;
   feeling: Feeling | null;
   lifts: readonly TodayLift[];
   run: RunPlan | null;
@@ -60,6 +66,7 @@ export function TodayPlanCard({
   const items = plan.busy ? [] : mainPrescriptions(plan.session, cycle);
   const strength = isStrength(plan.session);
   const trains = plan.session !== "rest" && !plan.busy && !plan.done;
+  const isIll = plan.busy && illness?.back === null;
   // Once something is recorded the session has begun, and leaving it out is no longer the question.
   const instead = trains && !result ? (advice?.instead ?? null) : null;
   const action = plan.session === "rest" ? "Gợi ý cho ngày nghỉ" : result ? "Xem và ghi tiếp" : strength ? "Mở buổi tập" : plan.session === "match_sim" ? "Mở bài chạy" : "Xem giáo án";
@@ -74,17 +81,30 @@ export function TodayPlanCard({
       <div className="flex items-center gap-3">
         <SessionIcon session={plan.busy ? "rest" : plan.session} size="lg" />
         <div>
-          <p className="text-xl font-bold">{plan.busy ? "Nghỉ (đã báo nghỉ)" : SESSION_LABEL[plan.session]}</p>
+          <p className="text-xl font-bold">{isIll ? "Nghỉ vì ốm" : plan.busy ? "Nghỉ (đã báo nghỉ)" : SESSION_LABEL[plan.session]}</p>
           <p className="text-sm text-muted">
-            {plan.busy
-              ? "Buổi tập của hôm nay đã được dời sang ngày khác nếu tuần còn chỗ."
-              : [guide.minutes ? formatMinutes(guide.minutes) : null, guide.effort].filter(Boolean).join(", ")}
+            {isIll
+              ? "Lịch tự dời cho tới khi bạn báo khỏe."
+              : plan.busy
+                ? "Buổi tập của hôm nay đã được dời sang ngày khác nếu tuần còn chỗ."
+                : [guide.minutes ? formatMinutes(guide.minutes) : null, guide.effort].filter(Boolean).join(", ")}
           </p>
         </div>
       </div>
 
       {advice ? <AdviceNote advice={advice} /> : null}
-      {trains && !result ? <FeelingButtons feeling={feeling} /> : null}
+      {trains && !result ? (
+        <FeelingButtons feeling={feeling}>
+          <form action={formAction} className="contents">
+            <input type="hidden" name="day" value={plan.day} />
+            <fieldset disabled={pending} className="contents">
+              <OpButton value={planOp.ill(true)} className="px-1!">
+                Tôi bị ốm
+              </OpButton>
+            </fieldset>
+          </form>
+        </FeelingButtons>
+      ) : null}
       {instead ? (
         <form action={formAction}>
           <input type="hidden" name="day" value={plan.day} />
@@ -128,10 +148,10 @@ export function TodayPlanCard({
         </Link>
       )}
 
-      {plan.coach || plan.tomorrow ? (
+      {plan.coach || (plan.tomorrow && !isIll) ? (
         <div className="text-sm text-muted">
           {plan.coach ? <p>Hôm nay có buổi làm coach.</p> : null}
-          {plan.tomorrow ? <p>Ngày mai: {SESSION_LABEL[plan.tomorrow]}.</p> : null}
+          {plan.tomorrow && !isIll ? <p>Ngày mai: {SESSION_LABEL[plan.tomorrow]}.</p> : null}
         </div>
       ) : null}
 
@@ -140,10 +160,14 @@ export function TodayPlanCard({
       <form action={formAction}>
         <input type="hidden" name="day" value={plan.day} />
         <fieldset disabled={pending} className="grid grid-cols-2 gap-2">
-          {plan.busy ? (
-            <OpButton value={planOp.flag("busy", false)} className="col-span-2">
-              Bỏ báo nghỉ
+          {isIll ? (
+            <OpButton value={planOp.ill(false)} tone={illness.days > 1 ? "primary" : "neutral"} className="col-span-2">
+              {illness.days > 1 ? "Tôi khỏe rồi" : "Tôi không ốm"}
             </OpButton>
+          ) : plan.off ? (
+            <div className="col-span-2 flex flex-col gap-3">
+              <DaysOffControls day={plan.day} off={plan.off} />
+            </div>
           ) : (
             <>
               {plan.session === "rest" ? (
@@ -158,6 +182,11 @@ export function TodayPlanCard({
                   Hôm nay tôi nghỉ
                 </OpButton>
               )}
+              {plan.session === "rest" ? (
+                <OpButton value={planOp.ill(true)} className="col-span-2">
+                  Tôi bị ốm
+                </OpButton>
+              ) : null}
             </>
           )}
         </fieldset>
