@@ -168,16 +168,54 @@ test("with pain the main button does what the advice says", async () => {
   assert.equal(await button("Đổi hôm nay sang Zone 2").count(), 0);
 });
 
-test("the numbers come first until they are in, then the session does", async () => {
-  await app.sql("update plan_days set session = 'football', football = true where day = $1", [day()]);
-  const photos = page.locator("main:visible label", { hasText: "Chọn ảnh Huawei" });
-  await morning(0, { readiness: 75 });
+test("the way into the session comes right under the advice", async () => {
+  await morning(0, { readiness: 85 });
   await today();
-  assert.ok((await top(link("Xem giáo án"))) < (await top(photos)));
+  const start = await top(link("Mở buổi tập"));
+  assert.ok((await top(page.getByText("Tập đủ như lịch"))) < start);
+  assert.ok(start < (await top(button("Tôi thấy mệt"))));
+  assert.ok((await top(button("Tôi thấy mệt"))) < (await top(page.getByRole("list", { name: "Bài tập trong buổi" }))));
+});
+
+test("the one place for pictures is a card until the numbers are in, and beside the title after that", async () => {
+  await app.sql("update plan_days set session = 'football', football = true where day = $1", [day()]);
+  const pictures = page.locator("main:visible label:has(input[type=file])");
+  await morning(0, { readiness: 75 });
+  assert.match(await today(), /Tập xong thì gửi ảnh ở nút “Thêm ảnh”/);
+  assert.equal(await pictures.innerText(), "Thêm ảnh");
+  assert.ok((await top(pictures)) < (await top(page.getByRole("heading", { name: "Lịch hôm nay" }))));
 
   await app.sql("update daily_checkins set day = $2 where day = $1", [day(), day(-60)]);
-  await today();
-  assert.ok((await top(photos)) < (await top(link("Xem giáo án"))));
+  assert.doesNotMatch(await today(), /“Thêm ảnh”/);
+  assert.equal(await pictures.innerText(), "Chọn ảnh Huawei Health");
+  assert.ok((await top(pictures)) < (await top(link("Xem giáo án"))));
+});
+
+test("a session is finished once its lifts are done, not with its first set", async () => {
+  await morning(0, { readiness: 85 });
+  const log = (exercise, minutesAgo) =>
+    app.sql("insert into exercise_logs (day, session, exercise, sets) values ($1, 'strength_a', $2, $3) on conflict (day, exercise) do update set sets = excluded.sets", [
+      day(),
+      exercise,
+      JSON.stringify([{ kg: 60, amount: 8, at: new Date(Date.now() - minutesAgo * 60_000).toISOString() }]),
+    ]);
+  const more = link("Xem và ghi tiếp");
+  const isMain = async () => (await more.getAttribute("class")).includes("bg-accent");
+  await app.sql("update plan_days set done = true where day = $1", [day()]);
+
+  await log("back-squat", 2);
+  assert.match(await today(), /Đang tập · 1\/\d bài/);
+  assert.equal(await isMain(), true);
+  assert.equal(await button("Hôm nay tôi nghỉ").count(), 0);
+
+  // The rest was left out: nobody rests for an hour.
+  await log("back-squat", 60);
+  assert.match(await today(), /Đã tập xong · 1 bài, 1 hiệp/);
+  assert.equal(await isMain(), false);
+  assert.equal(await page.getByText("60 kg").first().isVisible(), false);
+  await page.getByText("Đã tập xong").click();
+  await page.getByText("60 kg").first().waitFor();
+  await app.sql("update exercise_logs set day = day - 700");
 });
 
 test("in the light week everything asks for the same number of reps left", async () => {

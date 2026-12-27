@@ -4,7 +4,8 @@ import { dailyNotes, isStrained, unrecovered, weekStats, weekVerdict, type Coach
 import { heartBand, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
-import { extraSessions, sessionResult } from "./results";
+import { mainPrescriptions } from "./guides";
+import { extraSessions, sessionResult, strengthProgress } from "./results";
 
 /** Nothing known besides the workouts. */
 const NO_HEART: Heart = { watchMax: null, ageMax: null, resting: null };
@@ -233,6 +234,25 @@ describe("week numbers", () => {
     expect(open([match], [run("2026-11-18")])).toEqual(["1 buổi chưa rõ có tập không"]);
     // Both fit in a day, so the lift may still have been done.
     expect(open([lift], [run("2026-11-18")])).toEqual(["1 buổi chưa rõ có tập không"]);
+  });
+
+  it("tells a session under way from a finished one", () => {
+    const at = (time: string) => `2026-11-16T${time}:00.000Z`;
+    const now = Date.parse(at("11:00"));
+    const program = mainPrescriptions("strength_a", CYCLE);
+    const lift = (exercise: ExerciseSetLog["exercise"], time: string | null): ExerciseSetLog => ({ ...squat("2026-11-16", 60), exercise, sets: [{ kg: 60, amount: 8, at: time && at(time) }] });
+    const progress = (...logs: ExerciseSetLog[]) => strengthProgress(DAYS[0], logs, CYCLE, now);
+    expect(progress()).toBeNull();
+    expect(strengthProgress(DAYS[1], [lift("back-squat", "10:58")], CYCLE, now)).toBeNull();
+    expect(progress(lift("back-squat", "10:58"))).toEqual({ lifts: 1, sets: 1, planned: program.length, left: program.length - 1 });
+    // The other lifts were left out: nobody rests for an hour. A session filled in afterwards has no times.
+    expect(progress(lift("back-squat", "10:00"))?.left).toBe(0);
+    expect(progress(lift("back-squat", null))?.left).toBe(0);
+    // An alternative stands in for its lift, and one more lift does not make up for one that is open.
+    const [first, ...rest] = program;
+    const swapped = first.alternatives?.[0]?.exercise ?? first.exercise;
+    expect(progress(lift(swapped, "10:50"), ...rest.map(({ exercise }) => lift(exercise, "10:55")))?.left).toBe(0);
+    expect(progress(lift("hip-thrust", "10:58"), lift(first.exercise, "10:50"))?.left).toBe(program.length - 1 - Number(program.some(({ exercise }) => exercise === "hip-thrust")));
   });
 
   it("shows results in program order and lifts from old to new", () => {

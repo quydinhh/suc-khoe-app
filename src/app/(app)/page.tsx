@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CoachNotes } from "@/components/coach-notes";
+import { PhotoInboxButton } from "@/components/photo-inbox-button";
 import { ReminderPrompt } from "@/components/reminder-prompt";
 import { Remarks } from "@/components/remarks";
 import { Chevron } from "@/components/exercise";
@@ -19,12 +20,12 @@ import { daysOff, getPlanDay, isEditableDay } from "@/lib/plan/week";
 import { getName } from "@/lib/profile";
 import { planFor } from "@/lib/training/conditioning";
 import { readinessBand, type Feeling } from "@/lib/training/readiness";
-import { extraSessions, isReplaced, sessionResult } from "@/lib/training/results";
+import { extraSessions, isReplaced, sessionResult, strengthProgress } from "@/lib/training/results";
 import type { Range, Usual } from "@/lib/training/usual";
 import { clockTime, today } from "@/lib/today";
 import { MissedDay } from "./missed-day";
 import { TodayPlanCard } from "./plan/today-plan-card";
-import { missingToday, QuickUpdate } from "./quick-update";
+import { QuickUpdate } from "./quick-update";
 
 export const metadata: Metadata = { title: "Hôm nay" };
 
@@ -34,12 +35,22 @@ const MAX_NOTES = 2;
 
 export default function TodayPage() {
   return (
-    <>
-      <h1 className="text-2xl font-bold">Hôm nay</h1>
-      <Suspense fallback={<TodaySkeleton />}>
-        <TodayContent />
-      </Suspense>
-    </>
+    <Suspense fallback={<TodaySkeleton />}>
+      <TodayContent />
+    </Suspense>
+  );
+}
+
+/** `children` is the line under the title, `button` sits beside both. */
+function Heading({ button, children }: { button?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-2xl font-bold">Hôm nay</h1>
+        <p className="mt-1 min-h-5 text-sm wrap-anywhere text-muted">{children}</p>
+      </div>
+      {button}
+    </div>
   );
 }
 
@@ -74,15 +85,16 @@ async function TodayContent() {
   const cardio = plan && !plan.busy && isCardioSession(plan.session) ? plan.session : null;
   const result = plan ? sessionResult(plan, logs, activities) : null;
   const needsNumbers = !hasWatchNumbers(checkin);
-  const missing = missingToday({ needsNumbers, workout: cardio && !result ? cardio : null });
+  const awaited = result ? null : cardio;
   const off = plan ? await daysOff([plan], day) : new Map<string, DaysOff>();
   const metrics = checkin ? metricsOf(checkin, usual) : [];
 
   return (
     <>
-      <p className="-mt-3 text-sm wrap-anywhere text-muted">{name ? `Chào ${name} · ${formatDayVi(day)}` : formatDayVi(day)}</p>
+      {/* The one place for pictures: a card of its own until this morning's numbers are in, and up here after that. */}
+      <Heading button={needsNumbers ? null : <PhotoInboxButton today={day} label="Thêm ảnh" look="corner" />}>{name ? `Chào ${name} · ${formatDayVi(day)}` : formatDayVi(day)}</Heading>
 
-      {needsNumbers ? <QuickUpdate today={day} missing={missing} /> : null}
+      {needsNumbers ? <QuickUpdate today={day} workout={awaited} /> : null}
 
       {unresolved ? <MissedDay key={unresolved.day} day={unresolved.day} session={unresolved.session} /> : null}
 
@@ -123,12 +135,11 @@ async function TodayContent() {
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
           run={cardio && cardio !== "football" ? planFor(cardio, activities, heart, cycle, advice?.level) : null}
           result={result}
+          progress={strengthProgress(plan, logs, cycle)}
+          awaitsPhoto={awaited !== null && !needsNumbers}
           extras={extraSessions(plan, logs, activities)}
         />
       ) : null}
-
-      {/* Right under the session it is about. */}
-      {!needsNumbers && missing.length > 0 ? <QuickUpdate today={day} missing={missing} /> : null}
 
       {later.length > 0 ? (
         <Card>
@@ -155,10 +166,9 @@ async function TodayContent() {
             ))}
           </dl>
           {checkin.note ? <p className="text-sm text-muted">{checkin.note}</p> : null}
+          {needsNumbers ? null : <TextLink href="/activity">Nhập tay trận, chạy</TextLink>}
         </Card>
       ) : null}
-
-      {missing.length === 0 ? <QuickUpdate today={day} missing={missing} /> : null}
 
       {history.length > 0 ? (
         <Card className="py-1!">
@@ -219,9 +229,12 @@ function summarize(checkin: DailyCheckin): string {
 
 function TodaySkeleton() {
   return (
-    <div aria-busy="true" className="flex flex-col gap-4">
-      <div className="h-44 animate-pulse rounded-2xl bg-surface" />
-      <div className="h-32 animate-pulse rounded-2xl bg-surface" />
-    </div>
+    <>
+      <Heading />
+      <div aria-busy="true" className="flex flex-col gap-4">
+        <div className="h-44 animate-pulse rounded-2xl bg-surface" />
+        <div className="h-32 animate-pulse rounded-2xl bg-surface" />
+      </div>
+    </>
   );
 }

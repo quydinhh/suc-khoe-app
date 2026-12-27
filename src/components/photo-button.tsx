@@ -9,15 +9,24 @@ function progressText(progress: ReadProgress): string {
     : `Đang đọc ảnh ${progress.index + 1}/${progress.total}…`;
 }
 
+const LOOK = {
+  wide: "h-12 gap-2 bg-accent font-semibold text-accent-foreground",
+  /** Beside a heading that wraps: what the reading did gets a line of its own. */
+  corner: "h-11 gap-1.5 bg-accent px-4 text-sm font-semibold text-accent-foreground",
+  quiet: "h-11 gap-2 border border-border bg-background text-sm font-medium",
+};
+
 /** Picks Huawei Health pictures of any kind and hands over what was read in them. */
 export function PhotoButton({
   maxDay,
   label = "Chọn ảnh",
+  look = "wide",
   summary = [],
   onRead,
 }: {
   maxDay: string;
   label?: string;
+  look?: keyof typeof LOOK;
   /** What the last reading did, shown under the button. */
   summary?: readonly string[];
   onRead: (readings: ScreenshotReadings) => void;
@@ -43,9 +52,9 @@ export function PhotoButton({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={look === "corner" ? "contents" : "flex flex-col gap-2"}>
       <label
-        className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent font-semibold text-accent-foreground focus-within:ring-2 focus-within:ring-accent/40 ${
+        className={`flex cursor-pointer items-center justify-center rounded-xl focus-within:ring-2 focus-within:ring-accent/40 ${LOOK[look]} ${
           busy ? "pointer-events-none opacity-50" : ""
         }`}
       >
@@ -57,12 +66,12 @@ export function PhotoButton({
       </label>
 
       {/* Always mounted, so screen readers announce changes. */}
-      <div role="status" className="text-sm empty:hidden">
+      <div role="status" className="basis-full text-sm empty:hidden">
         {progress ? <p className="text-muted">{progressText(progress)}</p> : null}
         {!busy && !failed ? summary.map((line) => <p key={line}>{line}</p>) : null}
       </div>
       {failed ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="basis-full text-sm text-danger">
           Không đọc được ảnh. Kiểm tra mạng rồi thử lại, hoặc nhập tay.
         </p>
       ) : null}

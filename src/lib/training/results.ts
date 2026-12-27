@@ -2,6 +2,7 @@ import type { ActivityMetrics, CardioSession } from "@/lib/activity-form";
 import { displayNumber, isCardioSession } from "@/lib/activity-form";
 import { isStrength, type Session } from "@/lib/plan/sessions";
 import type { ExerciseSetLog } from "./coach";
+import type { Cycle } from "./cycle";
 import type { ExerciseId } from "./exercises";
 import { mainPrescriptions } from "./guides";
 import { countsPerSide, LOADS } from "./loads";
@@ -67,6 +68,29 @@ export function extraSessions(plan: { day: string; session: Session }, logs: rea
 function programOrder(session: Session, exercise: ExerciseSetLog["exercise"]): number {
   const index = mainPrescriptions(session).findIndex((item) => exerciseChoices(item).includes(exercise));
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/** `lifts` and `sets` are what was recorded; `left` is how many of the `planned` lifts are still open, 0 once the session is over. */
+export type StrengthProgress = { lifts: number; sets: number; planned: number; left: number };
+
+/** Nobody rests this long between two sets, so whatever is still open by then was left out. */
+const SESSION_OVER = 45 * 60_000;
+
+/** How far a strength session has come, or null before its first set. That set already counts as training in the plan, but the session is not finished with it. */
+export function strengthProgress(
+  { day, session }: { day: string; session: Session },
+  logs: readonly ExerciseSetLog[],
+  cycle: Cycle,
+  now = Date.now(),
+): StrengthProgress | null {
+  const own = logs.filter((log) => log.day === day && log.session === session);
+  if (!isStrength(session) || own.length === 0) return null;
+  const sets = own.flatMap((log) => log.sets);
+  // Sets filled in afterwards have no time.
+  const lastSet = Math.max(0, ...sets.map(({ at }) => (at ? Date.parse(at) : 0)));
+  const program = mainPrescriptions(session, cycle);
+  const open = program.filter((item) => !own.some((log) => exerciseChoices(item).includes(log.exercise)));
+  return { lifts: own.length, sets: sets.length, planned: program.length, left: now - lastSet < SESSION_OVER ? open.length : 0 };
 }
 
 /** Null when nothing was recorded. */

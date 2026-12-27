@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { fillInbox } from "@/lib/watch/inbox";
 import type { ScreenshotReadings } from "@/lib/watch/read-screenshots";
 import { PhotoButton } from "./photo-button";
@@ -11,7 +11,7 @@ export function hasMetrics(readings: ScreenshotReadings): boolean {
 }
 
 /** The photo button for screens without a form: it opens the form that fits the pictures. */
-export function PhotoInboxButton({ today, label }: { today: string; label?: string }) {
+export function PhotoInboxButton({ today, ...button }: { today: string } & Pick<ComponentProps<typeof PhotoButton>, "label" | "look">) {
   const [summary, setSummary] = useState<string[]>([]);
   const router = useRouter();
 
@@ -27,5 +27,5 @@ export function PhotoInboxButton({ today, label }: { today: string; label?: stri
     else router.push(day && day !== today ? `/checkin?day=${day}` : "/checkin");
   }
 
-  return <PhotoButton maxDay={today} label={label} summary={summary} onRead={open} />;
+  return <PhotoButton {...button} maxDay={today} summary={summary} onRead={open} />;
 }
