@@ -32,6 +32,8 @@ export type CoachInput = {
   workouts: readonly Workout[];
   heart: Heart;
   logs: readonly ExerciseSetLog[];
+  /** Today is in the light week of a cycle. */
+  light: boolean;
   /** Names of today's lifts that are due for more weight. */
   increases: readonly string[];
 };
@@ -76,7 +78,7 @@ export function isStrained(day: string, days: readonly CoachDay[], logs: readonl
 }
 
 /** What a coach would bring up today, most important first. Pure. */
-export function dailyNotes({ day, time, days, nights, workouts, heart, logs, increases }: CoachInput): CoachNote[] {
+export function dailyNotes({ day, time, days, nights, workouts, heart, logs, light, increases }: CoachInput): CoachNote[] {
   const notes: CoachNote[] = [];
   const today = days.find((row) => row.day === day);
   const trainsToday = today !== undefined && !today.busy && !today.done && today.session !== "rest";
@@ -105,7 +107,7 @@ export function dailyNotes({ day, time, days, nights, workouts, heart, logs, inc
     notes.push({
       tone: "watch",
       title: `Chân chưa hồi hết sau ${hard.session === "zone2" ? "buổi nặng" : sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
-      text: isStrength(today.session) ? "Bài chân dừng khi còn làm thêm được 3–4 lần." : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
+      text: isStrength(today.session) ? `Bài chân dừng khi còn làm thêm được ${light ? "4" : "3–4"} lần.` : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
       before: true,
     });
   }

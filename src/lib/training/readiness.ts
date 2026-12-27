@@ -156,6 +156,13 @@ const STRENGTH: Record<AdviceLevel, string> = {
   recover: "Nên đổi hôm nay sang Zone 2 nhẹ.",
 };
 
+/** The light week of a cycle has lighter sessions of its own. What an ordinary week says would ask for more than they do. */
+const LIGHT_STRENGTH: Record<AdviceLevel, string> = {
+  ...STRENGTH,
+  full: "Tuần nhẹ: dừng khi còn làm thêm được 4 lần.",
+  steady: "Tuần nhẹ: dừng khi còn làm thêm được 4 lần.",
+};
+
 const FOOTBALL: Record<AdviceLevel, string> = {
   full: "Khởi động đủ rồi chơi hết sức.",
   steady: "Khởi động đủ, chia sức cho cả trận.",
@@ -168,6 +175,12 @@ const MATCH_SIM: Record<AdviceLevel, string> = {
   steady: "Chạy đủ bài, không tăng tốc.",
   reduced: "Đã rút bài còn một nửa, chậm hơn lần trước 1 km/h.",
   recover: "Nên đổi hôm nay sang Zone 2 nhẹ hoặc nghỉ.",
+};
+
+const LIGHT_MATCH_SIM: Record<AdviceLevel, string> = {
+  ...MATCH_SIM,
+  full: "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ.",
+  steady: "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ.",
 };
 
 const EASY: Record<AdviceLevel, string> = {
@@ -202,8 +215,8 @@ export function illnessAdvice(days: number): Advice {
   };
 }
 
-/** What this morning's numbers mean for the planned session, or null when there is nothing to go on. */
-export function trainingAdvice(session: Session, morning: MorningState): Advice | null {
+/** What this morning's numbers mean for the planned session, or null when there is nothing to go on. `light` is the light week of a cycle. */
+export function trainingAdvice(session: Session, morning: MorningState, light: boolean): Advice | null {
   // Lifting keeps its level: a match on Thursday would otherwise rule out more weight every Friday.
   const state = { ...morning, heavyLegs: morning.heavyLegs && isHighIntensity(session) };
   const tone = GUIDES[session].tone;
@@ -211,14 +224,14 @@ export function trainingAdvice(session: Session, morning: MorningState): Advice 
   if (level === null || session === "rest") return null;
   if (state.illness?.back === null) return illnessAdvice(state.illness.days);
 
-  const text =
-    tone === "strength" ? STRENGTH[level] : session === "football" ? FOOTBALL[level] : session === "match_sim" ? MATCH_SIM[level] : EASY[level];
+  const texts =
+    tone === "strength" ? (light ? LIGHT_STRENGTH : STRENGTH) : session === "football" ? FOOTBALL : session === "match_sim" ? (light ? LIGHT_MATCH_SIM : MATCH_SIM) : EASY;
   // Only lifting has weights to hold back.
   const title = level === "steady" && tone !== "strength" ? STEADY_TITLE[tone === "easy" ? "easy" : "intense"] : TITLE[level];
   return {
     level,
     title,
-    text,
+    text: texts[level],
     reason: reasonFor(state),
     warning: state.feeling === "pain" ? painWarning(state.painDays) : level === "recover" || state.illness ? STOP : null,
     instead: level !== "recover" || tone === "easy" ? null : session === "football" ? "rest" : "zone2",

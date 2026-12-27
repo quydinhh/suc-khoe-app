@@ -58,11 +58,12 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
             heavyLegs: unrecovered(activities, heart, day, time, plan.session) !== null,
             unusual: isUnusual(checkin, usual),
           }),
+          cycle.light,
         )
       : null;
   const earlier = logs.filter((log) => log.day < day);
   const lifts = plan && !plan.busy ? liftTargets(plan.session, { history: earlier, day, level: advice?.level ?? null, cycle, tired: tiredDays(checkins) }) : [];
   const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);
 
-  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, heart, logs, increases }), advice, illness, usual, lifts, activities, heart, logs };
+  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, heart, logs, light: cycle.light, increases }), advice, illness, usual, lifts, activities, heart, logs };
 }

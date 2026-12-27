@@ -49,7 +49,7 @@ async function loadLogging(session: Logging["session"], day: string, live: boole
   return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live };
 }
 
-async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart): Promise<Advice | null> {
+async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart, light: boolean): Promise<Advice | null> {
   const [from, to] = [addDays(day, -2), addDays(day, -1)];
   const [checkins, days, logs] = await Promise.all([listCheckinsSince(addDays(day, -HISTORY_DAYS)), listPlanDays(from, to), listLogsSince(from, to)]);
   const checkin = checkins.find((row) => row.day === day);
@@ -62,6 +62,7 @@ async function adviceFor(session: Session, day: string, workouts: readonly Activ
       heavyLegs: unrecovered(workouts, heart, day, time, session) !== null,
       unusual: isUnusual(checkin, usualBefore(day, checkins)),
     }),
+    light,
   );
 }
 
@@ -92,7 +93,7 @@ async function Workout({ params, searchParams }: Props) {
   // A session trained past midnight goes on as it began.
   const live = day !== null && isStillOn(day);
   const [workouts, heart] = await Promise.all([isCardioSession(session) || live ? listActivities(until) : [], getHeart(until)]);
-  const advice = live ? await adviceFor(session, day, workouts, heart) : null;
+  const advice = live ? await adviceFor(session, day, workouts, heart, cycle.light) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
   const tone = TONE_CLASS[guide.tone];

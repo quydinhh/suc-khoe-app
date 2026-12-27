@@ -162,7 +162,8 @@ describe("a training cycle", () => {
 
   it("holds the speed in a light week and ignores that run afterwards", () => {
     const build = run("2026-11-24", { topSpeed: 11, ...EASY });
-    expect(planSimulation([build], NO_HEART, week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true } });
+    expect(planSimulation([build], NO_HEART, week(5))).toMatchObject({ kind: "bursts", burst: 11, size: { short: true }, reason: "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ." });
+    expect(planSimulation([build], NO_HEART, week(5), "reduced")).toMatchObject({ burst: 10, reason: "Tuần nhẹ: chạy nửa bài, sáng nay còn mệt nên chậm hơn lần trước 1 km/h." });
     const light = run("2026-12-01", { topSpeed: 14 });
     expect(planSimulation([light, build], NO_HEART, week(6))).toMatchObject({ burst: 12 });
   });

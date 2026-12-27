@@ -93,20 +93,32 @@ describe("readinessBand", () => {
 });
 
 describe("trainingAdvice", () => {
+  const advise = (session: Session, morning: MorningState, light = false) => trainingAdvice(session, morning, light);
   const none: MorningState = { readiness: null, sleepMinutes: null, feeling: null, strained: false, heavyLegs: false, unusual: false, painDays: 0, illness: null };
 
   it("stays silent without any input and on rest days", () => {
-    expect(trainingAdvice("strength_a", none)).toBeNull();
-    expect(trainingAdvice("rest", { ...none, readiness: 95 })).toBeNull();
+    expect(advise("strength_a", none)).toBeNull();
+    expect(advise("rest", { ...none, readiness: 95 })).toBeNull();
   });
 
   it("follows the readiness score", () => {
-    const level = (readiness: number) => trainingAdvice("strength_a", { ...none, readiness })?.level;
+    const level = (readiness: number) => advise("strength_a", { ...none, readiness })?.level;
     expect([85, 75, 65, 40].map(level)).toEqual(["full", "steady", "reduced", "recover"]);
   });
 
+  it("asks for no more than the light week does", () => {
+    const text = (session: Session, readiness: number) => advise(session, { ...none, readiness }, true)?.text;
+    // The guide of that week stops four short, so nothing here may allow two or three.
+    expect([95, 75].map((readiness) => text("strength_a", readiness))).toEqual(Array(2).fill("Tuần nhẹ: dừng khi còn làm thêm được 4 lần."));
+    expect([95, 75].map((readiness) => text("match_sim", readiness))).toEqual(Array(2).fill("Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ."));
+    // A bad morning still lowers the day further, and matches and easy runs are the same every week.
+    for (const [session, readiness] of [["strength_b", 65], ["match_sim", 40], ["football", 95], ["zone2", 95]] as const) {
+      expect(advise(session, { ...none, readiness }, true)).toEqual(advise(session, { ...none, readiness }));
+    }
+  });
+
   it("lets the owner lower the day when the numbers miss something", () => {
-    const level = (readiness: number | null, feeling: Feeling) => trainingAdvice("strength_a", { ...none, readiness, feeling })?.level;
+    const level = (readiness: number | null, feeling: Feeling) => advise("strength_a", { ...none, readiness, feeling })?.level;
     expect(level(85, "tired")).toBe("reduced");
     expect(level(65, "tired")).toBe("recover");
     expect(level(null, "tired")).toBe("reduced");
@@ -114,70 +126,70 @@ describe("trainingAdvice", () => {
   });
 
   it("rules training out while ill, whatever the numbers say", () => {
-    const ill = (days: number) => trainingAdvice("football", { ...none, readiness: 95, feeling: "sick", illness: { days, back: null } });
+    const ill = (days: number) => advise("football", { ...none, readiness: 95, feeling: "sick", illness: { days, back: null } });
     expect(ill(1)).toMatchObject({ level: "recover", title: "Nghỉ hẳn khi đang ốm", instead: "rest" });
     expect(ill(7)?.warning).not.toContain("nên đi khám");
     expect(ill(8)?.warning).toContain("Đã ốm 8 ngày, nên đi khám.");
   });
 
   it("starts again with an easy session, then lifting, then a match", () => {
-    const after = (session: Session, back: number) => trainingAdvice(session, { ...none, readiness: 95, illness: { days: 4, back } });
+    const after = (session: Session, back: number) => advise(session, { ...none, readiness: 95, illness: { days: 4, back } });
     expect([1, 2, 3].map((back) => after("football", back)?.level)).toEqual(["recover", "recover", "reduced"]);
     expect([1, 2, 3].map((back) => after("strength_a", back)?.level)).toEqual(["recover", "reduced", "reduced"]);
     expect([1, 2, 3].map((back) => after("zone2", back)?.level)).toEqual(["reduced", "reduced", "reduced"]);
     expect(after("strength_a", 1)?.instead).toBe("zone2");
     expect(after("strength_a", 2)?.reason).toBe("Tập nhẹ sau ốm, ngày 2/4 · Sẵn sàng 95");
-    expect(trainingAdvice("strength_a", { ...none, readiness: 40, illness: { days: 4, back: 3 } })?.level).toBe("recover");
+    expect(advise("strength_a", { ...none, readiness: 40, illness: { days: 4, back: 3 } })?.level).toBe("recover");
   });
 
   it("holds the weights after two hard days in a row", () => {
-    expect(trainingAdvice("strength_a", { ...none, readiness: 90, strained: true })?.level).toBe("steady");
-    expect(trainingAdvice("strength_a", { ...none, readiness: 65, strained: true })?.level).toBe("reduced");
+    expect(advise("strength_a", { ...none, readiness: 90, strained: true })?.level).toBe("steady");
+    expect(advise("strength_a", { ...none, readiness: 65, strained: true })?.level).toBe("reduced");
   });
 
   it("says what the level is based on", () => {
-    const advice = trainingAdvice("strength_a", { readiness: 82, sleepMinutes: 450, feeling: "pain", strained: true, heavyLegs: true, unusual: true, painDays: 1, illness: null });
+    const advice = advise("strength_a", { readiness: 82, sleepMinutes: 450, feeling: "pain", strained: true, heavyLegs: true, unusual: true, painDays: 1, illness: null });
     expect(advice?.reason).toBe("Bạn đang đau · Sẵn sàng 82 · Ngủ 7 giờ 30 phút · Hai ngày liền tập nặng");
     expect(advice?.warning).toContain("đi khám");
-    expect(trainingAdvice("strength_a", { ...none, readiness: 82 })?.warning).toBeNull();
+    expect(advise("strength_a", { ...none, readiness: 82 })?.warning).toBeNull();
   });
 
   it("holds back after a night of six hours or less", () => {
-    expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 350 })?.level).toBe("steady");
-    expect(trainingAdvice("strength_a", { ...none, readiness: 90, sleepMinutes: 380 })?.level).toBe("full");
-    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 350 })?.level).toBe("steady");
-    expect(trainingAdvice("strength_a", { ...none, sleepMinutes: 440 })?.level).toBe("full");
+    expect(advise("strength_a", { ...none, readiness: 90, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(advise("strength_a", { ...none, readiness: 90, sleepMinutes: 380 })?.level).toBe("full");
+    expect(advise("strength_a", { ...none, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(advise("strength_a", { ...none, sleepMinutes: 440 })?.level).toBe("full");
   });
 
   it("holds back further the shorter the night", () => {
-    const level = (sleepMinutes: number) => trainingAdvice("strength_a", { ...none, readiness: 95, sleepMinutes })?.level;
+    const level = (sleepMinutes: number) => advise("strength_a", { ...none, readiness: 95, sleepMinutes })?.level;
     expect([361, 360, 300, 299, 240, 239].map(level)).toEqual(["full", "steady", "steady", "reduced", "reduced", "recover"]);
   });
 
   it("holds the weights when HRV and pulse are both off and there is no score", () => {
     const off = { ...none, unusual: true };
-    expect(trainingAdvice("strength_a", off)).toMatchObject({ level: "steady", reason: "HRV thấp và nhịp tim nghỉ cao hơn thường lệ" });
+    expect(advise("strength_a", off)).toMatchObject({ level: "steady", reason: "HRV thấp và nhịp tim nghỉ cao hơn thường lệ" });
     // The score already has both of them in it.
-    expect(trainingAdvice("strength_a", { ...off, readiness: 85 })).toMatchObject({ level: "full", reason: "Sẵn sàng 85" });
+    expect(advise("strength_a", { ...off, readiness: 85 })).toMatchObject({ level: "full", reason: "Sẵn sàng 85" });
     // Never lower than that by itself, and no lower on top of something else.
-    expect(trainingAdvice("strength_a", { ...off, sleepMinutes: 350 })?.level).toBe("steady");
-    expect(trainingAdvice("strength_a", { ...off, feeling: "tired" })?.level).toBe("reduced");
+    expect(advise("strength_a", { ...off, sleepMinutes: 350 })?.level).toBe("steady");
+    expect(advise("strength_a", { ...off, feeling: "tired" })?.level).toBe("reduced");
   });
 
   it("spares heavy legs in a match or run, not in the gym", () => {
     const heavy = { ...none, readiness: 90, heavyLegs: true };
-    expect(trainingAdvice("football", heavy)).toMatchObject({ level: "steady", reason: "Sẵn sàng 90 · Chân chưa hồi hết" });
-    expect(trainingAdvice("match_sim", { ...none, heavyLegs: true })).toMatchObject({ level: "steady", text: "Chạy đủ bài, không tăng tốc." });
-    expect(trainingAdvice("match_sim", { ...heavy, readiness: 65 })?.level).toBe("reduced");
-    expect(trainingAdvice("strength_b", heavy)).toMatchObject({ level: "full", reason: "Sẵn sàng 90" });
-    expect(trainingAdvice("strength_b", { ...none, heavyLegs: true })).toBeNull();
+    expect(advise("football", heavy)).toMatchObject({ level: "steady", reason: "Sẵn sàng 90 · Chân chưa hồi hết" });
+    expect(advise("match_sim", { ...none, heavyLegs: true })).toMatchObject({ level: "steady", text: "Chạy đủ bài, không tăng tốc." });
+    expect(advise("match_sim", { ...heavy, readiness: 65 })?.level).toBe("reduced");
+    expect(advise("strength_b", heavy)).toMatchObject({ level: "full", reason: "Sẵn sàng 90" });
+    expect(advise("strength_b", { ...none, heavyLegs: true })).toBeNull();
   });
 
   it("offers an easy day only for sessions the planner can move", () => {
-    expect(trainingAdvice("strength_b", { ...none, readiness: 50 })?.instead).toBe("zone2");
-    expect(trainingAdvice("match_sim", { ...none, readiness: 50 })?.instead).toBe("zone2");
-    expect(trainingAdvice("football", { ...none, readiness: 50 })?.instead).toBe("rest");
-    expect(trainingAdvice("zone2", { ...none, readiness: 50 })?.instead).toBeNull();
+    expect(advise("strength_b", { ...none, readiness: 50 })?.instead).toBe("zone2");
+    expect(advise("match_sim", { ...none, readiness: 50 })?.instead).toBe("zone2");
+    expect(advise("football", { ...none, readiness: 50 })?.instead).toBe("rest");
+    expect(advise("zone2", { ...none, readiness: 50 })?.instead).toBeNull();
   });
 });
 
@@ -200,7 +212,7 @@ describe("morningState", () => {
   });
 
   it("sends the owner to a doctor on the fourth day of pain", () => {
-    const warning = (days: number) => trainingAdvice("strength_a", { readiness: 90, sleepMinutes: 450, feeling: "pain", strained: false, heavyLegs: false, unusual: false, painDays: days, illness: null })?.warning;
+    const warning = (days: number) => trainingAdvice("strength_a", { readiness: 90, sleepMinutes: 450, feeling: "pain", strained: false, heavyLegs: false, unusual: false, painDays: days, illness: null }, false)?.warning;
     expect(warning(3)).toBe("Tránh bài làm chỗ đau nặng hơn. Sưng to hoặc không trụ được chân thì đi khám ngay.");
     expect(warning(4)).toBe("Đã đau 4 ngày, nên đi khám. Tránh bài làm chỗ đau nặng hơn.");
   });

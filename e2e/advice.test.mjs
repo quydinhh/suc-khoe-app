@@ -179,3 +179,22 @@ test("the numbers come first until they are in, then the session does", async ()
   await today();
   assert.ok((await top(photos)) < (await top(link("Xem giáo án"))));
 });
+
+test("in the light week everything asks for the same number of reps left", async () => {
+  await morning(0, { readiness: 95 });
+  // After weeks without training the cycle would start over.
+  await app.sql("insert into activities (day, session, start_time, duration_minutes, source) values ($1, 'zone2', '07:00', 30, 'manual')", [day(-4)]);
+  await today();
+  const anchor = await app.sql("select value from app_state where key = 'cycle_anchor'");
+  const monday = new Date(`${day()}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 28);
+  await app.sql("update app_state set value = $1 where key = 'cycle_anchor'", [monday.toISOString().slice(0, 10)]);
+  for (const path of ["/", `/workouts/strength_a?day=${day()}`]) {
+    await app.open(page, path);
+    const shown = await text();
+    assert.match(shown, /còn 4 lần/, path);
+    assert.match(shown, /Tuần nhẹ: dừng khi còn làm thêm được 4 lần/, path);
+    assert.doesNotMatch(shown, /2–3 lần|3–4 lần/, path);
+  }
+  await app.sql("update app_state set value = $1 where key = 'cycle_anchor'", [anchor]);
+});

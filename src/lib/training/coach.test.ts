@@ -110,7 +110,7 @@ const DAYS: CoachDay[] = [
   { day: "2026-11-20", session: "strength_b", busy: false, done: false },
 ];
 
-const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], heart: NO_HEART, logs: [], increases: [], ...values });
+const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], heart: NO_HEART, logs: [], light: false, increases: [], ...values });
 const titles = (values: Partial<CoachInput>) => dailyNotes(input(values)).map((note) => note.title);
 
 describe("dailyNotes", () => {
@@ -130,6 +130,13 @@ describe("dailyNotes", () => {
     const evening = { day: "2026-11-19", time: "18:00", days: [{ day: "2026-11-19", session: "strength_b" as const, busy: false, done: false }] };
     expect(titles({ ...evening, workouts: [today] })[0]).toBe("Chân chưa hồi hết sau đá banh hôm nay");
     expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
+  });
+
+  it("spares the legs as much as the light week does", () => {
+    const evening: Partial<CoachInput> = { day: "2026-11-18", days: [{ day: "2026-11-18", session: "strength_a", busy: false, done: false }], workouts: [MATCH] };
+    const text = (light: boolean) => dailyNotes(input({ ...evening, light })).find(({ title }) => title.startsWith("Chân chưa hồi hết"))?.text;
+    expect(text(false)).toBe("Bài chân dừng khi còn làm thêm được 3–4 lần.");
+    expect(text(true)).toBe("Bài chân dừng khi còn làm thêm được 4 lần.");
   });
 
   it("does not count an easy run as a match", () => {

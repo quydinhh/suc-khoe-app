@@ -337,7 +337,7 @@ export function planSimulation(workouts: readonly Workout[], heart: Heart, cycle
   };
 
   function reason(): string {
-    if (cycle.light) return "Tuần nhẹ: chạy nửa bài, giữ tốc độ cũ.";
+    if (cycle.light) return `Tuần nhẹ: chạy nửa bài, ${tired ? "sáng nay còn mệt nên chậm hơn lần trước 1 km/h" : "giữ tốc độ cũ"}.`;
     if (best === 0) return "Tốc độ khởi điểm. Gửi ảnh buổi chạy để app chỉnh theo sức bạn.";
     if (strained) return "Lần trước kiệt sức, nên giữ tốc độ cũ.";
     if (tired) return "Sáng nay còn mệt: chậm hơn lần trước 1 km/h.";

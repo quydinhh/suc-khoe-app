@@ -24,7 +24,8 @@ function squat(history: SetLog[], level: AdviceLevel | null = "full", day = DAY)
 
 describe("suggestNext", () => {
   it("asks the owner to find a weight the first time", () => {
-    expect(squat([])).toMatchObject({ kind: "first", kg: null, sets: 3, amount: 6 });
+    expect(squat([])).toMatchObject({ kind: "first", kg: null, sets: 3, amount: 6, reason: "Chọn mức tạ làm được 8 lần mà vẫn còn dư 2–3 lần." });
+    expect(suggestNext({ target: SQUAT, load: LOADS["back-squat"], history: [], day: DAY, level: "full", phase: "light" }).reason).toContain("vẫn còn dư 4 lần");
   });
 
   it("fills the rep range before adding weight", () => {
