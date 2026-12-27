@@ -31,6 +31,29 @@ type DurationField = (typeof DURATIONS)[DurationKey]["hours" | "mins"];
 export type CheckinField = "day" | "note" | NumberKey | ClockKey | DurationField;
 export type CheckinFormValues = Record<CheckinField, string>;
 
+/** One number of the form as it is read, not typed. `field` is the input to correct it in. */
+export type FilledMetric = { key: NumberKey | DurationKey | ClockKey; field: CheckinField; label: string; value: string };
+
+const CLOCK_LABELS: Record<ClockKey, string> = { bedTime: "Giờ đi ngủ", wakeTime: "Giờ thức dậy" };
+
+/** Everything that is filled in, in the order of the form. */
+export function filledMetrics(values: CheckinFormValues): FilledMetric[] {
+  const duration = (key: DurationKey): FilledMetric => {
+    const { label, hours, mins } = DURATIONS[key];
+    const isEmpty = values[hours] === "" && values[mins] === "";
+    return { key, field: hours, label, value: isEmpty ? "" : formatDurationVi(Number(values[hours]) * 60 + Number(values[mins])) };
+  };
+  const number = (key: NumberKey): FilledMetric => ({ key, field: key, label: NUMBER_LIMITS[key].label, value: values[key] });
+  const clock = (key: ClockKey): FilledMetric => ({ key, field: key, label: CLOCK_LABELS[key], value: values[key] });
+  return [
+    duration("sleepMinutes"),
+    ...(["readiness", "sleepScore", "restingHr", "hrvMs"] as const).map(number),
+    ...(["deepMinutes", "lightMinutes", "remMinutes", "napMinutes"] as const).map(duration),
+    ...CLOCK_KEYS.map(clock),
+    ...(["awakenings", "sleepHr", "spo2", "respRate"] as const).map(number),
+  ].filter(({ value }) => value !== "");
+}
+
 const MAX_DAY_MINUTES = 1440;
 const NUMBER_KEYS = Object.keys(NUMBER_LIMITS) as NumberKey[];
 const DURATION_KEYS = Object.keys(DURATIONS) as DurationKey[];
@@ -82,8 +105,8 @@ const checkinFormSchema = z
     remMins: mins("remMinutes"),
     napHours: hours("napMinutes"),
     napMins: mins("napMinutes"),
-    bedTime: clock("Giờ đi ngủ"),
-    wakeTime: clock("Giờ thức dậy"),
+    bedTime: clock(CLOCK_LABELS.bedTime),
+    wakeTime: clock(CLOCK_LABELS.wakeTime),
     awakenings: metric("awakenings"),
     sleepHr: metric("sleepHr"),
     spo2: metric("spo2"),

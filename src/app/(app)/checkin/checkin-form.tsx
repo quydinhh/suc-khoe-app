@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useState, type ComponentProps, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { DeleteButton } from "@/components/delete-button";
 import { Doubts } from "@/components/doubts";
 import { Chevron } from "@/components/exercise";
@@ -9,6 +10,7 @@ import { NewDayNote } from "@/components/new-day-note";
 import { Card, Field, FormError, PrimaryButton, TextInput } from "@/components/ui";
 import {
   DURATIONS,
+  filledMetrics,
   metricsToForm,
   NUMBER_LIMITS,
   type CheckinField,
@@ -26,6 +28,7 @@ import type { WatchKey, WatchReading } from "@/lib/watch/parse";
 import type { ScreenshotReadings } from "@/lib/watch/read-screenshots";
 import { InboxActivities, type SessionsByDay } from "../activity/inbox-activities";
 import { deleteCheckinAction, saveCheckin } from "./actions";
+import { ReadingReview, type Marks } from "./reading-review";
 import { ScreenshotReader } from "./screenshot-reader";
 
 const FORM_ID = "checkin-form";
@@ -43,9 +46,6 @@ const DETAIL_FIELDS: readonly CheckinField[] = [
   "bedTime",
   "wakeTime",
 ];
-
-/** Which inputs a screenshot filled in, and whether the number needs a second look. */
-type Marks = { [K in WatchKey]?: "read" | "review" };
 
 function marksFrom(reading: WatchReading): Marks {
   const keys = Object.keys(reading.metrics) as WatchKey[];
@@ -111,7 +111,12 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
   const [summary, setSummary] = useState<string[]>([]);
   const [showDetails, setShowDetails] = useState(() => DETAIL_FIELDS.some((name) => values[name] !== ""));
   const [appliedInbox, setAppliedInbox] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const router = useRouter();
+  const isRead = Object.keys(marks).length > 0;
+  // Numbers from pictures are first shown to be compared. The form behind them is for corrections.
+  const reviewing = isRead && !editing && state.errors.length === 0;
 
   // New pictures fill in their numbers once, on top of what is already typed.
   if (inbox?.checkin && inbox.id !== appliedInbox) {
@@ -125,6 +130,17 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
       ...describe(reading),
     ]);
     if (DETAIL_FIELDS.some((name) => read[name] !== undefined)) setShowDetails(true);
+    setEditing(false);
+  }
+
+  function edit(field: CheckinField) {
+    // The keyboard of an iPhone only opens for a focus within the tap itself.
+    flushSync(() => {
+      setEditing(true);
+      if (DETAIL_FIELDS.includes(field)) setShowDetails(true);
+    });
+    const input = form.current?.elements.namedItem(field);
+    if (input instanceof HTMLInputElement) input.focus();
   }
 
   function open(readings: ScreenshotReadings) {
@@ -200,72 +216,90 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
     );
   }
 
+  const saveButton = (label: string, props?: ComponentProps<"button">) => (
+    <PrimaryButton type="submit" disabled={pending} {...props}>
+      {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : label}
+    </PrimaryButton>
+  );
+  // With everything filled in there is no need to scroll to the end of the form.
+  const saveNow = isRead ? saveButton("Lưu luôn", { form: FORM_ID }) : null;
+
   return (
     <>
-      <ScreenshotReader maxDay={maxDay} summary={summary} onRead={open}>
-        {/* With everything filled in there is no need to scroll to the end of the form. */}
-        {Object.keys(marks).length > 0 ? (
-          <PrimaryButton type="submit" form={FORM_ID} disabled={pending}>
-            {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu luôn"}
-          </PrimaryButton>
-        ) : null}
-      </ScreenshotReader>
+      {reviewing ? (
+        <ReadingReview day={saved.day} maxDay={maxDay} summary={summary} metrics={filledMetrics(values)} marks={marks} onRead={open} onEdit={edit}>
+          {saveNow}
+        </ReadingReview>
+      ) : (
+        <ScreenshotReader maxDay={maxDay} summary={summary} onRead={open}>
+          {saveNow}
+        </ScreenshotReader>
+      )}
 
-      <form id={FORM_ID} action={formAction} onSubmit={submit} className="flex flex-col gap-5">
-        <input type="hidden" name="source" value={Object.keys(marks).length > 0 ? "screenshot" : "manual"} />
+      <form
+        ref={form}
+        id={FORM_ID}
+        action={formAction}
+        onSubmit={submit}
+        // The browser cannot point at an invalid field while it is out of sight.
+        onInvalidCapture={() => {
+          setEditing(true);
+          setShowDetails(true);
+        }}
+        className="flex flex-col gap-5"
+      >
+        <input type="hidden" name="source" value={isRead ? "screenshot" : "manual"} />
 
-        <Field label="Ngày">
-          <TextInput type="date" name="day" defaultValue={saved.day} min={FIRST_RECORD_DAY} max={maxDay} required onChange={(event) => loadDay(event.target.value)} />
-        </Field>
+        <div className={reviewing ? "hidden" : "contents"}>
+          <Field label="Ngày">
+            <TextInput type="date" name="day" defaultValue={saved.day} min={FIRST_RECORD_DAY} max={maxDay} required onChange={(event) => loadDay(event.target.value)} />
+          </Field>
 
-        {duration("sleepMinutes", "Thời gian ngủ đêm qua")}
+          {duration("sleepMinutes", "Thời gian ngủ đêm qua")}
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-          {number("readiness", "0–100")}
-          {number("sleepScore", "0–100")}
-          {number("restingHr", "bpm")}
-          {number("hrvMs", "ms")}
-        </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+            {number("readiness", "0–100")}
+            {number("sleepScore", "0–100")}
+            {number("restingHr", "bpm")}
+            {number("hrvMs", "ms")}
+          </div>
 
-        <Card>
-          <details
-            className="group"
-            open={showDetails}
-            onToggle={(event) => setShowDetails(event.currentTarget.open)}
-            // The browser cannot point at an invalid field while it is folded away.
-            onInvalidCapture={() => setShowDetails(true)}
-          >
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
-              Chi tiết giấc ngủ
-              <Chevron className="group-open:rotate-180" />
-            </summary>
-            <div className="flex flex-col gap-4 pt-4">
-              {DETAIL_DURATIONS.map((key) => duration(key, DURATIONS[key].label))}
-              <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-                {clock("bedTime", "Giờ đi ngủ")}
-                {clock("wakeTime", "Giờ thức dậy")}
-                {DETAIL_NUMBERS.map(({ key, hint }) => number(key, hint))}
+          <Card>
+            <details
+              className="group"
+              open={showDetails}
+              onToggle={(event) => setShowDetails(event.currentTarget.open)}
+            >
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+                Chi tiết giấc ngủ
+                <Chevron className="group-open:rotate-180" />
+              </summary>
+              <div className="flex flex-col gap-4 pt-4">
+                {DETAIL_DURATIONS.map((key) => duration(key, DURATIONS[key].label))}
+                <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+                  {clock("bedTime", "Giờ đi ngủ")}
+                  {clock("wakeTime", "Giờ thức dậy")}
+                  {DETAIL_NUMBERS.map(({ key, hint }) => number(key, hint))}
+                </div>
               </div>
-            </div>
-          </details>
-        </Card>
+            </details>
+          </Card>
 
-        <Field label="Ghi chú">
-          <textarea
-            name="note"
-            rows={3}
-            maxLength={1000}
-            value={values.note}
-            onChange={(event) => setValues((current) => ({ ...current, note: event.target.value }))}
-            className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
-          />
-        </Field>
+          <Field label="Ghi chú">
+            <textarea
+              name="note"
+              rows={3}
+              maxLength={1000}
+              value={values.note}
+              onChange={(event) => setValues((current) => ({ ...current, note: event.target.value }))}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+            />
+          </Field>
+        </div>
 
         <FormError messages={state.errors} />
         <Doubts messages={state.doubts} />
-        <PrimaryButton type="submit" disabled={pending}>
-          {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu"}
-        </PrimaryButton>
+        {reviewing ? null : saveButton("Lưu")}
       </form>
     </>
   );

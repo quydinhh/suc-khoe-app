@@ -37,7 +37,9 @@ before(async () => {
 });
 after(() => app?.close());
 
-test("a screenshot fills the form without leaving the phone", async () => {
+const saved = () => app.sql("select day::text, resting_hr, nap_minutes from daily_checkins");
+
+test("a screenshot is read without leaving the phone, and a tap on a number corrects it", async () => {
   const picture = await drawHeartRate(day());
   const sent = [];
   page.on("request", (request) => {
@@ -47,13 +49,38 @@ test("a screenshot fills the form without leaving the phone", async () => {
   await app.open(page, "/checkin");
   await page.locator('input[type="file"]').last().setInputFiles(picture);
   await page.getByRole("status").filter({ hasText: "Đã điền" }).waitFor({ timeout: 40_000 });
-  assert.equal(await page.locator('input[name="restingHr"]').inputValue(), "58");
   assert.deepEqual(sent, []);
+  // Everything to compare with the picture is on one screen, and the form is out of the way.
+  const pulse = page.locator('input[name="restingHr"]');
+  assert.deepEqual(await page.locator("main li button").allInnerTexts().then((texts) => texts.map((text) => text.replace(/\s+/g, " ")).sort()), ["Ngủ ngắn 35 phút", "Nhịp tim nghỉ 58"]);
+  assert.equal(await pulse.isVisible(), false);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
 
+  await page.getByRole("button", { name: /Nhịp tim nghỉ/ }).click();
+  assert.equal(await pulse.evaluate((input) => input === document.activeElement), true);
+  assert.equal(await pulse.inputValue(), "58");
+  await pulse.fill("57");
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
-  assert.equal(await app.sql("select day::text, resting_hr, nap_minutes from daily_checkins"), `${day()} 58 35`);
+  assert.equal(await saved(), `${day()} 57 35`);
   await page.locator("dl", { hasText: "Ngủ ngắn" }).getByText("35 phút").waitFor();
+});
+
+test("one more picture goes in at the top of Today and is saved with one tap", async () => {
+  const add = page.locator("main:visible label:visible:has(input[type=file])");
+  assert.equal(await add.innerText(), "Thêm ảnh");
+  assert.ok((await add.boundingBox()).y < 160);
+  await add.locator('input[type="file"]').setInputFiles(await drawHeartRate(day()));
+  await page.waitForURL(/checkin/, { timeout: 40_000 });
+  await page.getByRole("button", { name: "Lưu luôn" }).click();
+  await page.waitForURL(`${app.base}/`);
+  assert.equal(await saved(), `${day()} 58 35`);
+
+  // Coming back to correct something is not another look at that picture.
+  await page.locator("main:visible").getByRole("link", { name: "Sửa", exact: true }).click();
+  await page.waitForURL(/checkin/);
+  await page.locator('main:visible input[name="restingHr"]:visible').waitFor();
+  assert.equal(await page.locator('main:visible input[name="restingHr"]:visible').inputValue(), "58");
 });
 
 test("all data can be downloaded as one file", async () => {
