@@ -1,7 +1,8 @@
 // Service worker of the coach tab: keeps it usable without a connection (gyms have poor
 // signal) and shows the trainer's notifications from the coach server.
-// Exercise pictures are kept for good: replacing one that exists needs a new number here.
+// Pictures and the font are kept for good: replacing one that exists needs a new number here.
 const CACHE = "coach-v1";
+const KEPT = ["/coach/", "/exercises/", "/figures/", "/fonts/"];
 const PAGE = "/coach";
 /** A slow connection should not keep the trainer waiting when a saved copy is there. */
 const PATIENCE_MS = 3000;
@@ -66,7 +67,7 @@ self.addEventListener("fetch", (event) => {
     if (url.pathname === PAGE) event.respondWith(page(event));
     return;
   }
-  if (url.pathname.startsWith("/coach/") || url.pathname.startsWith("/exercises/")) event.respondWith(savedFirst(request));
+  if (KEPT.some((folder) => url.pathname.startsWith(folder))) event.respondWith(savedFirst(request));
 });
 
 self.addEventListener("push", (event) => {

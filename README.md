@@ -142,6 +142,7 @@ Cả hai cần header `Authorization: Bearer <mã>`. Tạo, đổi hoặc hủy 
 Tab Coach là app [Siết dáng](https://github.com/quydinhh/siet-dang) chạy ngay trong app này. Học viên vẫn dùng app Siết dáng riêng, không vào được app này.
 
 - Nguồn duy nhất là `index.html` của repo `siet-dang`. Sửa ở đó, rồi chạy `npm run sync:coach -- <đường dẫn tới index.html>` để sinh lại `public/coach`. Không sửa tay trong `public/coach`.
+- Phông chữ và hình người tập của tab Coach nằm ở `public/fonts` và `public/figures`, giống hệt file cùng tên bên `siet-dang`. Đổi một file thì đổi cả hai nơi và tăng số trong `CACHE` của `public/coach-sw.js`.
 - Phần chỉ dành cho tab Coach trong nguồn đi theo cờ `EMBED` (thẻ `html` có `data-embed`).
 - Dữ liệu coach nằm ở máy chủ và database riêng của Siết dáng. PT nhập mã một lần, mã lưu trên máy đó; không ghi mã hay dữ liệu học viên vào repo này.
 - `next.config.ts` đặt Content-Security-Policy riêng cho `/coach`: chỉ chạy script của chính trang và chỉ gọi máy chủ coach.

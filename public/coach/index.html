@@ -6,22 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Coach · Sức khỏe</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1210">
+<meta name="theme-color" content="#0f1a1d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sức khỏe">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/coach/app.css?v=86971d3993">
+<link rel="stylesheet" href="/coach/app.css?v=d4b781c319">
 </head>
 <body>
 <div class="login" id="login" hidden>
-  <form id="lform" autocomplete="off">
-    
+  <div class="lift"><img class="fig" id="lfig" alt=""></div>
+  <form id="lform">
     <h1>Coach</h1>
     <p>Nhập mã PT của app Siết dáng. Chỉ cần nhập một lần trên máy này.</p>
-    <label for="lcode" class="vh">Mã truy cập</label>
+    <label class="vh" for="lcode">Mã truy cập</label>
     <div class="lrow"><input id="lcode" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="VD: PT-XXXX-XXXX" required aria-describedby="lerr"><button type="button" id="lpaste" hidden>Dán</button></div>
     <div class="err" id="lerr" role="alert"></div>
     <button class="btn" id="lbtn">Kết nối</button>
@@ -30,7 +29,7 @@
 </div>
 
 <div id="app" hidden>
-  <header class="top"><div class="in"><div class="t"><h1>Coach</h1><p><span id="hname"></span> · <span id="hsub"></span></p></div><span class="badge" id="hpkg" hidden></span></div></header>
+  <header class="top"><div class="in"><div class="t"><h1 id="hname">Học viên</h1><p id="hsub"></p></div><button class="badge" id="hpkg" hidden></button></div></header>
   <nav class="bar" aria-label="Các phần của Coach"><div class="in">
     <button data-tab="today"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>Hôm nay</button>
     <button data-tab="train"><svg viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 10v4M20.5 10v4M6.5 12h11"/></svg>Tập</button>
@@ -41,12 +40,11 @@
   <main class="view" id="view"></main>
   
 </div>
-
-
-
-
-<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sht"><div class="pn2"><header><h2 id="sht"></h2><button class="x" id="shx" aria-label="Đóng">×</button></header><div class="bd" id="shb"></div></div></div>
-<div class="rest" id="rest" hidden role="timer" aria-live="off"><div class="rt1"><span id="rlb">Nghỉ giữa hiệp</span><span id="rnx"></span></div><div class="rt2"><span class="tm" id="rtm">0:00</span><button id="rminus" aria-label="Bớt 15 giây">−15s</button><button id="rplus" aria-label="Thêm 15 giây">+15s</button><button id="rskip">Bỏ qua</button></div><i id="rbar"></i></div>
+<div class="dock" id="dock">
+  <div class="rest" id="rest" hidden role="timer" aria-live="off"><div class="rt1"><span id="rlb">Nghỉ giữa hiệp</span><span id="rnx"></span></div><div class="rt2"><span class="tm" id="rtm">0:00</span><button id="rminus" aria-label="Bớt 15 giây">−15</button><button id="rplus" aria-label="Thêm 15 giây">+15</button><button id="rskip">Bỏ qua</button></div><i id="rbar"></i></div>
+  <div id="dk"></div>
+</div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sht"><div class="pn2"><header><h2 id="sht"></h2><button class="x" id="shx" aria-label="Đóng"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="bd" id="shb"></div></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <nav class="hostnav" aria-label="Điều hướng chính"><div>
 <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hôm nay</a>
@@ -55,6 +53,6 @@
 <a href="/progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4.5-5 3.5 3 6-7M14.5 6H19v4.5"/></svg>Tiến bộ</a>
 <a href="/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4"/></svg>Cài đặt</a>
 </div></nav>
-<script src="/coach/app.js?v=1a66107dec"></script>
+<script src="/coach/app.js?v=4ca392cab7"></script>
 </body>
 </html>

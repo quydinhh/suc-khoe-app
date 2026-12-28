@@ -16,8 +16,6 @@ if (styles.length === 0 || scripts.length !== 1 || !body) throw new Error("index
 if (!scripts[0].includes("const EMBED=")) throw new Error("This index.html has no embedded mode");
 if (/\son[a-z]+="/.test(source)) throw new Error("Inline event handlers would be blocked by the Content-Security-Policy");
 
-const css = styles.join("\n");
-const js = scripts[0];
 const stamp = (text) => createHash("sha256").update(text).digest("hex").slice(0, 10);
 
 function replaceOnce(text, from, to) {
@@ -25,15 +23,17 @@ function replaceOnce(text, from, to) {
   return text.replace(from, () => to);
 }
 
+// The heading font lies in public/fonts here, where the service worker can keep it.
+const css = replaceOnce(styles.join("\n"), "url(fonts/", "url(/fonts/");
+const js = scripts[0];
+
 const nav = TABS.map(
   ({ href, label, icon }) =>
     `<a href="${href}"${href === "/coach" ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${label}</a>`,
 ).join("\n");
 
 let page = body;
-page = replaceOnce(page, '<h1 id="hname">Học viên</h1><p id="hsub"></p>', '<h1>Coach</h1><p><span id="hname"></span> · <span id="hsub"></span></p>');
 page = replaceOnce(page, '<nav class="bar" aria-label="Điều hướng">', '<nav class="bar" aria-label="Các phần của Coach">');
-page = replaceOnce(page, '<img src="icon-192.png" alt="">', "");
 page = replaceOnce(page, "<h1>Siết dáng</h1>", "<h1>Coach</h1>");
 page = replaceOnce(page, "<p>Sổ tay PT – học viên: giáo án, ghi tạ từng hiệp, số đo và gói buổi tập.</p>", "<p>Nhập mã PT của app Siết dáng. Chỉ cần nhập một lần trên máy này.</p>");
 page = replaceOnce(page, "<small>PT và học viên mỗi người có một mã riêng. Chưa có mã? Hỏi PT của bạn.</small>", "");
@@ -51,11 +51,10 @@ const html = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Coach · Sức khỏe</title>
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0c1210">
+<meta name="theme-color" content="#0f1a1d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sức khỏe">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/coach/app.css?v=${stamp(css)}">

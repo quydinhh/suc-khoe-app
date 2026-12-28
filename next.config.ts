@@ -38,6 +38,7 @@ const coachPolicy = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
+  "font-src 'self'",
   `connect-src 'self' ${COACH_API}`,
   "manifest-src 'self'",
   "worker-src 'self'",
