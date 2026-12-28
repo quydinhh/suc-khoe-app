@@ -35,7 +35,7 @@ const WARMUP_REST = [45, 60] as const;
 const RESERVE = ["0", "1", "2", "3", "4+"];
 
 /** Room for the tab bar and the timer above it. */
-const ABOVE_TIMER = "scroll-mb-[calc(12.5rem+env(safe-area-inset-bottom))]";
+const ABOVE_TIMER = "scroll-mb-[calc(var(--tabs-top)+9rem)]";
 
 /** A main lift's place in the workout. Extras have none: they are done in any order, or not at all. */
 export type LiftPlace = { order: number; link: LiftLink };
@@ -237,7 +237,7 @@ export function SetLogger({
   const rests = restsTaken(rows.map((row) => ({ kg: null, amount: 0, at: row.done ? row.at : null })));
 
   return (
-    <div ref={root} className="flex flex-col gap-3 rounded-xl border border-border px-2 py-3" data-logger={option.id}>
+    <div ref={root} className="flex flex-col gap-3 rounded-2xl bg-fill px-2 py-3" data-logger={option.id}>
       {options.length > 1 ? (
         <label htmlFor={selectId} className="flex items-center justify-between gap-3 text-sm">
           <span className="shrink-0 text-muted">Bài đã tập</span>
@@ -250,7 +250,7 @@ export function SetLogger({
               setTouched(false);
               setChosen(event.target.value as ExerciseId);
             }}
-            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-2 font-medium"
+            className="h-11 min-w-0 flex-1 rounded-[14px] border border-border bg-surface px-2.5 font-medium"
           >
             {options.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
@@ -285,7 +285,7 @@ export function SetLogger({
                   type="button"
                   aria-label={`${rowName(rows, index)}, đổi thành ${row.warmup ? "hiệp chính" : "khởi động"}`}
                   onClick={() => switchKind(index)}
-                  className={`h-12 rounded-lg text-sm font-semibold ${WIDER_TAP} ${row.warmup ? "bg-intense/10 text-intense" : "bg-muted/10 text-muted"}`}
+                  className={`h-12 rounded-lg text-sm font-semibold ${WIDER_TAP} ${row.warmup ? "bg-warn/10 text-warn" : "bg-muted/10 text-muted"}`}
                 >
                   {row.warmup ? "KĐ" : rowName(rows, index).split(" ").at(-1)}
                 </button>
@@ -309,7 +309,7 @@ export function SetLogger({
                 aria-pressed={row.done}
                 data-next={index === next ? "" : undefined}
                 onClick={() => toggle(index)}
-                className={`flex h-12 items-center justify-center rounded-xl border-2 ${ABOVE_TIMER} ${
+                className={`flex h-12 items-center justify-center rounded-[14px] border-2 ${ABOVE_TIMER} ${
                   row.done ? "border-accent bg-accent text-accent-foreground" : "border-border text-muted"
                 }`}
               >
@@ -342,7 +342,7 @@ export function SetLogger({
                 type="button"
                 aria-pressed={rir === value}
                 onClick={() => answer(value)}
-                className={`h-11 rounded-xl border text-sm font-semibold ${rir === value ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"}`}
+                className={`h-11 rounded-2xl text-sm font-semibold ${rir === value ? "bg-accent text-accent-foreground" : "bg-fill"}`}
               >
                 {label}
               </button>
@@ -355,7 +355,7 @@ export function SetLogger({
         {unsent?.state === "sending" ? (
           <span className="text-muted">Đang lưu…</span>
         ) : unsent?.state === "waiting" ? (
-          <span className="text-intense">{areKept ? `Đã cất trong máy, ${signedOut ? "đăng nhập lại" : "có mạng"} sẽ tự gửi.` : "Máy hết chỗ lưu. Đừng đóng app cho tới khi có mạng."}</span>
+          <span className="text-warn">{areKept ? `Đã cất trong máy, ${signedOut ? "đăng nhập lại" : "có mạng"} sẽ tự gửi.` : "Máy hết chỗ lưu. Đừng đóng app cho tới khi có mạng."}</span>
         ) : touched && !unsent && brokenRow(rows, load) === null ? (
           <span className="text-accent">Đã lưu</span>
         ) : null}
@@ -381,7 +381,7 @@ function RowProblem({ text }: { text: string | null }) {
 
 function RowQuestion({ text }: { text: string | null }) {
   return text === null ? null : (
-    <p role="status" className="pt-0.5 pl-10 text-sm text-intense">
+    <p role="status" className="pt-0.5 pl-10 text-sm text-warn">
       {text}
     </p>
   );
@@ -406,7 +406,7 @@ function formatRestTaken(seconds: number | null): string {
 
 function SmallButton({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <button type="button" onClick={onClick} className="h-11 rounded-xl border border-border bg-background px-3 text-sm font-medium active:opacity-80">
+    <button type="button" onClick={onClick} className="h-11 rounded-2xl bg-fill px-3 text-sm font-medium active:opacity-80">
       {children}
     </button>
   );
@@ -419,7 +419,7 @@ function Stepper({ label, value, step, onChange }: { label: string; value: strin
   const move = (delta: number) => onChange(toText(Math.max(0, (toValue(value) ?? 0) + delta)));
   const button = `flex w-7 shrink-0 items-center justify-center text-lg text-muted active:text-foreground ${WIDER_TAP}`;
   return (
-    <div className="flex h-12 rounded-xl border border-border bg-background focus-within:border-accent">
+    <div className="flex h-12 rounded-[14px] border border-border bg-surface focus-within:border-accent">
       <button type="button" aria-label={`${label}, giảm`} onClick={() => move(-step)} className={button}>
         −
       </button>

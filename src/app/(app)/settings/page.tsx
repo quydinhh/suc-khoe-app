@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
+import { Stage, StageTitle } from "@/components/stage";
 import { Card, TextLink } from "@/components/ui";
 import { hasAnalysisKey } from "@/lib/analysis/key";
 import { restingEnergy, WEIGHT_DAYS } from "@/lib/body";
@@ -24,32 +25,34 @@ const number = new Intl.NumberFormat("vi-VN");
 export default function SettingsPage() {
   return (
     <>
-      <h1 className="text-2xl font-bold">Cài đặt</h1>
+      <Stage>
+        <StageTitle>Cài đặt</StageTitle>
+      </Stage>
 
       <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">Hồ sơ</h2>
-        <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-xl bg-background" />}>
+        <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-fill" />}>
           <OwnProfile />
         </Suspense>
       </Card>
 
       <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">Nhắc nhở</h2>
-        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-xl bg-background" />}>
+        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-2xl bg-fill" />}>
           <Reminders />
         </Suspense>
       </Card>
 
       <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">Lịch tuần mặc định</h2>
-        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-xl bg-background" />}>
+        <Suspense fallback={<div aria-busy="true" className="h-72 animate-pulse rounded-2xl bg-fill" />}>
           <PlanDefaults />
         </Suspense>
       </Card>
 
       <Card className="flex flex-col gap-3">
         <h2 className="font-semibold">Claude phân tích</h2>
-        <Suspense fallback={<div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-background" />}>
+        <Suspense fallback={<div aria-busy="true" className="h-24 animate-pulse rounded-2xl bg-fill" />}>
           <ClaudeConnection />
         </Suspense>
       </Card>

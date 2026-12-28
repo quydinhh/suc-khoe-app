@@ -37,7 +37,7 @@ export function DeleteButton({ action, name, value, children }: { action: (formD
 function Submit({ children }: { children: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="h-12 w-full rounded-xl border border-border font-semibold text-danger active:opacity-80 disabled:opacity-50">
+    <button type="submit" disabled={pending} className="h-12 w-full rounded-2xl bg-fill font-semibold text-danger active:opacity-80 disabled:opacity-50">
       {pending ? "Đang xóa…" : children}
     </button>
   );

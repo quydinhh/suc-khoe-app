@@ -36,7 +36,7 @@ export function ProfileForm({ profile }: { profile: Profile | undefined }) {
           {SEXES.map((sex) => (
             <label
               key={sex}
-              className="flex h-12 cursor-pointer items-center justify-center rounded-xl border border-border font-medium has-checked:border-accent has-checked:bg-accent/10 has-checked:text-accent has-focus-visible:ring-2 has-focus-visible:ring-accent/30"
+              className="flex h-12 cursor-pointer items-center justify-center rounded-2xl bg-fill font-medium has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:ring-2 has-focus-visible:ring-accent/30"
             >
               <input type="radio" name="sex" value={sex} defaultChecked={profile?.sex === sex} className="sr-only" />
               {SEX_LABEL[sex]}

@@ -65,6 +65,7 @@ const nextConfig: NextConfig = {
       { source: "/coach/:path*", headers: [{ key: "Content-Security-Policy", value: coachPolicy }] },
       // Pictures almost never change. A replaced one can take a week to reach the phone.
       { source: "/exercises/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+      { source: "/figures/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
     ];
   },
   async rewrites() {

@@ -111,7 +111,7 @@ export function RunPlanCard({ simulation, done, day, today }: { simulation: Simu
       </details>
 
       {simulation.pulse ? (
-        <p className="flex items-baseline justify-between gap-3 rounded-xl bg-background px-3 py-2.5 text-sm">
+        <p className="flex items-baseline justify-between gap-3 rounded-2xl bg-fill px-3 py-2.5 text-sm">
           <span className="text-muted">{PULSE_LABEL[kind]}</span>
           <span className="font-semibold">{simulation.pulse[kind]}</span>
         </p>
@@ -128,7 +128,7 @@ function SpeedTiles({ kind, paces, speeds, incline }: { kind: RunKind; paces: re
   return (
     <dl className="grid grid-cols-2 gap-2">
       {paces.map((pace) => (
-        <div key={pace} className="flex flex-col rounded-xl bg-background p-3">
+        <div key={pace} className="flex flex-col rounded-2xl bg-fill p-3">
           <dt className="flex items-center gap-1.5 text-sm font-medium">
             <span className={`h-2.5 w-2.5 rounded-full ${PACE_COLOR[pace]}`} aria-hidden="true" />
             {paceName(kind, pace)}
@@ -140,7 +140,7 @@ function SpeedTiles({ kind, paces, speeds, incline }: { kind: RunKind; paces: re
         </div>
       ))}
       {kind === "hill" ? (
-        <div className="flex flex-col rounded-xl bg-background p-3">
+        <div className="flex flex-col rounded-2xl bg-fill p-3">
           <dt className="text-sm font-medium">Độ dốc</dt>
           <dd>
             <span className="text-3xl font-bold tabular-nums">{incline}</span> <span className="text-sm text-muted">%</span>

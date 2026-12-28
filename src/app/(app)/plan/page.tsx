@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Stage, StageTitle } from "@/components/stage";
 import { Card } from "@/components/ui";
 import { requireOwner } from "@/lib/dal";
 import { addDays, formatDayMonth, isIsoDay, weekStart } from "@/lib/dates";
@@ -19,7 +20,9 @@ export const metadata: Metadata = { title: "Lịch tuần" };
 export default function PlanPage({ searchParams }: PageProps<"/plan">) {
   return (
     <>
-      <h1 className="text-2xl font-bold">Lịch tuần</h1>
+      <Stage>
+        <StageTitle>Lịch tuần</StageTitle>
+      </Stage>
       <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <PlanContent searchParams={searchParams} />
       </Suspense>
@@ -71,7 +74,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
 
   return (
     <>
-      <nav aria-label="Chọn tuần" className="-mt-2 flex items-center justify-between gap-2">
+      <nav aria-label="Chọn tuần" className="flex items-center justify-between gap-2">
         <WeekLink href={href(previous)} label="Tuần trước" direction="previous" />
         <p className="text-center text-sm">
           <span className="font-semibold">
@@ -108,7 +111,7 @@ function WeekLink({ href, label, direction }: { href: string; label: string; dir
     <Link
       href={href}
       aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-muted"
+      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface text-muted"
     >
       <svg
         viewBox="0 0 24 24"

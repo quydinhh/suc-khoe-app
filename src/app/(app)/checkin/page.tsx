@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Stage, StageBar, StageTitle } from "@/components/stage";
 import { checkinFormValues } from "@/lib/checkin-form";
 import { getCheckin } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
@@ -13,7 +14,10 @@ export const metadata: Metadata = { title: "Nhập số liệu" };
 export default function CheckinPage({ searchParams }: PageProps<"/checkin">) {
   return (
     <>
-      <h1 className="text-2xl font-bold">Nhập số liệu</h1>
+      <Stage opened>
+        <StageBar back={{ href: "/", label: "Hôm nay" }} />
+        <StageTitle>Nhập số liệu</StageTitle>
+      </Stage>
       <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <CheckinContent searchParams={searchParams} />
       </Suspense>

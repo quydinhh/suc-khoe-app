@@ -42,7 +42,7 @@ test("the profile is optional, saved once and kept", async () => {
   assert.equal(await page.getByLabel("Năm sinh").inputValue(), "1990");
   assert.equal(await page.getByRole("radio", { name: "Nam" }).isChecked(), true);
   await app.open(page, "/");
-  await page.getByText("Chào Minh · ").waitFor();
+  await page.getByText("Chào Minh").waitFor();
 });
 
 test("the easy zone is the one on the watch", async () => {

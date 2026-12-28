@@ -21,7 +21,7 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-medium">Vào ngày làm coach</legend>
         {COACH_DAY_MODES.map((mode) => (
-          <label key={mode} className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-background px-3 text-sm has-checked:border-accent">
+          <label key={mode} className="flex min-h-11 items-center gap-3 rounded-2xl bg-fill px-3 text-sm">
             <input type="radio" name="coachDayMode" value={mode} defaultChecked={defaults.coachDayMode === mode} className="h-4 w-4 accent-accent" />
             {COACH_DAY_MODE_LABEL[mode]}
           </label>
@@ -53,7 +53,7 @@ function WeekdayPicker({ name, legend, checked }: { name: string; legend: string
         {WEEKDAYS.map((label, index) => (
           <label key={label} className="relative">
             <input type="checkbox" name={name} value={index} defaultChecked={checked.includes(index)} className="peer sr-only" />
-            <span className="flex h-11 items-center justify-center rounded-xl border border-border bg-background text-sm font-semibold peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+            <span className="flex h-11 items-center justify-center rounded-2xl bg-fill text-sm font-semibold peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
               {label}
             </span>
           </label>

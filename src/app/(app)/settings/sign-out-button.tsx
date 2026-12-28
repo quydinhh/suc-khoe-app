@@ -24,7 +24,7 @@ export function SignOutButton() {
           Còn hiệp tập chưa gửi. Khi bạn đăng nhập lại trên máy này, app mới gửi tiếp.
         </p>
       ) : null}
-      <button type="submit" className="h-12 w-full rounded-xl border border-border font-semibold text-danger active:opacity-80">
+      <button type="submit" className="h-12 w-full rounded-2xl bg-fill font-semibold text-danger active:opacity-80">
         {asking ? "Vẫn đăng xuất" : "Đăng xuất mọi máy"}
       </button>
     </form>

@@ -63,7 +63,7 @@ test("numbers sent later in the day ask for a second reading", async () => {
   await write("Bản buổi chiều");
   assert.equal((await read()).newNumbers, false);
   await app.open(page, "/");
-  const card = page.locator("div", { hasText: /^Claude nhận xét lúc \d\d:\d\dBản buổi chiều$/ }).first();
+  const card = page.locator("summary", { hasText: /Bản buổi chiềuClaude nhận xét lúc \d\d:\d\d/ });
   await card.waitFor();
   assert.equal(await page.getByText("Bản buổi sáng").count(), 0);
 });

@@ -6,7 +6,7 @@ import { EXERCISES, exercisePictures, type ExerciseId } from "@/lib/training/exe
 export function ExerciseMotion({ id }: { id: ExerciseId }) {
   const { motion, still } = exercisePictures(id);
   return (
-    <picture className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-studio">
+    <picture className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-stage">
       <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
       <Image src={motion} alt={`${EXERCISES[id].name}: ${EXERCISES[id].summary}`} fill unoptimized className="object-cover" />
     </picture>
@@ -16,7 +16,7 @@ export function ExerciseMotion({ id }: { id: ExerciseId }) {
 /** Small square picture used in lists. Decorative: the name is always next to it. */
 export function ExerciseThumb({ id, className = "h-14 w-14" }: { id: ExerciseId; className?: string }) {
   return (
-    <span className={`relative block shrink-0 overflow-hidden rounded-xl bg-studio ${className}`}>
+    <span className={`relative block shrink-0 overflow-hidden rounded-xl bg-stage ${className}`}>
       <Image src={exercisePictures(id).thumb} alt="" fill unoptimized className="object-cover" />
     </span>
   );
@@ -26,7 +26,7 @@ export function MuscleChips({ id }: { id: ExerciseId }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="Nhóm cơ">
       {EXERCISES[id].muscles.map((muscle) => (
-        <li key={muscle} className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">
+        <li key={muscle} className="rounded-full bg-fill px-2.5 py-1 text-xs">
           {muscle}
         </li>
       ))}

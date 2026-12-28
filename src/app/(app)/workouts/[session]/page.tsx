@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
-import { SessionIcon, TONE_CLASS } from "@/components/session-badge";
-import { TextLink } from "@/components/ui";
+import { Stage, StageBar, StageTitle } from "@/components/stage";
 import { isCardioSession } from "@/lib/activity-form";
 import { listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
@@ -97,48 +96,44 @@ async function Workout({ params, searchParams }: Props) {
   const advice = live ? await adviceFor(session, day, workouts, heart, cycle.light) : null;
   const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
-  const tone = TONE_CLASS[guide.tone];
   // The lifts or the run plan are what the page is for. Everything around them starts folded.
   const hasPlan = isStrength(session) || session === "match_sim";
 
   return (
     <>
-      <div className="flex">
-        <TextLink href="/plan">Lịch tuần</TextLink>
-      </div>
-
-      <header className={`-mt-1 flex items-center gap-3 rounded-2xl border p-4 ${tone.border} ${tone.tint}`}>
-        <SessionIcon session={session} size="lg" />
-        <div>
-          {day ? (
-            <p className="text-sm text-muted">
-              {formatDayVi(day)}
-              {session === "rest" || session === "football" || day < cycle.anchor ? null : ` · ${cycle.light ? "Tuần nhẹ" : `Tuần ${cycle.week}/${CYCLE_WEEKS}`}`}
-            </p>
-          ) : null}
-          <h1 className="text-2xl font-bold">{SESSION_LABEL[session]}</h1>
-          {guide.minutes ? (
-            <p className="text-sm">
-              {formatMinutes(guide.minutes)}, {guide.effort}
-            </p>
-          ) : null}
-        </div>
-      </header>
+      <Stage opened>
+        <StageBar back={{ href: "/plan", label: "Lịch tuần" }} />
+        {day ? (
+          <p className="mt-1 text-sm text-muted">
+            {formatDayVi(day)}
+            {session === "rest" || session === "football" || day < cycle.anchor ? null : ` · ${cycle.light ? "Tuần nhẹ" : `Tuần ${cycle.week}/${CYCLE_WEEKS}`}`}
+          </p>
+        ) : null}
+        <StageTitle>{SESSION_LABEL[session]}</StageTitle>
+        {guide.minutes ? (
+          <p className="text-sm text-muted">
+            {formatMinutes(guide.minutes)}, {guide.effort}
+          </p>
+        ) : null}
+        {advice ? (
+          <div className="mt-2">
+            <AdviceNote advice={advice} />
+          </div>
+        ) : null}
+      </Stage>
 
       {moved ? (
-        <p role="status" className="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-sm">
+        <p role="status" className="rounded-2xl bg-accent/10 px-3.5 py-2.5 text-sm">
           {moved}
         </p>
       ) : null}
 
       {day !== null && day > now && isEditableDay(day, now) && isFreeSession(session) && session !== "rest" ? <TrainEarly session={session} from={day} /> : null}
 
-      {advice ? <AdviceNote advice={advice} /> : null}
-
       {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} heart={heart} today={now} level={advice?.level ?? null} cycle={cycle} /> : null}
 
       {day === null && session !== "rest" ? (
-        <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface font-semibold text-accent">
+        <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-2xl bg-surface font-semibold text-accent">
           Ghi buổi này cho hôm nay
         </Link>
       ) : null}

@@ -57,11 +57,11 @@ function Countdown({ rest }: { rest: Rest }) {
   return (
     <section
       aria-label="Đếm giờ nghỉ"
-      className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-md px-3 pb-2"
+      className="fixed inset-x-0 bottom-(--tabs-top) z-20 mx-auto max-w-md px-4 pb-2"
     >
-      <div className={`overflow-hidden rounded-2xl border bg-surface shadow-lg ${ready ? "border-accent" : "border-border"}`}>
+      <div className={`overflow-hidden rounded-[22px] bg-float shadow-[0_10px_30px_rgba(6,14,16,0.32)] ring-1 ring-inset on-stage ${ready ? "ring-accent" : "ring-white/10"}`}>
         <div className="flex items-center gap-3 px-4 py-2.5">
-          <p role="timer" className={`w-20 text-3xl font-bold tabular-nums ${ready ? "text-accent" : ""}`}>
+          <p role="timer" className={`w-20 text-[2.5rem] leading-11 tabular-nums display ${ready ? "text-accent" : ""}`}>
             {ended ? `+${clock(-left)}` : clock(left)}
           </p>
           <div className="min-w-0 flex-1 text-sm">
@@ -104,7 +104,7 @@ function NextUp({ rest: { next, lift } }: { rest: Rest }) {
 
 function TimerButton({ onClick, children }: { onClick: () => void; children: string }) {
   return (
-    <button type="button" onClick={onClick} className="h-11 rounded-xl bg-background text-sm font-semibold active:opacity-80">
+    <button type="button" onClick={onClick} className="h-11 rounded-2xl bg-fill text-sm font-semibold active:opacity-80">
       {children}
     </button>
   );

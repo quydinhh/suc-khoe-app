@@ -56,7 +56,7 @@ export function CycleResult({ review: { cycle, sessions, lifts, topSpeed, matchP
       {focus ? <Remarks remarks={[{ tone: "act", text: focus }]} /> : null}
       <dl className="grid grid-cols-2 gap-2">
         {rows.map(({ label, value, note }) => (
-          <div key={label} className="rounded-xl bg-background px-3 py-2.5">
+          <div key={label} className="rounded-2xl bg-fill px-3 py-2.5">
             <dt className="text-xs text-muted">{label}</dt>
             <dd className="text-lg font-bold">{value}</dd>
             {note ? <dd className="text-xs text-muted">{note}</dd> : null}

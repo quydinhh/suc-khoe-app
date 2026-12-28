@@ -112,11 +112,11 @@ function Stats({ activity }: { activity: Activity }) {
 
 /** Hardest first, like the watch lists them. One hue from dark to light, since the zones are steps of one scale. */
 const ZONES = [
-  { key: "zone5Minutes", color: "bg-intense" },
-  { key: "zone4Minutes", color: "bg-intense/80" },
-  { key: "zone3Minutes", color: "bg-intense/60" },
-  { key: "zone2Minutes", color: "bg-intense/40" },
-  { key: "zone1Minutes", color: "bg-intense/25" },
+  { key: "zone5Minutes", color: "bg-warn" },
+  { key: "zone4Minutes", color: "bg-warn/80" },
+  { key: "zone3Minutes", color: "bg-warn/60" },
+  { key: "zone2Minutes", color: "bg-warn/40" },
+  { key: "zone1Minutes", color: "bg-warn/25" },
 ] as const satisfies readonly { key: ActivityKey; color: string }[];
 
 function Zones({ activity }: { activity: Activity }) {

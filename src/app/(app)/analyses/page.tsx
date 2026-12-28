@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Chevron } from "@/components/exercise";
 import { Remarks } from "@/components/remarks";
+import { Stage, StageBar, StageTitle } from "@/components/stage";
 import { Card } from "@/components/ui";
 import { listAnalyses } from "@/lib/analysis/store";
 import { requireOwner } from "@/lib/dal";
@@ -15,7 +16,10 @@ const SHOWN = 60;
 export default function AnalysesPage() {
   return (
     <>
-      <h1 className="text-2xl font-bold">Nhận xét của Claude</h1>
+      <Stage opened>
+        <StageBar back={{ href: "/", label: "Hôm nay" }} />
+        <StageTitle>Nhận xét của Claude</StageTitle>
+      </Stage>
       <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <Analyses />
       </Suspense>

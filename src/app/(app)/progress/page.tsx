@@ -6,6 +6,7 @@ import { Chevron, ExerciseThumb } from "@/components/exercise";
 import { ExportButton } from "@/components/export-button";
 import { SessionIcon } from "@/components/session-badge";
 import { Sparkline } from "@/components/sparkline";
+import { Stage, StageTitle } from "@/components/stage";
 import { Card } from "@/components/ui";
 import type { Activity, DailyCheckin } from "@/db/schema";
 import { isBackupDue } from "@/lib/backup";
@@ -60,7 +61,9 @@ const SHOWN = 8;
 export default function ProgressPage() {
   return (
     <>
-      <h1 className="text-2xl font-bold">Tiến bộ</h1>
+      <Stage>
+        <StageTitle>Tiến bộ</StageTitle>
+      </Stage>
       <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
         <Progress />
       </Suspense>
@@ -217,7 +220,7 @@ function WeekTiles({ current, previous }: { current: WeekStats; previous: WeekSt
   return (
     <dl className="grid grid-cols-2 gap-2">
       {tiles.map((tile) => (
-        <div key={tile.label} className="rounded-xl bg-background px-3 py-2.5">
+        <div key={tile.label} className="rounded-2xl bg-fill px-3 py-2.5">
           <dt className="text-xs text-muted">{tile.label}</dt>
           <dd className="text-lg font-bold">{tile.value}</dd>
           {tile.note ? <dd className="text-xs text-muted">{tile.note}</dd> : null}
@@ -265,7 +268,7 @@ function Lift({ lift, weights }: { lift: LiftHistory; weights: readonly Weight[]
           <span className="block font-medium">{EXERCISES[lift.exercise].name}</span>
           <span className="block text-sm text-muted">{formatLog({ ...newest[0], sets: workingSets(newest[0].sets) })}</span>
         </span>
-        <Sparkline trend={lift.trend} className="text-strength" />
+        <Sparkline trend={lift.trend} className="text-accent" />
         <Chevron className="group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 pb-3 text-sm">
@@ -276,7 +279,7 @@ function Lift({ lift, weights }: { lift: LiftHistory; weights: readonly Weight[]
             {change === 0 ? "" : `, ${change > 0 ? "tăng" : "giảm"} ${number.format(Math.abs(change))} kg từ ${formatDayMonth(first.day)}`}.
           </p>
         )}
-        <Rows className="divide-y divide-border rounded-xl bg-background px-3">
+        <Rows className="divide-y divide-border rounded-2xl bg-fill px-3">
           {newest.map((log) => (
             <li key={log.day} className="flex items-baseline justify-between gap-3 py-2">
               <span className="shrink-0 text-muted">{formatDayShortVi(log.day)}</span>

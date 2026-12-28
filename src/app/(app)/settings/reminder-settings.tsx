@@ -41,7 +41,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {state === null ? <div aria-busy="true" className="h-12 animate-pulse rounded-xl bg-background" /> : <EnableReminders state={state} onChange={setState} />}
+      {state === null ? <div aria-busy="true" className="h-12 animate-pulse rounded-2xl bg-fill" /> : <EnableReminders state={state} onChange={setState} />}
 
       <ul className="flex flex-col gap-3">
         {REMINDERS.map(({ key, label, hint }) => (
@@ -54,7 +54,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
               <select
                 value={values[key]}
                 onChange={(event) => changeHour(key, event.target.value)}
-                className="h-11 w-24 shrink-0 rounded-xl border border-border bg-background px-2"
+                className="h-11 w-24 shrink-0 rounded-[14px] border border-border bg-surface px-2.5"
               >
                 <option value="">Tắt</option>
                 {HOURS.map((hour) => (
@@ -74,7 +74,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
           <button
             type="button"
             onClick={() => run(async () => ((await sendTestReminder()).sent > 0 ? "Đã gửi, thông báo sẽ hiện sau vài giây." : "Không gửi được. Tắt rồi bật lại thông báo."))}
-            className="h-11 rounded-xl border border-border bg-background text-sm font-medium"
+            className="h-11 rounded-2xl bg-fill text-sm font-medium"
           >
             Gửi thử
           </button>
@@ -87,7 +87,7 @@ export function ReminderSettings({ hours }: { hours: ReminderHours }) {
                 return "Đã tắt thông báo trên máy này.";
               })
             }
-            className="h-11 rounded-xl border border-border bg-background text-sm font-medium text-danger"
+            className="h-11 rounded-2xl bg-fill text-sm font-medium text-danger"
           >
             Tắt trên máy này
           </button>

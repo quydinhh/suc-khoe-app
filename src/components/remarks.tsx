@@ -15,8 +15,8 @@ export function Remarks({ remarks }: { remarks: readonly { tone: Tone; text: str
 }
 
 const MARK = {
-  good: { color: "text-easy", label: "Tốt", path: "m5 12.5 4.5 4.5L19 7.5" },
-  watch: { color: "text-intense", label: "Lưu ý", path: "M12 4 3 19.5h18zM12 10v4.5M12 17.2v.1" },
+  good: { color: "text-accent", label: "Tốt", path: "m5 12.5 4.5 4.5L19 7.5" },
+  watch: { color: "text-warn", label: "Lưu ý", path: "M12 4 3 19.5h18zM12 10v4.5M12 17.2v.1" },
   act: { color: "text-accent", label: "Cần làm", path: "M5 12h13M12.5 6.5 18 12l-5.5 5.5" },
 } as const satisfies Record<Tone, object>;
 

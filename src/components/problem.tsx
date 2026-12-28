@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
+import { StageTitle } from "@/components/stage";
 
 /** A screen that takes the place of a page which cannot be shown. */
 export function Problem({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <div role="alert" className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-3 px-5 py-10 text-center">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      <p className="text-muted">{text}</p>
-      <div className="mt-3">{children}</div>
+    <div role="alert" className="fixed inset-0 flex flex-col items-center justify-center overflow-y-auto bg-stage px-5 pb-[calc(var(--tabs-top)+2rem)] text-center on-stage">
+      <StageTitle className="max-w-80">{title}</StageTitle>
+      <p className="mt-2 text-muted">{text}</p>
+      <div className="mt-5 w-full max-w-65">{children}</div>
     </div>
   );
 }

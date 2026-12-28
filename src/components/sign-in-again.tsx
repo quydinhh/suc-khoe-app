@@ -43,14 +43,14 @@ function PasswordBar() {
   }
 
   return (
-    <section aria-label="Đăng nhập lại" className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-30 mx-auto max-w-md px-3 pt-2">
-      <form onSubmit={submit} className="flex flex-col gap-2 rounded-2xl border border-intense bg-surface p-3 shadow-lg">
+    <section aria-label="Đăng nhập lại" className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-30 mx-auto max-w-md px-4 pt-2">
+      <form onSubmit={submit} className="flex flex-col gap-2 rounded-[22px] bg-float p-3.5 shadow-[0_10px_30px_rgba(6,14,16,0.4)] ring-1 ring-warn ring-inset on-stage">
         <p role="alert" className="text-sm font-medium">
           Đã hết hạn đăng nhập
         </p>
         <div className="flex gap-2">
           <TextInput type="password" name="password" aria-label="Mật khẩu" placeholder="Mật khẩu" autoComplete="current-password" required className="flex-1" />
-          <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-xl bg-accent px-4 font-semibold text-accent-foreground active:opacity-80 disabled:opacity-50">
+          <button type="submit" disabled={pending} className="h-12 shrink-0 rounded-[14px] bg-action px-4 font-bold text-action-foreground active:opacity-80 disabled:opacity-50">
             Đăng nhập
           </button>
         </div>

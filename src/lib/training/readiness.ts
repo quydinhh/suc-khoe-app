@@ -6,7 +6,7 @@ import { easyDays, easyDaysAfter, illnessOn, type Illness } from "./illness";
 export type ReadinessBand = { min: number; label: string; tone: "good" | "fair" | "low" };
 
 /** The bands Huawei Health uses for its physical readiness score. */
-const BANDS: readonly ReadinessBand[] = [
+export const READINESS_BANDS: readonly ReadinessBand[] = [
   { min: 90, label: "Rất tốt", tone: "good" },
   { min: 80, label: "Tốt", tone: "good" },
   { min: 70, label: "Trung bình", tone: "fair" },
@@ -15,7 +15,7 @@ const BANDS: readonly ReadinessBand[] = [
 ];
 
 export function readinessBand(score: number): ReadinessBand {
-  return BANDS.find((band) => score >= band.min) ?? BANDS[BANDS.length - 1];
+  return READINESS_BANDS.find((band) => score >= band.min) ?? READINESS_BANDS[READINESS_BANDS.length - 1];
 }
 
 /** Said by the owner only when the numbers miss something. */

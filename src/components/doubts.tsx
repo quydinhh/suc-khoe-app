@@ -12,7 +12,7 @@ export function Doubts({ messages }: { messages: readonly string[] }) {
 
   if (key === "") return null;
   return (
-    <div ref={box} role="alert" className="rounded-xl border border-intense bg-intense/10 px-3 py-2 text-sm">
+    <div ref={box} role="alert" className="rounded-2xl bg-warn/12 px-3.5 py-2.5 text-sm">
       {messages.map((message) => (
         <p key={message}>{message}</p>
       ))}

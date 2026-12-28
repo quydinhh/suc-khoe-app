@@ -76,7 +76,7 @@ export function ActivityForm({
           </p>
         </div>
         <Remarks remarks={state.saved.remarks} />
-        <Link href={state.saved.href} className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent">
+        <Link href={state.saved.href} className="flex h-11 items-center justify-center rounded-2xl bg-fill text-sm font-semibold text-accent">
           Xem chi tiết và lần sau tập gì
         </Link>
       </Card>
@@ -101,7 +101,7 @@ export function ActivityForm({
         setValues((current) => ({ ...current, [name]: value }));
         setUnsure((current) => new Set([...current].filter((key) => key !== name)));
       },
-      className: unsure.has(name) ? "border-intense! ring-1 ring-intense" : "",
+      className: unsure.has(name) ? "border-warn! ring-1 ring-warn" : "",
     };
   }
 
@@ -233,7 +233,7 @@ function Choices({
         {options.map((option) => (
           <label key={option.value} className="relative">
             <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="peer sr-only" />
-            <span className="flex min-h-11 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
+            <span className="flex min-h-11 items-center rounded-2xl bg-fill px-3 text-sm font-medium peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">
               {option.label}
             </span>
           </label>

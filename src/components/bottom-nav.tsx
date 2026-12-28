@@ -22,9 +22,10 @@ function Tabs({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      // A screen with a bar of its own for the thumb takes the place of the tabs, see dock.tsx.
+      className="fixed inset-x-4 bottom-(--tabs-bottom) z-10 mx-auto max-w-md rounded-[28px] bg-float p-1.25 shadow-[0_10px_30px_rgba(6,14,16,0.32)] ring-1 ring-white/10 transition-transform duration-300 ring-inset on-stage in-data-dock:pointer-events-none in-data-dock:translate-y-[170%]"
     >
-      <ul className="mx-auto flex max-w-md">
+      <ul className="flex">
         {TABS.map((tab) => {
           const active = (tab.href !== "/" && pathname.startsWith(tab.href)) || pathname === tab.href || (tab.also ?? []).some((path) => pathname.startsWith(path));
           const Anchor = tab.external ? "a" : Link;
@@ -33,8 +34,8 @@ function Tabs({ pathname }: { pathname: string }) {
               <Anchor
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
-                  active ? "text-accent" : "text-muted"
+                className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-[23px] text-[0.6875rem] leading-3.25 font-medium transition-transform active:scale-95 ${
+                  active ? "bg-white/14 text-foreground" : "text-muted"
                 }`}
               >
                 <svg
@@ -42,7 +43,7 @@ function Tabs({ pathname }: { pathname: string }) {
                   className="h-6 w-6"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.9"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"

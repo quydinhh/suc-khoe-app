@@ -48,7 +48,7 @@ export function ReadingReview({
             <button
               type="button"
               onClick={() => onEdit(metric.field)}
-              className={`flex h-full min-h-13 w-full flex-col rounded-xl border bg-background px-2 py-1.5 text-left active:opacity-80 ${isUnsure(metric) ? "border-intense ring-1 ring-intense" : "border-transparent"}`}
+              className={`flex h-full min-h-13 w-full flex-col rounded-xl border bg-background px-2 py-1.5 text-left active:opacity-80 ${isUnsure(metric) ? "border-warn ring-1 ring-warn" : "border-transparent"}`}
             >
               <span className="text-xs text-muted">{metric.label}</span>
               {/* What was saved before steps back behind what was just read. */}
@@ -59,7 +59,7 @@ export function ReadingReview({
       </ul>
       {children}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => onEdit("sleepHours")} className="h-11 rounded-xl border border-border bg-background text-sm font-medium active:opacity-80">
+        <button type="button" onClick={() => onEdit("sleepHours")} className="h-11 rounded-2xl bg-fill text-sm font-medium active:opacity-80">
           Sửa số
         </button>
         <PhotoButton maxDay={maxDay} label="Chọn ảnh khác" look="quiet" onRead={onRead} />

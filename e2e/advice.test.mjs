@@ -96,7 +96,7 @@ test("HRV and pulse that are both worse than usual hold the weights when there i
   const shown = await today();
   assert.match(shown, /61 bpm Thường 50–54/);
   assert.match(shown, /38 ms Thường 54–67/);
-  assert.match(shown, /Tập như lịch, không tăng tạ .* HRV thấp và nhịp tim nghỉ cao hơn thường lệ/);
+  assert.match(shown, /Tập như lịch, không tăng tạ\. .* HRV thấp và nhịp tim nghỉ cao hơn thường lệ/);
   // The session's own page and Claude get the same level.
   await app.open(page, `/workouts/strength_a?day=${day()}`);
   assert.match(await text(), /Tập như lịch, không tăng tạ/);
@@ -131,9 +131,9 @@ test("a hard session beside the plan holds the next one back, on every page", as
   await app.sql("update plan_days set session = 'strength_a', football = false where day = $1", [day()]);
   assert.match(await today(), /Tập đủ như lịch/);
   await app.sql("insert into activities (day, session, start_time, duration_minutes, source) values ($1, 'football', '19:00', 60, 'manual')", [day(-2)]);
-  assert.match(await today(), /Tập như lịch, không tăng tạ .* Hai ngày liền tập nặng/);
+  assert.match(await today(), /Tập như lịch, không tăng tạ\. .* Hai ngày liền tập nặng/);
   await app.open(page, `/workouts/strength_a?day=${day()}`);
-  assert.match(await text(), /Tập như lịch, không tăng tạ .* Hai ngày liền tập nặng/);
+  assert.match(await text(), /Tập như lịch, không tăng tạ\. .* Hai ngày liền tập nặng/);
   await app.sql("update activities set day = day - 90");
 });
 
@@ -146,7 +146,7 @@ test("the day before a match every page asks for the same number of reps left wi
   await planTomorrow("football");
   // Known before the numbers of this morning are in.
   await morning(0, {});
-  assert.match(await today(), /Giữ sức cho chân Bài chân dừng khi còn làm thêm được 3 lần/);
+  assert.match(await today(), /Giữ sức cho chân\. Bài chân dừng khi còn làm thêm được 3 lần/);
   await morning(0, { readiness: 85 });
   for (const path of ["/", `/workouts/strength_a?day=${day()}`]) {
     await app.open(page, path);
@@ -223,7 +223,7 @@ test("a session is finished once its lifts are done, not with its first set", as
       JSON.stringify([{ kg: 60, amount: 8, at: new Date(Date.now() - minutesAgo * 60_000).toISOString() }]),
     ]);
   const more = link("Xem và ghi tiếp");
-  const isMain = async () => (await more.getAttribute("class")).includes("bg-accent");
+  const isMain = async () => (await more.getAttribute("class")).includes("bg-action");
   await app.sql("update plan_days set done = true where day = $1", [day()]);
 
   await log("back-squat", 2);
@@ -254,7 +254,8 @@ test("in the light week everything asks for the same number of reps left", async
   for (const path of ["/", `/workouts/strength_a?day=${day()}`]) {
     await app.open(page, path);
     const shown = await text();
-    assert.match(shown, /còn 4 lần/, path);
+    // Today leaves that to the advice.
+    if (path !== "/") assert.match(shown, /còn 4 lần/, path);
     assert.match(shown, /Tuần nhẹ: dừng khi còn làm thêm được 4 lần/, path);
     assert.doesNotMatch(shown, /2–3 lần|còn 3 lần/, path);
   }

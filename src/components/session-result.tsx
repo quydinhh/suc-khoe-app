@@ -7,7 +7,7 @@ import type { ExtraSession, SessionResult } from "@/lib/training/results";
 /** What was done on a day beside the session it was planned for. */
 export function ExtraSessions({ day, extras }: { day: string; extras: readonly ExtraSession[] }) {
   return extras.map(({ session, text }) => (
-    <Link key={session} href={`/workouts/${session}?day=${day}`} data-extra className="flex min-h-11 flex-col justify-center rounded-xl bg-background px-3 py-2 text-sm">
+    <Link key={session} href={`/workouts/${session}?day=${day}`} data-extra className="flex min-h-11 flex-col justify-center rounded-2xl bg-fill px-3 py-2 text-sm">
       <span>
         <span className="text-muted">Đã ghi thêm</span> <span className="font-medium">{SESSION_LABEL[session]}</span>
       </span>
@@ -23,7 +23,7 @@ export function SessionResultView({ result }: { result: SessionResult }) {
     return (
       <span className="grid grid-cols-3 gap-2">
         {result.stats.map(({ value, unit }) => (
-          <span key={unit} className="flex flex-col items-center rounded-xl bg-background py-2.5 leading-tight">
+          <span key={unit} className="flex flex-col items-center rounded-2xl bg-fill py-2.5 leading-tight">
             <span className="text-lg font-semibold tabular-nums">{value}</span>
             <span className="text-xs text-muted">{unit}</span>
           </span>
@@ -65,7 +65,7 @@ function SetTile({ kg, amount, held, top }: { kg: number | null; amount: number;
   const unit = held ? "giây" : "lần";
   const [main, mainUnit] = kg === null ? [String(amount), unit] : [String(kg).replace(".", ","), "kg"];
   return (
-    <span className={`flex flex-col items-center rounded-lg py-1 leading-tight ${top ? "bg-strength/15 text-strength" : "bg-background"}`}>
+    <span className={`flex flex-col items-center rounded-lg py-1 leading-tight ${top ? "bg-accent/15 text-accent" : "bg-background"}`}>
       <span className="whitespace-nowrap">
         <span className="text-sm font-semibold tabular-nums">{main}</span> <span className="text-[0.6875rem]">{mainUnit}</span>
       </span>

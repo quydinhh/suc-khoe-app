@@ -39,7 +39,7 @@ export function ExportButton() {
         type="button"
         onClick={() => void save()}
         disabled={loading}
-        className="h-12 w-full rounded-xl border border-border font-semibold text-accent active:opacity-80 disabled:opacity-50"
+        className="h-12 w-full rounded-2xl bg-fill font-semibold text-accent active:opacity-80 disabled:opacity-50"
       >
         {loading ? "Đang chuẩn bị…" : "Tải dữ liệu về máy"}
       </button>

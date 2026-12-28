@@ -10,10 +10,10 @@ function progressText(progress: ReadProgress): string {
 }
 
 const LOOK = {
-  wide: "h-12 gap-2 bg-accent font-semibold text-accent-foreground",
+  wide: "h-14 rounded-[18px] gap-2 bg-action text-lg font-bold text-action-foreground",
   /** Beside a heading that wraps: what the reading did gets a line of its own. */
-  corner: "h-11 gap-1.5 bg-accent px-4 text-sm font-semibold text-accent-foreground",
-  quiet: "h-11 gap-2 border border-border bg-background text-sm font-medium",
+  corner: "h-11 rounded-full gap-1.5 bg-fill pr-4 pl-3 text-sm font-semibold",
+  quiet: "h-12 rounded-2xl gap-2 bg-fill text-sm font-semibold",
 };
 
 /** Picks Huawei Health pictures of any kind and hands over what was read in them. */
@@ -54,7 +54,7 @@ export function PhotoButton({
   return (
     <div className={look === "corner" ? "contents" : "flex flex-col gap-2"}>
       <label
-        className={`flex cursor-pointer items-center justify-center rounded-xl focus-within:ring-2 focus-within:ring-accent/40 ${LOOK[look]} ${
+        className={`flex cursor-pointer items-center justify-center transition-transform active:scale-[0.97] focus-within:ring-2 focus-within:ring-accent/40 ${LOOK[look]} ${
           busy ? "pointer-events-none opacity-50" : ""
         }`}
       >

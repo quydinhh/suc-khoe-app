@@ -149,7 +149,7 @@ function DayCard({
   return (
     <article
       id={`day-${day.day}`}
-      className={`relative scroll-mt-4 rounded-2xl border bg-surface ${day.isToday ? "border-accent" : "border-border"}`}
+      className={`relative scroll-mt-[calc(env(safe-area-inset-top)+1rem)] rounded-[22px] bg-surface ${day.isToday ? "ring-2 ring-accent ring-inset" : ""}`}
     >
       <details
         className="group/day"
@@ -203,7 +203,7 @@ function DayCard({
               {exercises.slice(0, PREVIEW).map((id) => (
                 <ExerciseThumb key={id} id={id} className="aspect-square w-full" />
               ))}
-              <span className="flex aspect-square items-center justify-center rounded-xl bg-background text-sm font-medium text-muted">
+              <span className="flex aspect-square items-center justify-center rounded-2xl bg-fill text-sm font-medium text-muted">
                 +{exercises.length - PREVIEW}
               </span>
             </div>
@@ -212,7 +212,7 @@ function DayCard({
           {day.reached && !day.busy && day.session !== "rest" ? (
             <Link
               href={details}
-              className="flex h-11 items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent"
+              className="flex h-11 items-center justify-center rounded-2xl bg-fill text-sm font-semibold text-accent"
             >
               {recordLabel(day)}
             </Link>
@@ -239,7 +239,7 @@ function DayCard({
       <Link
         href={details}
         aria-label={`Xem chi tiết ${SESSION_LABEL[day.session]}`}
-        className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full bg-background"
+        className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-[14px] bg-fill"
       >
         <Chevron className="-rotate-90" />
       </Link>
@@ -261,14 +261,14 @@ function TrainingLibrary() {
       <ul className="grid grid-cols-2 gap-2">
         {SESSIONS.filter((session) => session !== "rest").map((session) => (
           <li key={session}>
-            <Link href={`/workouts/${session}`} className="flex h-full items-center gap-2.5 rounded-xl bg-background p-2.5 text-sm font-medium">
+            <Link href={`/workouts/${session}`} className="flex h-full items-center gap-2.5 rounded-2xl bg-fill p-2.5 text-sm font-medium">
               <SessionIcon session={session} />
               {SESSION_LABEL[session]}
             </Link>
           </li>
         ))}
         <li>
-          <Link href="/exercises" className="flex h-full items-center gap-2.5 rounded-xl bg-background p-2.5 text-sm font-medium">
+          <Link href="/exercises" className="flex h-full items-center gap-2.5 rounded-2xl bg-fill p-2.5 text-sm font-medium">
             <ExerciseThumb id="back-squat" className="h-10 w-10" />
             {EXERCISE_IDS.length} bài tập
           </Link>

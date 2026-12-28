@@ -41,8 +41,8 @@ export function FeelingButtons({ feeling, children }: { feeling: Feeling | null;
             type="button"
             aria-pressed={shown === value}
             onClick={() => choose(value)}
-            className={`min-h-11 rounded-xl border px-1 text-sm font-medium ${
-              shown === value ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"
+            className={`min-h-11 rounded-2xl px-1 text-sm font-medium ${
+              shown === value ? "bg-accent text-accent-foreground" : "bg-fill"
             }`}
           >
             {label}

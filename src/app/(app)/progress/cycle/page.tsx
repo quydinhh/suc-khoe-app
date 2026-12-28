@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Stage, StageBar, StageTitle } from "@/components/stage";
 import { Card } from "@/components/ui";
 import { getCycleReview } from "@/lib/cycle-data";
 import { requireOwner } from "@/lib/dal";
@@ -31,10 +32,11 @@ async function Review({ searchParams }: Props) {
   const review = await getCycleReview(cycleNumbered(number, cycle));
   return (
     <>
-      <header>
-        <h1 className="text-2xl font-bold">Tổng kết chu kỳ {number}</h1>
+      <Stage opened>
+        <StageBar back={{ href: "/progress", label: "Tiến bộ" }} />
+        <StageTitle>Tổng kết chu kỳ {number}</StageTitle>
         <Dates review={review} />
-      </header>
+      </Stage>
       <Card className="pb-1!">
         <CycleResult review={review} />
       </Card>

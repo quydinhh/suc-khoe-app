@@ -34,7 +34,7 @@ export function WeightCard({ today, weights }: { today: string; weights: readonl
         </div>
       ) : null}
       {last && trend?.tooFast ? (
-        <p className="rounded-xl border border-intense bg-intense/10 px-3 py-2 text-sm">Giảm nhanh dễ mất cơ. Mỗi tuần không nên quá {formatWeight(last.kg * FASTEST_LOSS)}.</p>
+        <p className="rounded-2xl bg-warn/12 px-3.5 py-2.5 text-sm">Giảm nhanh dễ mất cơ. Mỗi tuần không nên quá {formatWeight(last.kg * FASTEST_LOSS)}.</p>
       ) : null}
       <WeightForm day={today} last={last} />
       {weights.length > 0 ? (
@@ -43,7 +43,7 @@ export function WeightCard({ today, weights }: { today: string; weights: readonl
             Các lần cân
             <Chevron className="group-open:rotate-180" />
           </summary>
-          <ul className="divide-y divide-border rounded-xl bg-background px-3 text-sm">
+          <ul className="divide-y divide-border rounded-2xl bg-fill px-3 text-sm">
             {[...weights]
               .reverse()
               .slice(0, SHOWN)

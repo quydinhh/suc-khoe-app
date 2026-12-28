@@ -89,7 +89,7 @@ test("a screenshot is read without leaving the phone, and a tap on a number corr
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
   assert.equal(await saved(), `${day()} 57 35`);
-  await page.locator("dl", { hasText: "Ngủ ngắn" }).getByText("35 phút").waitFor();
+  await page.locator("main:visible div", { hasText: /^Ngủ ngắn35 phút$/ }).first().waitFor();
 });
 
 test("one more picture goes in at the top of Today and is saved with one tap", async () => {
@@ -103,7 +103,7 @@ test("one more picture goes in at the top of Today and is saved with one tap", a
   assert.equal(await saved(), `${day()} 58 35`);
 
   // Coming back to correct something is not another look at that picture.
-  await page.locator("main:visible").getByRole("link", { name: "Sửa", exact: true }).click();
+  await page.locator("main:visible").getByRole("link", { name: "Sửa số liệu" }).click();
   await page.waitForURL(/checkin/);
   await page.locator('main:visible input[name="restingHr"]:visible').waitFor();
   assert.equal(await page.locator('main:visible input[name="restingHr"]:visible').inputValue(), "58");

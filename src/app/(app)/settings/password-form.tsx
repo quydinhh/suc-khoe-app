@@ -16,7 +16,7 @@ export function PasswordForm() {
             Đã đổi mật khẩu. Các máy khác phải đăng nhập lại.
           </p>
         ) : (
-          <button type="button" onClick={() => setOpen(true)} className="h-12 w-full rounded-xl border border-border font-semibold active:opacity-80">
+          <button type="button" onClick={() => setOpen(true)} className="h-12 w-full rounded-2xl bg-fill font-semibold active:opacity-80">
             Đổi mật khẩu
           </button>
         )}

@@ -37,7 +37,7 @@ test("nothing is summed up before the first cycle has built up", async () => {
   await app.open(page, "/progress");
   assert.doesNotMatch(await text(), /Tổng kết chu kỳ/);
   await app.open(page, "/progress/cycle?n=1");
-  assert.match(await text(), /Không có trang này/);
+  assert.match(await text(), /Không có trang này/i);
 });
 
 test("the light week opens with what the cycle brought", async () => {

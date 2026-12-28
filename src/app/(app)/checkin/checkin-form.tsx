@@ -181,7 +181,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
         setValues((current) => ({ ...current, [name]: value }));
         if (mark) setMarks((current) => ({ ...current, [metric as WatchKey]: undefined }));
       },
-      className: mark === "review" ? "border-intense! ring-1 ring-intense" : mark === "read" ? "border-accent!" : "",
+      className: mark === "review" ? "border-warn! ring-1 ring-warn" : mark === "read" ? "border-accent!" : "",
     };
   }
 
@@ -292,7 +292,7 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
               maxLength={1000}
               value={values.note}
               onChange={(event) => setValues((current) => ({ ...current, note: event.target.value }))}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
+              className="w-full rounded-[14px] border border-border bg-surface px-3.5 py-2.5 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             />
           </Field>
         </div>

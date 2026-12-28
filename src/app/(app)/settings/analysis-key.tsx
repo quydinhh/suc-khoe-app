@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { explainFailure } from "@/lib/sign-in-again";
 import { connectClaude, disconnectClaude } from "./analysis-actions";
 
-const BUTTON = "h-11 rounded-xl border border-border bg-background px-4 text-sm font-medium active:opacity-80 disabled:opacity-50";
+const BUTTON = "h-11 rounded-2xl bg-fill px-4 text-sm font-medium active:opacity-80 disabled:opacity-50";
 
 /** The key exists in the clear only here, right after it is made. */
 export function AnalysisKey({ connected }: { connected: boolean }) {
@@ -41,7 +41,7 @@ export function AnalysisKey({ connected }: { connected: boolean }) {
             aria-label="Mã kết nối"
             value={key}
             onFocus={(event) => event.target.select()}
-            className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 font-mono text-sm"
+            className="h-11 min-w-0 flex-1 rounded-[14px] border border-border bg-surface px-3.5 font-mono text-sm"
           />
           <button
             type="button"

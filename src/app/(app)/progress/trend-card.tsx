@@ -39,8 +39,8 @@ export function TrendCard({ ranges }: { ranges: readonly TrendRange[] }) {
             type="button"
             aria-pressed={label === range.label}
             onClick={() => setShown(label)}
-            className={`min-h-11 rounded-xl border px-3 text-sm font-medium ${
-              label === range.label ? "border-accent bg-accent text-accent-foreground" : "border-border bg-background"
+            className={`min-h-11 rounded-2xl px-3 text-sm font-medium ${
+              label === range.label ? "bg-accent text-accent-foreground" : "bg-fill"
             }`}
           >
             {label}
