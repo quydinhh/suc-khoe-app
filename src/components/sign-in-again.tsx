@@ -43,7 +43,7 @@ function PasswordBar() {
   }
 
   return (
-    <section aria-label="Đăng nhập lại" className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-30 mx-auto max-w-md px-4 pt-2">
+    <section aria-label="Đăng nhập lại" className="fixed inset-x-0 top-0 z-30 mx-auto max-w-md px-4 pt-(--clear-top)">
       <form onSubmit={submit} className="flex flex-col gap-2 rounded-[22px] bg-float p-3.5 shadow-[0_10px_30px_rgba(6,14,16,0.4)] ring-1 ring-warn ring-inset on-stage">
         <p role="alert" className="text-sm font-medium">
           Đã hết hạn đăng nhập

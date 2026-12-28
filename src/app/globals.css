@@ -33,8 +33,10 @@
   --stage: #0f1a1d;
   /* What floats over the page has to stand out from the dark theme's background. */
   --float: #0f1a1d;
-  /* Room for the status bar above a screen's first line. */
-  --stage-top: calc(env(safe-area-inset-top) + 0.75rem);
+  /* Where the first line may start. iOS 27 blurs about 34px of the page below the status bar (WebKit bug 301994). */
+  --clear-top: calc(env(safe-area-inset-top) + max(0.75rem, min(40px, env(safe-area-inset-top) * 0.7)));
+  /* Room above a screen's first section. */
+  --stage-top: var(--clear-top);
   /* Where the tab bar starts, measured from the bottom of the screen. */
   --tabs-bottom: max(0.75rem, env(safe-area-inset-bottom) - 0.75rem);
   --tabs-top: calc(var(--tabs-bottom) + 3.875rem);

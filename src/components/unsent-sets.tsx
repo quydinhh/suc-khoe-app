@@ -17,7 +17,7 @@ export function UnsentSets() {
   const refused = stuck.find(({ state }) => state !== "waiting");
   const { day, session } = refused ?? stuck[0];
   return (
-    <div role={refused ? "alert" : "status"} data-notice className="-mx-4 -mb-3 bg-stage px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] on-stage">
+    <div role={refused ? "alert" : "status"} data-notice className="-mx-4 -mb-3 bg-stage px-4 pt-(--clear-top) on-stage">
       <Link
         href={`/workouts/${session}?day=${day}`}
         className={`flex min-h-11 items-center rounded-2xl px-3.5 py-2 text-sm font-semibold ${refused ? "bg-danger/20 text-danger" : "bg-fill"}`}
