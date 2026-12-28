@@ -105,6 +105,9 @@ test("two tabs without a connection keep each other's sets", async () => {
 
 test("a phone without room says so instead of claiming the set is kept", async () => {
   await app.open(other, `/workouts/strength_a?day=${TODAY}`);
+  // A lift the test above leaves alone: its tabs may still send their sets while they close.
+  await other.getByRole("list", { name: "Các bài trong buổi" }).getByRole("button").nth(2).click();
+  const exercise = await other.locator("[data-logger]").getAttribute("data-logger");
   await other.context().setOffline(true);
   await other.evaluate(() => {
     for (let size = 1 << 20, n = 0; size >= 1; ) {
@@ -115,10 +118,10 @@ test("a phone without room says so instead of claiming the set is kept", async (
       }
     }
   });
-  const logger = await tickSet(other, "back-squat", "60");
+  const logger = await tickSet(other, exercise, "60");
   await logger.getByText("Máy hết chỗ lưu. Đừng đóng app cho tới khi có mạng.").waitFor();
   await other.context().setOffline(false);
   await other.evaluate(() => window.dispatchEvent(new Event("online")));
-  assert.equal(await eventually(() => app.sql("select count(*) from exercise_logs where exercise = 'back-squat'"), "1"), "1");
+  assert.equal(await eventually(() => app.sql("select count(*) from exercise_logs where exercise = $1", [exercise]), "1"), "1");
   assert.deepEqual(app.pageErrors, []);
 });
