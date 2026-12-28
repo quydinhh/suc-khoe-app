@@ -33,9 +33,9 @@ export function Row({ icon, ...text }: RowProps & { icon?: ReactNode }) {
   );
 }
 
-export function RowLink({ href, icon, ...text }: RowProps & { href: string; icon?: ReactNode }) {
+export function RowLink({ href, replace, icon, ...text }: RowProps & { href: string; replace?: boolean; icon?: ReactNode }) {
   return (
-    <Link href={href} className={`${ROW} active:opacity-70`}>
+    <Link href={href} replace={replace} className={`${ROW} active:opacity-70`}>
       {icon}
       <RowText {...text} />
       <Chevron className="-rotate-90" />

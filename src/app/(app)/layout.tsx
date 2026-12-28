@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { BackSteps } from "@/components/back-steps";
 import { BottomNav } from "@/components/bottom-nav";
 import { DayWatch } from "@/components/day-watch";
 import { OfflineSupport } from "@/components/offline-support";
@@ -22,6 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <BottomNav />
       <RunScreen />
       <OfflineSupport />
+      <BackSteps />
       <Suspense fallback={null}>
         <CurrentDay />
       </Suspense>

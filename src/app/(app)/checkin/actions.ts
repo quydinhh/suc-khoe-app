@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import { checkinDoubts, parseCheckinForm } from "@/lib/checkin-form";
 import { deleteCheckin, saveFeeling, upsertCheckin } from "@/lib/checkins";
@@ -23,8 +23,8 @@ export async function saveCheckin(_prev: CheckinFormState, formData: FormData): 
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts };
 
   await upsertCheckin(parsed.value);
-  // The pictures may also have held a match or a run.
-  redirect(formData.get("next") === "activity" ? "/activity" : "/");
+  // The pictures may also have held a match or a run. A step back does not open the saved form again.
+  redirect(formData.get("next") === "activity" ? "/activity" : "/", RedirectType.replace);
 }
 
 /** Deletes everything entered for one morning. */
@@ -34,7 +34,7 @@ export async function deleteCheckinAction(formData: FormData): Promise<void> {
   if (typeof day !== "string" || !isIsoDay(day)) return;
   await deleteCheckin(day, today());
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect("/", RedirectType.replace);
 }
 
 /** Being ill or well again changes the plan as well, so that goes through `planAction`. */

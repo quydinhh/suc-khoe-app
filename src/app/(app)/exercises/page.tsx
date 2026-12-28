@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { ExerciseLink } from "@/components/exercise";
 import { RowLink, Rows } from "@/components/rows";
@@ -25,9 +26,9 @@ export default function ExercisesPage() {
         </p>
         <nav aria-label="Tới nhóm cơ" className="relative -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]">
           {EXERCISE_GROUPS.map((group) => (
-            <a key={group} href={`#${group}`} className="flex min-h-11 shrink-0 items-center rounded-2xl bg-fill px-3.5 text-sm font-semibold active:opacity-70">
+            <Link key={group} href={`#${group}`} replace className="flex min-h-11 shrink-0 items-center rounded-2xl bg-fill px-3.5 text-sm font-semibold active:opacity-70">
               {EXERCISE_GROUP_LABEL[group]}
-            </a>
+            </Link>
           ))}
         </nav>
       </Stage>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { SessionGlyph } from "@/components/session-badge";
 import { WEEKDAYS_SHORT } from "@/lib/dates";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
@@ -18,8 +19,9 @@ export function WeekOverview({ days }: { days: PlannerDay[] }) {
         const { load } = GUIDES[day.session];
         return (
           <li key={day.day}>
-            <a
+            <Link
               href={`#day-${day.day}`}
+              replace
               onClick={() => setDayOpen(day.day, true)}
               aria-label={`${WEEKDAYS_SHORT[index]}: ${SESSION_LABEL[day.session]}${day.done ? ", đã tập" : ""}`}
               aria-current={day.isToday ? "date" : undefined}
@@ -28,7 +30,7 @@ export function WeekOverview({ days }: { days: PlannerDay[] }) {
               <SessionGlyph session={day.session} className="h-5 w-5" />
               <span className={`w-full rounded-[9px] ${BAR_HEIGHT[load]} ${day.done ? "bg-accent" : day.isToday ? "bg-action" : "bg-border"}`} />
               {WEEKDAYS_SHORT[index]}
-            </a>
+            </Link>
           </li>
         );
       })}

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { activityDoubts, activityId, EDITED_FIELD, fillGaps, isSameActivity, isUnchanged, parseActivityForm, parseActivityId, replacementDoubt, retypeDoubt, type ActivityInput } from "@/lib/activity-form";
 import { requireOwner } from "@/lib/dal";
 import { isConfirmed } from "@/lib/doubts";
@@ -44,7 +44,7 @@ export async function saveActivityAction(_prev: ActivityState, formData: FormDat
 
   const href = `/workouts/${session}?day=${day}`;
   revalidatePath("/", "layout");
-  if (parsed.value.source === "manual") redirect(href);
+  if (parsed.value.source === "manual") redirect(href, RedirectType.replace);
 
   const [workout, workouts, heart] = await Promise.all([getActivity(day, session), listActivities(now), getHeart(now)]);
   const others = workouts.filter((other) => other.day !== day || other.session !== session);
@@ -58,5 +58,5 @@ export async function deleteActivityAction(formData: FormData): Promise<void> {
   if (!activity) return;
   await deleteActivity(activity, today());
   revalidatePath("/", "layout");
-  redirect(`/workouts/${activity.session}?day=${activity.day}`);
+  redirect(`/workouts/${activity.session}?day=${activity.day}`, RedirectType.replace);
 }

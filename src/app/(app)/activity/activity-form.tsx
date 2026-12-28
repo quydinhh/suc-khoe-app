@@ -111,7 +111,7 @@ export function ActivityForm({
           </Card>
         ) : null}
         <Rows>
-          <RowLink href={state.saved.href} title="Xem chi tiết và lần sau tập gì" />
+          <RowLink href={state.saved.href} replace title="Xem chi tiết và lần sau tập gì" />
         </Rows>
         {others > 0 ? (
           <button type="button" onClick={onLeave} className={buttonClass("main")}>

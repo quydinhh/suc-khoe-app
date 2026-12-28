@@ -135,7 +135,7 @@ function CheckinForm({ saved, isSaved, maxDay, inbox, note }: { saved: CheckinFo
   function read(readings: ScreenshotReadings) {
     if (!hasMetrics(readings) && readings.activities.length > 0) {
       fillInbox({ ...readings, checkin: null });
-      router.push("/activity");
+      router.replace("/activity");
       return;
     }
     const day = hasMetrics(readings) ? readings.checkin?.day : null;

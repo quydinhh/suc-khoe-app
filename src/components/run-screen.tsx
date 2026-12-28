@@ -13,6 +13,7 @@ import {
   useVoice,
   type LiveRun,
 } from "@/lib/run-timer";
+import { useNoStepBack } from "@/lib/back-steps";
 import { beep, speak, unlockSound } from "@/lib/sound";
 import { clock, formatLength, formatSpeed, locate, paceName, PACE_TEXT, stagesFor, timeline, totalSeconds, type Segment } from "@/lib/training/run";
 import { useKeepAwake } from "@/lib/use-keep-awake";
@@ -55,6 +56,8 @@ function announce(past: Announced, run: LiveRun, segments: readonly Segment[], a
 /** The treadmill run in progress, over every screen until it is ended. */
 export function RunScreen() {
   const run = useLiveRun();
+  // Stepping back would only change the screen behind it.
+  useNoStepBack(run !== null);
   if (!run) return null;
   return <Live run={run} />;
 }
@@ -207,7 +210,7 @@ function Finished({ day, minutes }: { day: string; minutes: number }) {
       <div className="mx-auto w-full max-w-md">
         <p className="display text-[4rem] leading-16 text-accent uppercase">Xong bài chạy</p>
         <p className="mt-3 text-lg">{minutes} phút. Kết thúc trên đồng hồ rồi gửi ảnh buổi chạy nhé.</p>
-        <ButtonLink href={`/workouts/match_sim?day=${day}`} onClick={stopRun} className="mt-8">
+        <ButtonLink href={`/workouts/match_sim?day=${day}`} replace onClick={stopRun} className="mt-8">
           Đóng
         </ButtonLink>
       </div>

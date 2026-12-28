@@ -3,15 +3,17 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { Chevron } from "@/components/exercise";
 import { ROW, RowText, type RowProps } from "@/components/rows";
+import { useCoverStep } from "@/lib/back-steps";
 
 /** Pulled down this far, in pixels, it closes. */
 const CLOSE_AFTER = 90;
 
-/** A panel that comes up from the bottom over the screen. Pull it down, tap beside it or use the button to close it. */
+/** A panel that comes up from the bottom over the screen. Pull it down, tap beside it, step back or use the button to close it. */
 export function Sheet({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const from = useRef<number | null>(null);
   const id = useId();
+  useCoverStep(open, onClose);
 
   useEffect(() => {
     const element = dialog.current;
