@@ -1,7 +1,7 @@
 // Looking back: whether the owner lasts longer, how regular the nights are, and what was saved a while ago.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, startApp } from "./app.mjs";
+import { day, openSheet, startApp } from "./app.mjs";
 
 let app, page;
 
@@ -96,11 +96,13 @@ test("what Claude said before can be read again", async () => {
   assert.equal(await page.locator('nav a[aria-current="page"]').innerText(), "Hôm nay");
 });
 
-test("the weight has one place to go", async () => {
+test("a weight noted in the settings is the one on the progress page", async () => {
   await app.open(page, "/settings");
-  assert.equal(await main().locator('input[name="kg"]').count(), 0);
-  await main().getByRole("link", { name: "Nhập cân nặng ở Tiến bộ" }).click();
-  await main().getByRole("button", { name: "Cân nặng" }).click();
-  await main().locator('input[name="kg"]').waitFor();
+  const sheet = await openSheet(page, "Cân nặng");
+  await sheet.getByLabel("Cân nặng hôm nay (kg)").fill("80,4");
+  await sheet.getByRole("button", { name: "Lưu cân" }).click();
+  await sheet.getByText("Đã lưu 80,4 kg cho hôm nay.").waitFor();
+  await app.open(page, "/progress");
+  await main().getByRole("button", { name: /Cân nặng.*80,4 kg/ }).waitFor();
   assert.deepEqual(app.pageErrors, []);
 });

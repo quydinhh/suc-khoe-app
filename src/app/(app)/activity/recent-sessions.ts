@@ -1,7 +1,7 @@
 import "server-only";
 import { addDays } from "@/lib/dates";
 import { listPlanDays } from "@/lib/plan/week";
-import type { SessionsByDay } from "./inbox-activities";
+import type { SessionsByDay } from "./activity-editor";
 
 const DAYS = 60;
 

@@ -1,7 +1,7 @@
 // Coming back to an app that stayed open: new numbers appear, typed ones stay, and nothing is claimed to be kept that is not.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openSheet, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page, other;
@@ -63,12 +63,12 @@ test("a form that is being filled in keeps what was typed", async () => {
   await other.waitForTimeout(1000);
   assert.equal(await other.inputValue('input[name="readiness"]'), "80");
 
-  for (const [path, field, value] of [
-    ["/progress", "kg", "80,4"],
-    ["/settings", "heightCm", "171"],
+  for (const [path, title, field, value] of [
+    ["/progress", "Cân nặng", "kg", "80,4"],
+    ["/settings", "Hồ sơ", "heightCm", "171"],
   ]) {
     await app.open(other, path);
-    if (field === "kg") await other.getByRole("button", { name: "Cân nặng" }).click();
+    await openSheet(other, title);
     const input = other.locator(`main:visible input[name="${field}"]`);
     await input.fill(value);
     await away(61_000);

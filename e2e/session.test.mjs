@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { SignJWT, decodeJwt } from "jose";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openSheet, startApp } from "./app.mjs";
 
 const SECRET = "only-for-tests-session-secret-0123456789";
 const DAY_S = 24 * 60 * 60;
@@ -71,8 +71,10 @@ test("numbers typed before the session ran out are still there and can be saved"
 test("after signing in again the tabs lead where they say", async () => {
   await app.open(page, "/settings");
   await context.clearCookies();
-  await page.getByRole("button", { name: "Tải dữ liệu về máy" }).click();
-  await page.getByText("Cần đăng nhập lại ở đầu màn hình").waitFor();
+  const sheet = await openSheet(page, "Dữ liệu của bạn");
+  await sheet.getByRole("button", { name: "Tải dữ liệu về máy" }).click();
+  await sheet.getByText("Cần đăng nhập lại ở đầu màn hình").waitFor();
+  await sheet.getByRole("button", { name: "Đóng" }).click();
   await signInAgain();
   await bar().waitFor({ state: "detached" });
   await page.getByRole("navigation").getByRole("link", { name: "Lịch tuần" }).click();
@@ -93,7 +95,7 @@ test("the session is renewed in its last month, and only then", async () => {
 
 test("a session that was ended on every device is not renewed", async () => {
   await app.open(page, "/settings");
-  await page.getByRole("button", { name: "Đăng xuất mọi máy" }).click();
+  await (await openSheet(page, "Tài khoản")).getByRole("button", { name: "Đăng xuất mọi máy" }).click();
   await page.waitForURL(/login/);
   const ended = await cookieFor({ daysLeft: 20 });
   await page.goto(`${app.base}/plan`);

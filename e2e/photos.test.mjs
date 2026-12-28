@@ -1,7 +1,7 @@
 // Reading a watch screenshot happens in the browser. Without it every morning means typing.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, startApp } from "./app.mjs";
+import { day, openSheet, startApp } from "./app.mjs";
 
 let app, page;
 
@@ -74,18 +74,20 @@ test("a screenshot is read without leaving the phone, and a tap on a number corr
 
   await app.open(page, "/checkin");
   await page.locator('input[type="file"]').last().setInputFiles(picture);
-  await page.getByRole("status").filter({ hasText: "Đã điền" }).waitFor({ timeout: 40_000 });
+  await page.getByRole("heading", { name: "Xem lại số" }).waitFor({ timeout: 40_000 });
   assert.deepEqual(sent, []);
   // Everything to compare with the picture is on one screen, and the form is out of the way.
-  const pulse = page.locator('input[name="restingHr"]');
-  assert.deepEqual(await page.locator("main li button").allInnerTexts().then((texts) => texts.map((text) => text.replace(/\s+/g, " ")).sort()), ["Ngủ ngắn 35 phút", "Nhịp tim nghỉ 58"]);
-  assert.equal(await pulse.isVisible(), false);
+  assert.deepEqual(await page.locator("main li button").allInnerTexts().then((texts) => texts.map((text) => text.replace(/\s+/g, " ")).sort()), ["Ngủ ngắn 0:35", "Nhịp tim nghỉ 58 bpm"]);
+  assert.equal(await page.locator('input[name="restingHr"]').isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);
 
-  await page.getByRole("button", { name: /Nhịp tim nghỉ/ }).click();
+  const sheet = await openSheet(page, /Nhịp tim nghỉ/);
+  const pulse = sheet.getByRole("spinbutton", { name: "Nhịp tim nghỉ" });
   assert.equal(await pulse.evaluate((input) => input === document.activeElement), true);
   assert.equal(await pulse.inputValue(), "58");
   await pulse.fill("57");
+  await sheet.getByRole("button", { name: "Xong" }).click();
+  await page.getByRole("button", { name: /Nhịp tim nghỉ\s*57/ }).waitFor();
   await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
   assert.equal(await saved(), `${day()} 57 35`);
@@ -98,7 +100,7 @@ test("one more picture goes in at the top of Today and is saved with one tap", a
   assert.ok((await add.boundingBox()).y < 160);
   await add.locator('input[type="file"]').setInputFiles(await drawHeartRate(day()));
   await page.waitForURL(/checkin/, { timeout: 40_000 });
-  await page.getByRole("button", { name: "Lưu luôn" }).click();
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
   await page.waitForURL(`${app.base}/`);
   assert.equal(await saved(), `${day()} 58 35`);
 
@@ -111,15 +113,17 @@ test("one more picture goes in at the top of Today and is saved with one tap", a
 
 test("a run is rated by its heart rate, and sent again it keeps the owner's own answer", async () => {
   const picture = await drawRun(day());
-  const send = async () => {
-    await app.open(page, "/activity");
+  const send = async (path) => {
+    await app.open(page, path);
     await page.locator('main:visible input[type="file"]').last().setInputFiles(picture);
     await page.locator('input[name="source"][value="screenshot"]').waitFor({ state: "attached", timeout: 40_000 });
   };
   const rated = () => page.locator('fieldset:has-text("Mức nặng") input:checked').inputValue();
   const run = () => app.sql("select start_time::text, duration_minutes, avg_hr, recovery_hours, zone4_minutes, effort from activities");
 
-  await send();
+  // Picked where the morning's pictures go, it still ends up as a run.
+  await send("/checkin");
+  assert.equal(new URL(page.url()).pathname, "/activity");
   assert.equal(await rated(), "3");
   // What the picture does not show is not left as an empty box that looks like a mistake.
   await page.getByText("Tất cả số liệu").click();
@@ -132,7 +136,7 @@ test("a run is rated by its heart rate, and sent again it keeps the owner's own 
   await page.getByRole("status").filter({ hasText: "Đã lưu" }).waitFor();
   assert.equal(await run(), "18:05:00 36 112 3 0 5");
 
-  await send();
+  await send("/activity");
   assert.equal(await rated(), "3");
   await page.locator('label:has(input[value="match_sim"])').click();
   await page.getByRole("button", { name: "Lưu buổi này" }).click();
@@ -140,10 +144,24 @@ test("a run is rated by its heart rate, and sent again it keeps the owner's own 
   assert.equal(await run(), "18:05:00 36 112 3 0 5");
 });
 
+test("a morning and a run picked together are saved one after the other", async () => {
+  await app.sql("delete from activities");
+  await app.sql("delete from daily_checkins");
+  await app.open(page, "/checkin");
+  await page.locator('main:visible input[type="file"]').last().setInputFiles([await drawHeartRate(day()), await drawRun(day())]);
+  await page.getByText("Trong ảnh còn 1 buổi tập.").waitFor({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Lưu", exact: true }).click();
+  await page.waitForURL(/activity/);
+  assert.equal(await saved(), `${day()} 58 35`);
+  await page.getByRole("button", { name: "Lưu buổi này" }).click();
+  await page.getByRole("status").filter({ hasText: "Đã lưu" }).waitFor();
+  assert.equal(await app.sql("select duration_minutes from activities"), "36");
+});
+
 test("all data can be downloaded as one file", async () => {
   await app.open(page, "/settings");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Tải dữ liệu về máy" }).click();
+  await (await openSheet(page, "Dữ liệu của bạn")).getByRole("button", { name: "Tải dữ liệu về máy" }).click();
   const chunks = [];
   for await (const chunk of await (await download).createReadStream()) chunks.push(chunk);
   const file = Buffer.concat(chunks).toString("utf8");

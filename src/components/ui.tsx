@@ -33,6 +33,16 @@ export function TextInput({ className = "", ...props }: ComponentProps<"input">)
   );
 }
 
+/** A text input with its unit at the end of it. */
+export function UnitInput({ unit, className = "", ...props }: ComponentProps<"input"> & { unit: ReactNode }) {
+  return (
+    <span className="relative block">
+      <TextInput {...props} className={`pr-15 ${className}`} />
+      <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-sm text-muted">{unit}</span>
+    </span>
+  );
+}
+
 export function FormError({ messages }: { messages: string[] }) {
   if (messages.length === 0) return null;
   return (

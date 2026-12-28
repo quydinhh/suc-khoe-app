@@ -1,17 +1,17 @@
 import { z } from "zod";
 import type { DailyCheckin } from "@/db/schema";
-import { formatDurationVi, isRecordDay } from "@/lib/dates";
+import { formatClockLength, formatDurationVi, isRecordDay } from "@/lib/dates";
 
-/** Allowed range per whole-number metric. The same limits guard the form, its parser and the screenshot reader. */
+/** Unit and allowed range per whole-number metric. The same limits guard the form, its parser and the screenshot reader. */
 export const NUMBER_LIMITS = {
-  readiness: { label: "Điểm sẵn sàng", min: 0, max: 100 },
-  sleepScore: { label: "Điểm giấc ngủ", min: 0, max: 100 },
-  restingHr: { label: "Nhịp tim nghỉ", min: 25, max: 150 },
-  hrvMs: { label: "HRV", min: 1, max: 300 },
-  awakenings: { label: "Số lần tỉnh giấc", min: 0, max: 99 },
-  sleepHr: { label: "Nhịp tim khi ngủ", min: 25, max: 150 },
-  spo2: { label: "SpO₂", min: 50, max: 100 },
-  respRate: { label: "Nhịp thở", min: 4, max: 60 },
+  readiness: { label: "Điểm sẵn sàng", unit: null, min: 0, max: 100 },
+  sleepScore: { label: "Điểm giấc ngủ", unit: null, min: 0, max: 100 },
+  restingHr: { label: "Nhịp tim nghỉ", unit: "bpm", min: 25, max: 150 },
+  hrvMs: { label: "HRV", unit: "ms", min: 1, max: 300 },
+  awakenings: { label: "Số lần tỉnh giấc", unit: "lần", min: 0, max: 99 },
+  sleepHr: { label: "Nhịp tim khi ngủ", unit: "bpm", min: 25, max: 150 },
+  spo2: { label: "SpO₂", unit: "%", min: 50, max: 100 },
+  respRate: { label: "Nhịp thở", unit: "/phút", min: 4, max: 60 },
 } as const;
 
 /** Durations are typed as hours and minutes and stored as minutes. */
@@ -31,8 +31,12 @@ type DurationField = (typeof DURATIONS)[DurationKey]["hours" | "mins"];
 export type CheckinField = "day" | "note" | NumberKey | ClockKey | DurationField;
 export type CheckinFormValues = Record<CheckinField, string>;
 
-/** One number of the form as it is read, not typed. `field` is the input to correct it in. */
-export type FilledMetric = { key: NumberKey | DurationKey | ClockKey; field: CheckinField; label: string; value: string };
+export type MetricKey = NumberKey | DurationKey | ClockKey;
+/** One number of the form as it is read, not typed. */
+export type FilledMetric = { key: MetricKey; label: string; value: string; unit: string | null };
+
+/** One input of a number: a duration has two. */
+export type MetricInput = { name: CheckinField; type: "number" | "time"; label: string; unit: string | null; min?: number; max?: number };
 
 const CLOCK_LABELS: Record<ClockKey, string> = { bedTime: "Giờ đi ngủ", wakeTime: "Giờ thức dậy" };
 
@@ -41,10 +45,10 @@ export function filledMetrics(values: CheckinFormValues): FilledMetric[] {
   const duration = (key: DurationKey): FilledMetric => {
     const { label, hours, mins } = DURATIONS[key];
     const isEmpty = values[hours] === "" && values[mins] === "";
-    return { key, field: hours, label, value: isEmpty ? "" : formatDurationVi(Number(values[hours]) * 60 + Number(values[mins])) };
+    return { key, label, value: isEmpty ? "" : formatClockLength(Number(values[hours]) * 60 + Number(values[mins])), unit: null };
   };
-  const number = (key: NumberKey): FilledMetric => ({ key, field: key, label: NUMBER_LIMITS[key].label, value: values[key] });
-  const clock = (key: ClockKey): FilledMetric => ({ key, field: key, label: CLOCK_LABELS[key], value: values[key] });
+  const number = (key: NumberKey): FilledMetric => ({ key, label: NUMBER_LIMITS[key].label, value: values[key], unit: NUMBER_LIMITS[key].unit });
+  const clock = (key: ClockKey): FilledMetric => ({ key, label: CLOCK_LABELS[key], value: values[key], unit: null });
   return [
     duration("sleepMinutes"),
     ...(["readiness", "sleepScore", "restingHr", "hrvMs"] as const).map(number),
@@ -52,6 +56,28 @@ export function filledMetrics(values: CheckinFormValues): FilledMetric[] {
     ...CLOCK_KEYS.map(clock),
     ...(["awakenings", "sleepHr", "spo2", "respRate"] as const).map(number),
   ].filter(({ value }) => value !== "");
+}
+
+const isDuration = (key: MetricKey): key is DurationKey => Object.hasOwn(DURATIONS, key);
+const isClock = (key: MetricKey): key is ClockKey => Object.hasOwn(CLOCK_LABELS, key);
+
+export function metricLabel(key: MetricKey): string {
+  return isDuration(key) ? DURATIONS[key].label : isClock(key) ? CLOCK_LABELS[key] : NUMBER_LIMITS[key].label;
+}
+
+/** What a number is typed in with. */
+export function metricInputs(key: MetricKey): MetricInput[] {
+  const label = metricLabel(key);
+  if (isClock(key)) return [{ name: key, type: "time", label, unit: null }];
+  if (!isDuration(key)) {
+    const { unit, min, max } = NUMBER_LIMITS[key];
+    return [{ name: key, type: "number", label, unit: unit ?? `${min}–${max}`, min, max }];
+  }
+  const { hours, mins } = DURATIONS[key];
+  return [
+    { name: hours, type: "number", label: `${label}, số giờ`, unit: "giờ", min: 0, max: 24 },
+    { name: mins, type: "number", label: `${label}, số phút`, unit: "phút", min: 0, max: 59 },
+  ];
 }
 
 const MAX_DAY_MINUTES = 1440;

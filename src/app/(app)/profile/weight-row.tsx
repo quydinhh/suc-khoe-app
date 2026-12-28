@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { DeleteButton } from "@/components/delete-button";
 import { Fold, Rows } from "@/components/rows";
 import { SheetRow } from "@/components/sheet";
@@ -13,13 +14,14 @@ const SHOWN = 8;
 const trendText = ({ change, days }: WeightTrend) => `${change === 0 ? "Gần như giữ nguyên" : `${change > 0 ? "Tăng" : "Giảm"} ${formatWeight(Math.abs(change))}`} trong ${days} ngày`;
 
 /** The latest body weight. Opens to weighing in and the times before. `weights` are oldest first. */
-export function WeightRow({ today, weights }: { today: string; weights: readonly Weight[] }) {
+export function WeightRow({ today, weights, icon }: { today: string; weights: readonly Weight[]; icon?: ReactNode }) {
   const last = weights.at(-1);
   const trend = weightTrend(weights);
   const tooFast = last && trend?.tooFast;
   return (
     <SheetRow
       sheet="Cân nặng"
+      icon={icon}
       title="Cân nặng"
       note={tooFast ? <span className="text-warn">{trendText(trend)}, hơi nhanh</span> : trend ? trendText(trend) : last ? `Cân ${formatDayMonth(last.day)}` : null}
       value={last ? formatWeight(last.kg) : "Chưa cân"}

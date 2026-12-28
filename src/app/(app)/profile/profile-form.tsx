@@ -31,12 +31,12 @@ export function ProfileForm({ profile }: { profile: Profile | undefined }) {
         <Field label="Chiều cao (cm)">{number("heightCm")}</Field>
       </div>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Giới tính</legend>
+        <legend className="mb-1.5 text-sm font-semibold">Giới tính</legend>
         <div className="grid grid-cols-2 gap-2">
           {SEXES.map((sex) => (
             <label
               key={sex}
-              className="flex h-12 cursor-pointer items-center justify-center rounded-2xl bg-fill font-medium has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:ring-2 has-focus-visible:ring-accent/30"
+              className="flex h-12 cursor-pointer items-center justify-center rounded-2xl bg-fill font-semibold has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:ring-2 has-focus-visible:ring-accent/30"
             >
               <input type="radio" name="sex" value={sex} defaultChecked={profile?.sex === sex} className="sr-only" />
               {SEX_LABEL[sex]}

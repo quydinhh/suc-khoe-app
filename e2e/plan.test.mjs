@@ -1,7 +1,7 @@
 // The week plan gives way when a day falls through.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, openDay, startApp } from "./app.mjs";
+import { day, eventually, openDay, openSheet, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page;
@@ -53,6 +53,7 @@ test("a session picked by hand stays where it is", async () => {
 /** Picks the usual match days, 0 for Monday, and saves. */
 async function saveUsualDays(weekdays) {
   await app.open(page, "/settings");
+  await openSheet(page, "Lịch tuần mặc định");
   for (let index = 0; index < 7; index += 1) {
     const box = page.locator(`input[name="football"][value="${index}"]`);
     if ((await box.isChecked()) !== weekdays.includes(index)) await page.locator(`label:has(input[name="football"][value="${index}"])`).click();

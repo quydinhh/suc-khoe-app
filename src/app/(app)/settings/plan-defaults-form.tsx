@@ -2,13 +2,13 @@
 
 import { useActionState } from "react";
 import { FormError, PrimaryButton } from "@/components/ui";
+import { WEEKDAYS_SHORT } from "@/lib/dates";
 import { withRetry } from "@/lib/lost-answer";
 import type { PlanDefaults } from "@/lib/plan/form";
 import { COACH_DAY_MODES, COACH_DAY_MODE_LABEL } from "@/lib/plan/sessions";
 import { savePlanDefaults } from "../plan/actions";
 
 const save = withRetry(savePlanDefaults);
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
   const [state, formAction, pending] = useActionState(save, { saved: false, errors: [] });
@@ -19,16 +19,16 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
       <WeekdayPicker name="coach" legend="Ngày thường làm coach" checked={defaults.defaultCoachDays} />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium">Vào ngày làm coach</legend>
+        <legend className="mb-1.5 font-semibold">Vào ngày làm coach</legend>
         {COACH_DAY_MODES.map((mode) => (
-          <label key={mode} className="flex min-h-11 items-center gap-3 rounded-2xl bg-fill px-3 text-sm">
+          <label key={mode} className="flex min-h-12 items-center gap-3 rounded-2xl bg-fill px-3.5 text-sm font-semibold">
             <input type="radio" name="coachDayMode" value={mode} defaultChecked={defaults.coachDayMode === mode} className="h-4 w-4 accent-accent" />
             {COACH_DAY_MODE_LABEL[mode]}
           </label>
         ))}
       </fieldset>
 
-      <p className="text-xs text-muted">
+      <p className="text-sm text-muted">
         Lịch từ hôm nay sẽ được xếp lại. Ngày bạn đã tự đổi vẫn giữ.
       </p>
 
@@ -48,9 +48,9 @@ export function PlanDefaultsForm({ defaults }: { defaults: PlanDefaults }) {
 function WeekdayPicker({ name, legend, checked }: { name: string; legend: string; checked: readonly number[] }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
+      <legend className="mb-1.5 font-semibold">{legend}</legend>
       <div className="grid grid-cols-7 gap-1.5">
-        {WEEKDAYS.map((label, index) => (
+        {WEEKDAYS_SHORT.map((label, index) => (
           <label key={label} className="relative">
             <input type="checkbox" name={name} value={index} defaultChecked={checked.includes(index)} className="peer sr-only" />
             <span className="flex h-11 items-center justify-center rounded-2xl bg-fill text-sm font-semibold peer-checked:bg-accent peer-checked:text-accent-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-accent/40">

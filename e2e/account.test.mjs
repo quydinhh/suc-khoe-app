@@ -1,7 +1,7 @@
 // Signing in and out, and what the app shows when something is missing or fails.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { startApp } from "./app.mjs";
+import { openSheet, startApp } from "./app.mjs";
 
 const NEW_PASSWORD = "also-only-for-tests-456";
 let app, phone, laptop;
@@ -57,11 +57,12 @@ test("a database that does not answer is not taken for a sign-out", async () => 
 test("changing the password signs out every other device", async () => {
   const { page } = phone;
   await app.open(page, "/settings");
-  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  const account = await openSheet(page, "Tài khoản");
+  await account.getByRole("button", { name: "Đổi mật khẩu" }).click();
   await page.fill('input[name="current"]', app.password);
   await page.fill('input[name="password"]', NEW_PASSWORD);
   await page.fill('input[name="confirm"]', NEW_PASSWORD);
-  await page.getByRole("button", { name: "Đổi mật khẩu" }).click();
+  await account.getByRole("button", { name: "Đổi mật khẩu" }).click();
   await page.getByText("Đã đổi mật khẩu").waitFor();
 
   await page.goto(`${app.base}/plan`);
@@ -77,7 +78,7 @@ test("signing out ends the session on every device", async () => {
   await laptop.page.waitForURL(`${app.base}/`);
 
   await app.open(phone.page, "/settings");
-  await phone.page.getByRole("button", { name: "Đăng xuất mọi máy" }).click();
+  await (await openSheet(phone.page, "Tài khoản")).getByRole("button", { name: "Đăng xuất mọi máy" }).click();
   await phone.page.waitForURL(/login/);
   await laptop.page.goto(`${app.base}/plan`);
   await laptop.page.waitForURL(/login/);

@@ -1,7 +1,7 @@
 // Today gives one advice: what Claude wrote for another state of the owner makes way for what the app says now.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openSheet, startApp } from "./app.mjs";
 
 const HEADLINE = "Hồi tốt, tập đủ buổi tạ";
 const FIELDS = ["readiness", "sleep_minutes", "hrv_ms", "resting_hr", "feeling"];
@@ -12,7 +12,7 @@ before(async () => {
   ({ page } = await app.newDevice());
   await app.setUp(page);
   await app.open(page, "/settings");
-  await page.getByRole("button", { name: "Tạo mã kết nối" }).click();
+  await (await openSheet(page, "Claude phân tích")).getByRole("button", { name: "Tạo mã kết nối" }).click();
   key = await page.getByLabel("Mã kết nối", { exact: true }).inputValue();
   // Nothing hard on the days before, or that alone would hold the weights.
   await app.sql("update plan_days set session = 'rest', manual = true, football = false where day in ($1, $2)", [day(-1), day(-2)]);

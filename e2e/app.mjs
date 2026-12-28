@@ -52,6 +52,12 @@ export async function openDay(page, date) {
   return card;
 }
 
+/** Opens a row whose content comes up in a sheet, and returns the sheet. */
+export async function openSheet(page, title) {
+  await page.locator("main:visible").getByRole("button", { name: title }).click();
+  return page.locator("dialog[open]");
+}
+
 /** Runs one of the project's scripts and returns its exit code and everything it printed. */
 export function runScript(path, ...args) {
   return runScriptIn(".", path, ...args);

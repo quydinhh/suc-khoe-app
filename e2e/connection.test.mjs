@@ -79,6 +79,7 @@ test("a screen that arrives cut off opens again by itself", async () => {
     cut += 1;
     return route.fulfill({ response, body: body.subarray(0, Math.floor(body.length * 0.6)) });
   });
+  await app.open(page, "/");
   await page.getByRole("link", { name: "Tiến bộ" }).click();
   await page.waitForURL(`${app.base}/progress`);
   assert.equal(await eventually(() => cut, 1), 1);

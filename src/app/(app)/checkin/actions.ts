@@ -23,7 +23,8 @@ export async function saveCheckin(_prev: CheckinFormState, formData: FormData): 
   if (!isConfirmed(formData, doubts)) return { errors: [], doubts };
 
   await upsertCheckin(parsed.value);
-  redirect("/");
+  // The pictures may also have held a match or a run.
+  redirect(formData.get("next") === "activity" ? "/activity" : "/");
 }
 
 /** Deletes everything entered for one morning. */

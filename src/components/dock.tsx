@@ -8,9 +8,10 @@ let open = 0;
 
 /**
  * The bar under the thumb on screens with one thing to do. It takes the place
- * of the tab bar while it is there, and shows the running rest.
+ * of the tab bar while it is there, and shows the running rest. `tall` is for
+ * one with more than a button in it.
  */
-export function Dock({ children, label }: { children: ReactNode; label: string }) {
+export function Dock({ children, label, tall }: { children: ReactNode; label: string; tall?: boolean }) {
   useEffect(() => {
     const { dataset } = document.documentElement;
     open += 1;
@@ -23,7 +24,7 @@ export function Dock({ children, label }: { children: ReactNode; label: string }
   return (
     <>
       {/* It is a little higher than the tab bar the page leaves room for. */}
-      <div aria-hidden="true" className="h-14 shrink-0" />
+      <div aria-hidden="true" className={`shrink-0 ${tall ? "h-28" : "h-14"}`} />
       <section
         aria-label={label}
         className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md rounded-t-[28px] bg-float px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-[0_-10px_30px_rgba(6,14,16,0.28)] on-stage"

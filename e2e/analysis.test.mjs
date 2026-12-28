@@ -1,7 +1,7 @@
 // Claude reads the numbers again only on days when more of them came in after the first reading.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openSheet, startApp } from "./app.mjs";
 
 let app, page, key;
 
@@ -10,7 +10,7 @@ before(async () => {
   ({ page } = await app.newDevice());
   await app.setUp(page);
   await app.open(page, "/settings");
-  await page.getByRole("button", { name: "Tạo mã kết nối" }).click();
+  await (await openSheet(page, "Claude phân tích")).getByRole("button", { name: "Tạo mã kết nối" }).click();
   key = await page.getByLabel("Mã kết nối", { exact: true }).inputValue();
 });
 after(() => app?.close());

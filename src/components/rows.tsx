@@ -43,10 +43,21 @@ export function RowLink({ href, icon, ...text }: RowProps & { href: string; icon
   );
 }
 
-/** A row that opens to more. */
-export function Fold({ children, open, ...text }: RowProps & { children: ReactNode; open?: boolean }) {
+/** At the start of a row, to find it by its shape. */
+export function RowIcon({ path }: { path: string }) {
   return (
-    <details open={open} className="group/fold">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-fill">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={path} />
+      </svg>
+    </span>
+  );
+}
+
+/** A row that opens to more. With `onToggle` its owner keeps track of `open`. */
+export function Fold({ children, open, onToggle, ...text }: RowProps & { children: ReactNode; open?: boolean; onToggle?: (open: boolean) => void }) {
+  return (
+    <details open={open} onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))} className="group/fold">
       <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
         <RowText {...text} />
         <Chevron className="group-open/fold:rotate-180" />

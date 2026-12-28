@@ -14,15 +14,16 @@ export const metadata: Metadata = { title: "Trận đấu, buổi chạy" };
 
 export default function ActivityPage({ searchParams }: PageProps<"/activity">) {
   return (
-    <>
-      <Stage opened>
-        <StageBar back={{ href: "/", label: "Hôm nay" }} />
-        <StageTitle>Trận đấu, buổi chạy</StageTitle>
-      </Stage>
-      <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
-        <ActivityContent searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <Stage opened>
+          <StageBar back={{ href: "/", label: "Hôm nay" }} />
+          <StageTitle>Trận đấu, buổi chạy</StageTitle>
+        </Stage>
+      }
+    >
+      <ActivityContent searchParams={searchParams} />
+    </Suspense>
   );
 }
 

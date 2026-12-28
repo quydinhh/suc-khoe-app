@@ -1,81 +1,73 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useRef, useState, type ComponentProps, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { DeleteButton } from "@/components/delete-button";
+import { Dock } from "@/components/dock";
 import { Doubts } from "@/components/doubts";
-import { Chevron } from "@/components/exercise";
 import { NewDayNote } from "@/components/new-day-note";
-import { Card, Field, FormError, PrimaryButton, TextInput } from "@/components/ui";
+import { PhotoButton } from "@/components/photo-button";
+import { hasMetrics } from "@/components/photo-inbox-button";
+import { Fold, Rows } from "@/components/rows";
+import { Stage, StageBar, StageTitle } from "@/components/stage";
+import { Card, Field, FormError, PrimaryButton, TextInput, UnitInput } from "@/components/ui";
 import {
   DURATIONS,
   filledMetrics,
+  metricInputs,
+  metricLabel,
   metricsToForm,
-  NUMBER_LIMITS,
   type CheckinField,
   type CheckinFormValues,
-  type ClockKey,
   type DurationKey,
+  type MetricKey,
   type NumberKey,
 } from "@/lib/checkin-form";
-import { hasMetrics } from "@/components/photo-inbox-button";
 import { FIRST_RECORD_DAY, formatDayVi } from "@/lib/dates";
 import { withRetry } from "@/lib/lost-answer";
 import { useSteadyForm } from "@/lib/use-steady-form";
 import { fillInbox, takeCheckin, useInbox, type Inbox } from "@/lib/watch/inbox";
 import type { WatchKey, WatchReading } from "@/lib/watch/parse";
 import type { ScreenshotReadings } from "@/lib/watch/read-screenshots";
-import { InboxActivities, type SessionsByDay } from "../activity/inbox-activities";
 import { deleteCheckinAction, saveCheckin } from "./actions";
+import { MetricSheet } from "./metric-sheet";
 import { ReadingReview, type Marks } from "./reading-review";
-import { ScreenshotReader } from "./screenshot-reader";
 
-const FORM_ID = "checkin-form";
 const save = withRetry(saveCheckin);
 const DETAIL_DURATIONS = ["deepMinutes", "lightMinutes", "remMinutes", "napMinutes"] as const satisfies DurationKey[];
-const DETAIL_NUMBERS = [
-  { key: "awakenings", hint: "lần" },
-  { key: "sleepHr", hint: "bpm" },
-  { key: "spo2", hint: "%" },
-  { key: "respRate", hint: "nhịp/phút" },
-] as const satisfies { key: NumberKey; hint: string }[];
-const DETAIL_FIELDS: readonly CheckinField[] = [
-  ...DETAIL_DURATIONS.flatMap((key) => [DURATIONS[key].hours, DURATIONS[key].mins]),
-  ...DETAIL_NUMBERS.map(({ key }) => key),
-  "bedTime",
-  "wakeTime",
-];
+const DETAILS = ["bedTime", "wakeTime", "awakenings", "sleepHr", "spo2", "respRate"] as const satisfies MetricKey[];
+const DETAIL_FIELDS: readonly CheckinField[] = [...DETAIL_DURATIONS, ...DETAILS].flatMap((key) => metricInputs(key).map(({ name }) => name));
 
 function marksFrom(reading: WatchReading): Marks {
   const keys = Object.keys(reading.metrics) as WatchKey[];
   return Object.fromEntries(keys.map((key) => [key, reading.review.includes(key) ? "review" : "read"]));
 }
 
-function describe(reading: WatchReading): string[] {
+function describe({ checkin: reading, activities, moved }: Inbox, day: string): string[] {
+  if (!reading) return [];
   const count = Object.keys(reading.metrics).length;
   return [
-    count > 0 ? `Đã điền ${count} chỉ số. Xem lại rồi bấm Lưu.` : "Không tìm thấy chỉ số nào trong ảnh.",
-    reading.review.length > 0 ? `${reading.review.length} ô viền cam đọc chưa chắc, so lại với ảnh.` : null,
+    moved ? `Ảnh là của ${formatDayVi(day)} nên app đã chuyển sang ngày đó.` : null,
+    count === 0 ? "Không tìm thấy chỉ số nào trong ảnh." : null,
     reading.otherDay > 0 ? `Bỏ qua ${reading.otherDay} ảnh của ngày khác.` : null,
     count > 0 && reading.unread > 0 ? `${reading.unread} ảnh không có chỉ số nào app đọc được.` : null,
+    count > 0 && activities.length > 0 ? `Trong ảnh còn ${activities.length} buổi tập. Lưu xong app mở tiếp.` : null,
   ].filter((line) => line !== null);
 }
 
-/** The morning form, plus a form for every match or run found among the picked pictures. */
+/** The morning form. Numbers from pictures come from the inbox. */
 export function CheckinEditor({
   saved: latest,
   version,
   isToday,
   maxDay,
-  sessions,
 }: {
   saved: CheckinFormValues;
   /** "new" while nothing is saved for the day. */
   version: string;
   isToday: boolean;
   maxDay: string;
-  sessions: SessionsByDay;
 }) {
   const inbox = useInbox();
   const reading = inbox?.checkin;
@@ -84,27 +76,25 @@ export function CheckinEditor({
   const fits = reading ? reading.day === null || reading.day === saved.day : false;
 
   return (
-    <>
-      <InboxActivities sessions={sessions} today={maxDay} />
-      {isKept ? <NewDayNote day={saved.day} onMoveOn={moveOn} /> : null}
-      {/*
-        The form keeps its values in state, and Next keeps visited routes mounted
-        (Activity). Remounting when the day or its saved data changes stops a
-        revisit from showing stale values.
-      */}
-      <div onInput={touch} data-touched={isTouched || undefined} className="contents">
-        <CheckinForm key={`${saved.day}:${start.version}`} saved={saved} maxDay={maxDay} inbox={fits ? inbox : null} />
-      </div>
-      {start.version === "new" ? null : (
-        <DeleteButton key={saved.day} action={deleteCheckinAction} name="day" value={saved.day}>
-          Xóa số liệu ngày này
-        </DeleteButton>
-      )}
-    </>
+    /*
+      The form keeps its values in state, and Next keeps visited routes mounted
+      (Activity). Remounting when the day or its saved data changes stops a
+      revisit from showing stale values.
+    */
+    <div onInput={touch} data-touched={isTouched || undefined} className="contents">
+      <CheckinForm
+        key={`${saved.day}:${start.version}`}
+        saved={saved}
+        isSaved={start.version !== "new"}
+        maxDay={maxDay}
+        inbox={fits ? inbox : null}
+        note={isKept ? <NewDayNote day={saved.day} onMoveOn={moveOn} /> : null}
+      />
+    </div>
   );
 }
 
-function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDay: string; inbox: Inbox | null }) {
+function CheckinForm({ saved, isSaved, maxDay, inbox, note }: { saved: CheckinFormValues; isSaved: boolean; maxDay: string; inbox: Inbox | null; note: ReactNode }) {
   const [state, formAction, pending] = useActionState(save, { errors: [], doubts: [] });
   const [values, setValues] = useState<CheckinFormValues>(saved);
   const [marks, setMarks] = useState<Marks>({});
@@ -112,11 +102,15 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
   const [showDetails, setShowDetails] = useState(() => DETAIL_FIELDS.some((name) => values[name] !== ""));
   const [appliedInbox, setAppliedInbox] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
+  const [picked, setPicked] = useState<{ metric: MetricKey; open: boolean }>({ metric: "sleepMinutes", open: false });
+  const formId = useId();
   const router = useRouter();
   const isRead = Object.keys(marks).length > 0;
-  // Numbers from pictures are first shown to be compared. The form behind them is for corrections.
+  // Numbers from pictures are first shown to be compared. The form behind them is for more than a number or two.
   const reviewing = isRead && !editing && state.errors.length === 0;
+  const unsure = Object.values(marks).filter((mark) => mark === "review").length;
+  const metrics = filledMetrics(values);
+  const messages = state.errors.length + state.doubts.length > 0;
 
   // New pictures fill in their numbers once, on top of what is already typed.
   if (inbox?.checkin && inbox.id !== appliedInbox) {
@@ -125,31 +119,29 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
     setAppliedInbox(inbox.id);
     setValues((current) => ({ ...current, ...read }));
     setMarks((current) => ({ ...current, ...marksFrom(reading) }));
-    setSummary([
-      ...(inbox.moved ? [`Ảnh là của ${formatDayVi(saved.day)} nên app đã chuyển sang ngày đó.`] : []),
-      ...describe(reading),
-    ]);
+    setSummary(describe(inbox, saved.day));
     if (DETAIL_FIELDS.some((name) => read[name] !== undefined)) setShowDetails(true);
     setEditing(false);
   }
 
-  function edit(field: CheckinField) {
+  function pick(metric: MetricKey) {
     // The keyboard of an iPhone only opens for a focus within the tap itself.
-    flushSync(() => {
-      setEditing(true);
-      if (DETAIL_FIELDS.includes(field)) setShowDetails(true);
-    });
-    const input = form.current?.elements.namedItem(field);
-    if (input instanceof HTMLInputElement) input.focus();
+    flushSync(() => setPicked({ metric, open: true }));
+    const input = document.querySelector<HTMLInputElement>(`dialog[open] [data-metric="${metricInputs(metric)[0].name}"]`);
+    input?.focus();
+    input?.select();
   }
 
-  function open(readings: ScreenshotReadings) {
+  function read(readings: ScreenshotReadings) {
+    if (!hasMetrics(readings) && readings.activities.length > 0) {
+      fillInbox({ ...readings, checkin: null });
+      router.push("/activity");
+      return;
+    }
     const day = hasMetrics(readings) ? readings.checkin?.day : null;
     const moves = Boolean(day) && day !== saved.day;
     fillInbox(readings, moves);
     if (moves) router.replace(`/checkin?day=${day}`);
-    // The form for a match or run opens above this one.
-    if (readings.activities.length > 0) window.scrollTo({ top: 0 });
     if (!readings.checkin) setSummary([]);
   }
 
@@ -170,75 +162,70 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
     startTransition(() => formAction(data));
   }
 
-  /** Props for the input of one form field. Correcting a number by hand clears its mark. */
-  function bind(name: CheckinField, metric?: WatchKey): ComponentProps<"input"> {
-    const mark = metric ? marks[metric] : undefined;
-    return {
-      name,
-      value: values[name],
-      onChange: (event) => {
-        const { value } = event.target;
-        setValues((current) => ({ ...current, [name]: value }));
-        if (mark) setMarks((current) => ({ ...current, [metric as WatchKey]: undefined }));
-      },
-      className: mark === "review" ? "border-warn! ring-1 ring-warn" : mark === "read" ? "border-accent!" : "",
-    };
+  /** Correcting a number by hand clears its mark. */
+  function change(metric: MetricKey, name: CheckinField, value: string) {
+    setValues((current) => ({ ...current, [name]: value }));
+    if (marks[metric]) setMarks((current) => ({ ...current, [metric]: undefined }));
   }
 
-  function number(key: NumberKey, hint: string) {
-    const { label, min, max } = NUMBER_LIMITS[key];
-    return (
-      <Field key={key} label={label} hint={marks[key] === "review" ? `${hint}, so lại với ảnh` : hint}>
-        <TextInput type="number" inputMode="numeric" min={min} max={max} {...bind(key, key)} />
-      </Field>
-    );
-  }
+  const look = (metric: MetricKey) => (marks[metric] === "review" ? "border-warn! ring-1 ring-warn" : marks[metric] === "read" ? "border-accent!" : "");
+  const inputs = (metric: MetricKey) =>
+    metricInputs(metric).map(({ name, label, unit, ...input }) => {
+      const props: ComponentProps<"input"> = {
+        ...input,
+        name,
+        value: values[name],
+        onChange: (event) => change(metric, name, event.target.value),
+        className: look(metric),
+      };
+      return unit === null ? <TextInput key={name} {...props} /> : <UnitInput key={name} {...props} unit={unit} inputMode="numeric" aria-label={label} />;
+    });
 
-  function duration(key: DurationKey, legend: string) {
-    const { label, hours, mins } = DURATIONS[key];
-    return (
-      <fieldset key={key} className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <TextInput type="number" inputMode="numeric" min={0} max={24} placeholder="Giờ" aria-label={`${label}, số giờ`} {...bind(hours, key)} />
-          <TextInput type="number" inputMode="numeric" min={0} max={59} placeholder="Phút" aria-label={`${label}, số phút`} {...bind(mins, key)} />
-        </div>
-        {marks[key] === "review" ? <span className="text-xs text-muted">So lại với ảnh</span> : null}
-      </fieldset>
-    );
-  }
-
-  function clock(key: ClockKey, label: string) {
-    return (
-      <Field label={label}>
-        <TextInput type="time" {...bind(key, key)} />
-      </Field>
-    );
-  }
-
-  const saveButton = (label: string, props?: ComponentProps<"button">) => (
-    <PrimaryButton type="submit" disabled={pending} {...props}>
-      {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : label}
-    </PrimaryButton>
+  const field = (metric: NumberKey | (typeof DETAILS)[number]) => (
+    <Field key={metric} label={metricLabel(metric)} hint={marks[metric] === "review" ? "So lại với ảnh" : undefined}>
+      {inputs(metric)}
+    </Field>
   );
-  // With everything filled in there is no need to scroll to the end of the form.
-  const saveNow = isRead ? saveButton("Lưu luôn", { form: FORM_ID }) : null;
+
+  const duration = (metric: DurationKey, legend: string) => (
+    <fieldset key={metric}>
+      <legend className="mb-1.5 text-sm font-semibold">{legend}</legend>
+      <div className="grid grid-cols-2 gap-3">{inputs(metric)}</div>
+      {marks[metric] === "review" ? <span className="text-xs text-muted">So lại với ảnh</span> : null}
+    </fieldset>
+  );
 
   return (
     <>
+      <Stage opened>
+        <StageBar back={{ href: "/", label: "Hôm nay" }} />
+        <StageTitle>{reviewing ? "Xem lại số" : "Nhập số liệu"}</StageTitle>
+        <p className="mt-1 text-sm text-muted">{[formatDayVi(saved.day), reviewing ? `${metrics.length} chỉ số` : null].filter(Boolean).join(", ")}</p>
+        {reviewing ? (
+          <div role="status" className="mt-2 text-sm">
+            <p>{unsure > 0 ? `${unsure} ô viền cam đọc chưa chắc, so lại với ảnh.` : "Chạm vào số nào sai để sửa."}</p>
+            {summary.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ) : null}
+      </Stage>
+      {note}
+
       {reviewing ? (
-        <ReadingReview day={saved.day} maxDay={maxDay} summary={summary} metrics={filledMetrics(values)} marks={marks} onRead={open} onEdit={edit}>
-          {saveNow}
-        </ReadingReview>
+        <ReadingReview metrics={metrics} marks={marks} onPick={pick} />
       ) : (
-        <ScreenshotReader maxDay={maxDay} summary={summary} onRead={open}>
-          {saveNow}
-        </ScreenshotReader>
+        <Card className="flex flex-col gap-3">
+          <div>
+            <h2 className="font-semibold">Nhập bằng ảnh Huawei Health</h2>
+            <p className="text-sm text-muted">Chế độ Ngủ (cả phần cuộn xuống), Nhịp tim, điểm sẵn sàng.</p>
+          </div>
+          <PhotoButton maxDay={maxDay} label={isRead ? "Chọn ảnh khác" : undefined} look="quiet" summary={summary} onRead={read} />
+        </Card>
       )}
 
       <form
-        ref={form}
-        id={FORM_ID}
+        id={formId}
         action={formAction}
         onSubmit={submit}
         // The browser cannot point at an invalid field while it is out of sight.
@@ -246,45 +233,29 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
           setEditing(true);
           setShowDetails(true);
         }}
-        className="flex flex-col gap-5"
+        className={reviewing ? "hidden" : "flex flex-col gap-3"}
       >
         <input type="hidden" name="source" value={isRead ? "screenshot" : "manual"} />
+        {inbox && inbox.activities.length > 0 ? <input type="hidden" name="next" value="activity" /> : null}
 
-        <div className={reviewing ? "hidden" : "contents"}>
+        <Card className="flex flex-col gap-4">
           <Field label="Ngày">
             <TextInput type="date" name="day" defaultValue={saved.day} min={FIRST_RECORD_DAY} max={maxDay} required onChange={(event) => loadDay(event.target.value)} />
           </Field>
-
           {duration("sleepMinutes", "Thời gian ngủ đêm qua")}
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4">{(["readiness", "sleepScore", "restingHr", "hrvMs"] as const).map(field)}</div>
+        </Card>
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-            {number("readiness", "0–100")}
-            {number("sleepScore", "0–100")}
-            {number("restingHr", "bpm")}
-            {number("hrvMs", "ms")}
-          </div>
+        <Rows>
+          <Fold title="Chi tiết giấc ngủ" open={showDetails} onToggle={setShowDetails}>
+            <div className="flex flex-col gap-4">
+              {DETAIL_DURATIONS.map((metric) => duration(metric, DURATIONS[metric].label))}
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4">{DETAILS.map(field)}</div>
+            </div>
+          </Fold>
+        </Rows>
 
-          <Card>
-            <details
-              className="group"
-              open={showDetails}
-              onToggle={(event) => setShowDetails(event.currentTarget.open)}
-            >
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
-                Chi tiết giấc ngủ
-                <Chevron className="group-open:rotate-180" />
-              </summary>
-              <div className="flex flex-col gap-4 pt-4">
-                {DETAIL_DURATIONS.map((key) => duration(key, DURATIONS[key].label))}
-                <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-                  {clock("bedTime", "Giờ đi ngủ")}
-                  {clock("wakeTime", "Giờ thức dậy")}
-                  {DETAIL_NUMBERS.map(({ key, hint }) => number(key, hint))}
-                </div>
-              </div>
-            </details>
-          </Card>
-
+        <Card>
           <Field label="Ghi chú">
             <textarea
               name="note"
@@ -295,12 +266,40 @@ function CheckinForm({ saved, maxDay, inbox }: { saved: CheckinFormValues; maxDa
               className="w-full rounded-[14px] border border-border bg-surface px-3.5 py-2.5 outline-none focus:border-accent focus:ring-2 focus:ring-accent/30"
             />
           </Field>
-        </div>
-
-        <FormError messages={state.errors} />
-        <Doubts messages={state.doubts} />
-        {reviewing ? null : saveButton("Lưu")}
+        </Card>
       </form>
+      {isSaved && !reviewing ? (
+        <DeleteButton action={deleteCheckinAction} name="day" value={saved.day}>
+          Xóa số liệu ngày này
+        </DeleteButton>
+      ) : null}
+
+      <MetricSheet
+        metric={picked.metric}
+        open={picked.open}
+        isUnsure={marks[picked.metric] === "review"}
+        values={values}
+        onChange={(name, value) => change(picked.metric, name, value)}
+        onClose={() => setPicked((current) => ({ ...current, open: false }))}
+      />
+
+      <Dock label="Lưu số liệu" tall={reviewing || messages}>
+        <div className="flex flex-col gap-2">
+          <FormError messages={state.errors} />
+          <Doubts messages={state.doubts} form={formId} />
+          <PrimaryButton type="submit" form={formId} disabled={pending}>
+            {pending ? "Đang lưu…" : state.doubts.length > 0 ? "Vẫn lưu" : "Lưu"}
+          </PrimaryButton>
+          {reviewing ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setEditing(true)} className="min-h-12 rounded-2xl bg-fill text-sm font-semibold active:opacity-80">
+                Sửa số
+              </button>
+              <PhotoButton maxDay={maxDay} label="Chọn ảnh khác" look="quiet" onRead={read} />
+            </div>
+          ) : null}
+        </div>
+      </Dock>
     </>
   );
 }

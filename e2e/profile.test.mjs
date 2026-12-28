@@ -1,7 +1,7 @@
 // What the owner tells the app about themselves, their weight, and the zones that follow from it.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openSheet, startApp } from "./app.mjs";
 
 let app, page;
 const profile = () => app.sql("select concat_ws('|', name, birth_year, sex, height_cm, max_hr) from profile");
@@ -16,6 +16,7 @@ after(() => app?.close());
 
 test("the profile is optional, saved once and kept", async () => {
   await app.open(page, "/settings");
+  await openSheet(page, "Hồ sơ");
   await page.getByLabel("Tên").fill("Minh");
   await page.getByLabel("Chiều cao (cm)").fill("1,8");
   await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
@@ -39,6 +40,7 @@ test("the profile is optional, saved once and kept", async () => {
   await eventually(profile, "Minh|1990|male|180|200");
 
   await app.open(page, "/settings");
+  await openSheet(page, "Hồ sơ");
   assert.equal(await page.getByLabel("Năm sinh").inputValue(), "1990");
   assert.equal(await page.getByRole("radio", { name: "Nam" }).isChecked(), true);
   await app.open(page, "/");
@@ -76,6 +78,7 @@ test("weighing in takes one number", async () => {
   await page.getByText("Đã lưu 80,1 kg cho hôm nay.").waitFor();
   assert.equal(await weights(), "80.1");
   await app.open(page, "/settings");
+  await openSheet(page, "Hồ sơ");
   await page.getByText("Khi nghỉ hoàn toàn, cơ thể dùng khoảng 1.750 kcal mỗi ngày (ước tính).").waitFor();
 });
 

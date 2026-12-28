@@ -4,7 +4,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { day, runScript, runScriptIn, startApp } from "./app.mjs";
+import { day, openSheet, runScript, runScriptIn, startApp } from "./app.mjs";
 
 const RESTORE = "scripts/restore.mjs";
 const MIGRATE = "scripts/migrate.mjs";
@@ -102,7 +102,7 @@ test("the progress page offers a copy until one is taken", async () => {
 test("a copy that was cut off on the way is not handed over", async () => {
   await page.route("**/api/export", (route) => route.fulfill({ contentType: "application/json", body: '{"app":"suc-khoe","checkins":[{"day":' }));
   await app.open(page, "/settings");
-  await page.getByRole("button", { name: "Tải dữ liệu về máy" }).click();
+  await (await openSheet(page, "Dữ liệu của bạn")).getByRole("button", { name: "Tải dữ liệu về máy" }).click();
   await page.getByRole("alert").filter({ hasText: "Chưa tải được" }).waitFor();
   await page.unroute("**/api/export");
 });

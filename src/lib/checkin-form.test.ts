@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinDoubts, checkinFormValues, filledMetrics, metricsToForm, parseCheckinForm } from "./checkin-form";
+import { checkinDoubts, checkinFormValues, filledMetrics, metricInputs, metricsToForm, parseCheckinForm } from "./checkin-form";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -189,17 +189,19 @@ describe("metricsToForm", () => {
 describe("filledMetrics", () => {
   const filled = (metrics: Parameters<typeof metricsToForm>[0]) => filledMetrics({ ...checkinFormValues("2026-12-23", undefined), ...metricsToForm(metrics) });
 
-  it("lists every number there is, each with the field to correct it in", () => {
+  it("lists every number there is, each with inputs of its own to correct it in", () => {
     const all = {
       readiness: 86, sleepMinutes: 425, sleepScore: 81, restingHr: 52, hrvMs: 61, deepMinutes: 90, lightMinutes: 240, remMinutes: 95, napMinutes: 45,
       bedTime: "23:10", wakeTime: "06:30", awakenings: 1, sleepHr: 55, spo2: 97, respRate: 14.5,
     };
     const metrics = filled(all);
     expect(metrics.map(({ key }) => key).sort()).toEqual(Object.keys(all).sort());
-    expect(new Set(metrics.map(({ field }) => field)).size).toBe(metrics.length);
+    const inputs = metrics.flatMap(({ key }) => metricInputs(key).map(({ name }) => name));
+    expect(new Set(inputs).size).toBe(inputs.length);
+    expect([...inputs, "day", "note"].sort()).toEqual(Object.keys(checkinFormValues("2026-12-23", undefined)).sort());
     expect(metrics.slice(0, 2)).toEqual([
-      { key: "sleepMinutes", field: "sleepHours", label: expect.any(String), value: "7 giờ 5 phút" },
-      { key: "readiness", field: "readiness", label: expect.any(String), value: "86" },
+      { key: "sleepMinutes", label: "Thời gian ngủ", value: "7:05", unit: null },
+      { key: "readiness", label: "Điểm sẵn sàng", value: "86", unit: null },
     ]);
   });
 
