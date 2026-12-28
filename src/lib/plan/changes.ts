@@ -1,4 +1,5 @@
 import { addDays, formatDayShortVi } from "@/lib/dates";
+import { legReserve } from "@/lib/training/readiness";
 import type { PlanNote } from "./planner";
 import { SESSION_LABEL, type Session } from "./sessions";
 
@@ -33,8 +34,8 @@ export function describeChanges(before: readonly Session[], after: readonly Sess
   return changes;
 }
 
-/** A planner note as a sentence. `monday` turns day indexes into dates. */
-export function noteText(note: PlanNote, monday: string): string {
+/** A planner note as a sentence. `monday` turns day indexes into dates, `light` is the light week of a cycle. */
+export function noteText(note: PlanNote, monday: string, light: boolean): string {
   switch (note.code) {
     case "missing_strength_a":
       return "Tuần này không xếp được Strength A.";
@@ -47,7 +48,7 @@ export function noteText(note: PlanNote, monday: string): string {
     case "few_high_intensity":
       return `Tuần này chỉ có ${note.count} buổi cường độ cao, mục tiêu là 2.`;
     case "strength_before_match":
-      return `${formatDayShortVi(addDays(monday, note.day))}: hôm sau có buổi nặng, tập chân dừng khi còn 3 lần.`;
+      return `${formatDayShortVi(addDays(monday, note.day))}: hôm sau có buổi nặng, tập chân dừng khi còn ${legReserve(light)} lần.`;
     case "back_to_back_high_intensity":
       return `${formatDayShortVi(addDays(monday, note.day))}: hai buổi cường độ cao liền nhau, ngủ đủ và giãn cơ kỹ.`;
   }

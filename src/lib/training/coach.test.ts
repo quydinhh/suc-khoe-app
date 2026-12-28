@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
-import { dailyNotes, isStrained, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
+import { dailyNotes, isHardTomorrow, isStrained, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
 import { estimateEffort, heartBand, ownEffort, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
@@ -111,7 +111,7 @@ const DAYS: CoachDay[] = [
   { day: "2026-11-20", session: "strength_b", busy: false, done: false },
 ];
 
-const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], heart: NO_HEART, logs: [], light: false, increases: [], ...values });
+const input = (values: Partial<CoachInput>): CoachInput => ({ day: "2026-11-18", time: "09:00", days: DAYS, nights: [], workouts: [], heart: NO_HEART, logs: [], increases: [], ...values });
 const titles = (values: Partial<CoachInput>) => dailyNotes(input(values)).map((note) => note.title);
 
 describe("dailyNotes", () => {
@@ -128,16 +128,22 @@ describe("dailyNotes", () => {
     expect(unrecovered([today, MATCH], NO_HEART, "2026-11-19", "12:00", "football")).toBe(MATCH);
     // But it is before lifting in the evening.
     expect(unrecovered([today, MATCH], NO_HEART, "2026-11-19", "18:00", "strength_b")).toBe(today);
-    const evening = { day: "2026-11-19", time: "18:00", days: [{ day: "2026-11-19", session: "strength_b" as const, busy: false, done: false }] };
+    const evening = { day: "2026-11-19", time: "18:00", days: [{ day: "2026-11-19", session: "match_sim" as const, busy: false, done: false }] };
     expect(titles({ ...evening, workouts: [today] })[0]).toBe("Chân chưa hồi hết sau đá banh hôm nay");
     expect(titles({ day: "2026-11-19", workouts: [MATCH], logs: [squat("2026-11-16", 60)] })[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
   });
 
-  it("spares the legs as much as the light week does", () => {
-    const evening: Partial<CoachInput> = { day: "2026-11-18", days: [{ day: "2026-11-18", session: "strength_a", busy: false, done: false }], workouts: [MATCH] };
-    const text = (light: boolean) => dailyNotes(input({ ...evening, light })).find(({ title }) => title.startsWith("Chân chưa hồi hết"))?.text;
-    expect(text(false)).toBe("Bài chân dừng khi còn làm thêm được 3–4 lần.");
-    expect(text(true)).toBe("Bài chân dừng khi còn làm thêm được 4 lần.");
+  it("leaves heavy legs to the advice when lifting is planned", () => {
+    const evening = (session: "strength_a" | "match_sim"): Partial<CoachInput> => ({ days: [{ day: "2026-11-18", session, busy: false, done: false }], workouts: [MATCH] });
+    expect(titles(evening("match_sim"))[0]).toBe("Chân chưa hồi hết sau đá banh Thứ Ba 17/11");
+    expect(titles(evening("strength_a"))).toEqual([expect.stringContaining("Nhận xét đá banh")]);
+  });
+
+  it("sees a hard day ahead unless it was called off", () => {
+    expect(isHardTomorrow("2026-11-16", DAYS)).toBe(true);
+    expect(isHardTomorrow("2026-11-17", DAYS)).toBe(false);
+    expect(isHardTomorrow("2026-11-19", DAYS)).toBe(false);
+    expect(isHardTomorrow("2026-11-16", [{ day: "2026-11-17", session: "football", busy: true }])).toBe(false);
   });
 
   it("does not count an easy run as a match", () => {

@@ -35,13 +35,17 @@ describe("describeChanges", () => {
 
 describe("noteText", () => {
   it("turns a day index into that week's date", () => {
-    expect(noteText({ code: "strength_before_match", day: 0 }, MONDAY)).toBe(
+    expect(noteText({ code: "strength_before_match", day: 0 }, MONDAY, false)).toBe(
       "Thứ Hai 21/12: hôm sau có buổi nặng, tập chân dừng khi còn 3 lần.",
     );
   });
 
+  it("asks for no more than the light week does", () => {
+    expect(noteText({ code: "strength_before_match", day: 0 }, MONDAY, true)).toContain("tập chân dừng khi còn 4 lần.");
+  });
+
   it("includes the count for a light week", () => {
-    expect(noteText({ code: "few_high_intensity", count: 1 }, MONDAY)).toBe(
+    expect(noteText({ code: "few_high_intensity", count: 1 }, MONDAY, false)).toBe(
       "Tuần này chỉ có 1 buổi cường độ cao, mục tiêu là 2.",
     );
   });

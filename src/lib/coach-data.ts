@@ -5,7 +5,7 @@ import { listPlanDays } from "@/lib/plan/week";
 import { getHeart } from "@/lib/profile";
 import { now } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
-import { dailyNotes, isStrained, unrecovered, type CoachNote } from "@/lib/training/coach";
+import { dailyNotes, isHardTomorrow, isStrained, unrecovered, type CoachNote } from "@/lib/training/coach";
 import type { Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import { EXERCISES } from "@/lib/training/exercises";
@@ -56,6 +56,7 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
           morningState(day, checkins, {
             strained: isStrained(day, days, logs, activities, heart),
             heavyLegs: unrecovered(activities, heart, day, time, plan.session) !== null,
+            hardTomorrow: isHardTomorrow(day, days),
             unusual: isUnusual(checkin, usual),
           }),
           cycle.light,
@@ -65,5 +66,5 @@ export async function coachToday(plan: PlanDay | null, checkin: DailyCheckin | u
   const lifts = plan && !plan.busy ? liftTargets(plan.session, { history: earlier, day, level: advice?.level ?? null, cycle, tired: tiredDays(checkins) }) : [];
   const increases = lifts.filter(({ suggestion }) => suggestion.kind === "increase").map(({ exercise }) => EXERCISES[exercise].name);
 
-  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, heart, logs, light: cycle.light, increases }), advice, illness, usual, lifts, activities, heart, logs };
+  return { days, cycle, notes: dailyNotes({ day, time, days, nights: checkins, workouts: activities, heart, logs, increases }), advice, illness, usual, lifts, activities, heart, logs };
 }

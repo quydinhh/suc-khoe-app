@@ -13,7 +13,7 @@ import { isFreeSession, isSession, isStrength, SESSION_LABEL, type Session } fro
 import { isEditableDay, listPlanDays } from "@/lib/plan/week";
 import { getHeart } from "@/lib/profile";
 import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore, listLogsOn, listLogsSince } from "@/lib/training-log";
-import { isStrained, unrecovered } from "@/lib/training/coach";
+import { isHardTomorrow, isStrained, unrecovered } from "@/lib/training/coach";
 import type { Heart, Workout as Activity } from "@/lib/training/conditioning";
 import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
 import { formatMinutes, guideFor } from "@/lib/training/guides";
@@ -50,8 +50,8 @@ async function loadLogging(session: Logging["session"], day: string, live: boole
 }
 
 async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart, light: boolean): Promise<Advice | null> {
-  const [from, to] = [addDays(day, -2), addDays(day, -1)];
-  const [checkins, days, logs] = await Promise.all([listCheckinsSince(addDays(day, -HISTORY_DAYS)), listPlanDays(from, to), listLogsSince(from, to)]);
+  const [from, yesterday, tomorrow] = [addDays(day, -2), addDays(day, -1), addDays(day, 1)];
+  const [checkins, days, logs] = await Promise.all([listCheckinsSince(addDays(day, -HISTORY_DAYS)), listPlanDays(from, tomorrow), listLogsSince(from, yesterday)]);
   const checkin = checkins.find((row) => row.day === day);
   const current = clock();
   const time = day === current.day ? current.time : "23:59";
@@ -60,6 +60,7 @@ async function adviceFor(session: Session, day: string, workouts: readonly Activ
     morningState(day, checkins, {
       strained: isStrained(day, days, logs, workouts, heart),
       heavyLegs: unrecovered(workouts, heart, day, time, session) !== null,
+      hardTomorrow: isHardTomorrow(day, days),
       unusual: isUnusual(checkin, usualBefore(day, checkins)),
     }),
     light,

@@ -32,8 +32,6 @@ export type CoachInput = {
   workouts: readonly Workout[];
   heart: Heart;
   logs: readonly ExerciseSetLog[];
-  /** Today is in the light week of a cycle. */
-  light: boolean;
   /** Names of today's lifts that are due for more weight. */
   increases: readonly string[];
 };
@@ -77,8 +75,13 @@ export function isStrained(day: string, days: readonly CoachDay[], logs: readonl
   });
 }
 
+/** Whether the plan has a match or match-like run for the day after `day`, which the legs have to be ready for. */
+export function isHardTomorrow(day: string, days: readonly Pick<CoachDay, "day" | "session" | "busy">[]): boolean {
+  return days.some((row) => row.day === addDays(day, 1) && !row.busy && isHighIntensity(row.session));
+}
+
 /** What a coach would bring up today, most important first. Pure. */
-export function dailyNotes({ day, time, days, nights, workouts, heart, logs, light, increases }: CoachInput): CoachNote[] {
+export function dailyNotes({ day, time, days, nights, workouts, heart, logs, increases }: CoachInput): CoachNote[] {
   const notes: CoachNote[] = [];
   const today = days.find((row) => row.day === day);
   const trainsToday = today !== undefined && !today.busy && !today.done && today.session !== "rest";
@@ -102,12 +105,13 @@ export function dailyNotes({ day, time, days, nights, workouts, heart, logs, lig
     });
   }
 
-  const hard = trainsToday && GUIDES[today.session].load >= HARD_LOAD ? unrecovered(workouts, heart, day, time, today.session) : null;
+  // Before lifting the advice says what the legs can take, next to the other lifts.
+  const hard = trainsToday && isHighIntensity(today.session) ? unrecovered(workouts, heart, day, time, today.session) : null;
   if (hard && today) {
     notes.push({
       tone: "watch",
       title: `Chân chưa hồi hết sau ${hard.session === "zone2" ? "buổi nặng" : sessionInText(hard.session)} ${hard.day === day ? "hôm nay" : formatDayShortVi(hard.day)}`,
-      text: isStrength(today.session) ? `Bài chân dừng khi còn làm thêm được ${light ? "4" : "3–4"} lần.` : "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
+      text: "Chân còn nặng thì đổi sang Zone 2 hoặc nghỉ.",
       before: true,
     });
   }

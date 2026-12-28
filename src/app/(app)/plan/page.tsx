@@ -91,7 +91,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
           monday={monday}
           cycle={cycle}
           days={days}
-          notes={notes.map((note) => noteText(note, monday))}
+          notes={notes.map((note) => noteText(note, monday, cycle.light))}
           editable={monday >= thisMonday}
         />
       ) : (

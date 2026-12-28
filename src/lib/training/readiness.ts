@@ -1,5 +1,5 @@
 import { daysBetween, formatDurationVi } from "@/lib/dates";
-import { isHighIntensity, type Session } from "@/lib/plan/sessions";
+import { isHighIntensity, isStrength, type Session } from "@/lib/plan/sessions";
 import { GUIDES, type Tone } from "./guides";
 import { easyDays, easyDaysAfter, illnessOn, type Illness } from "./illness";
 
@@ -30,6 +30,8 @@ export type MorningState = {
   strained: boolean;
   /** A match or match-like run is not two days ago yet. */
   heavyLegs: boolean;
+  /** The plan has a match or match-like run tomorrow. */
+  hardTomorrow: boolean;
   /** HRV and resting heart rate are both worse than usual. */
   unusual: boolean;
   /** Days since the pain began, today included. 0 without pain. */
@@ -51,7 +53,7 @@ const HARDLY_SLEPT = 4 * 60;
 export function morningState(
   day: string,
   checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[],
-  body: Pick<MorningState, "strained" | "heavyLegs" | "unusual">,
+  body: Pick<MorningState, "strained" | "heavyLegs" | "hardTomorrow" | "unusual">,
 ): MorningState {
   const checkin = checkins.find((row) => row.day === day);
   return { readiness: checkin?.readiness ?? null, sleepMinutes: checkin?.sleepMinutes ?? null, feeling: checkin?.feeling ?? null, painDays: painDays(day, checkins), illness: illnessOn(day, checkins), ...body };
@@ -117,7 +119,7 @@ function levelFor({ readiness, sleepMinutes, feeling, strained, heavyLegs, unusu
 /** The days whose own numbers called for less, so that lifting less then is no step back. */
 export function tiredDays(checkins: readonly ({ day: string } & Pick<MorningState, "readiness" | "sleepMinutes" | "feeling">)[]): ReadonlySet<string> {
   const tired = checkins.filter((checkin) => {
-    const level = levelFor({ ...checkin, strained: false, heavyLegs: false, unusual: false, painDays: 0, illness: null });
+    const level = levelFor({ ...checkin, strained: false, heavyLegs: false, hardTomorrow: false, unusual: false, painDays: 0, illness: null });
     return level === "reduced" || level === "recover";
   });
   return new Set([...tired.map(({ day }) => day), ...easyDays(checkins)]);
@@ -149,11 +151,21 @@ const TITLE: Record<AdviceLevel, string> = {
 
 const STEADY_TITLE = { easy: TITLE.full, intense: "Tập như lịch, giữ sức một chút" };
 
+/** Reps to leave with leg exercises that have a hard day right before or after them: the careful end of what every set leaves. */
+export const legReserve = (light: boolean) => (light ? 4 : 3);
+
 const STRENGTH: Record<AdviceLevel, string> = {
   full: "Mỗi hiệp dừng khi còn làm thêm được 2–3 lần.",
   steady: "Giữ mức tạ lần trước, dừng khi còn 3 lần.",
   reduced: "Đã bớt một hiệp và 10% tạ mỗi bài. Bỏ phần bổ trợ.",
   recover: "Nên đổi hôm nay sang Zone 2 nhẹ.",
+};
+
+/** The same with legs to spare. A steady day already stops there with every lift. */
+const SPARE_LEGS: Record<AdviceLevel, string> = {
+  ...STRENGTH,
+  full: `Mỗi hiệp dừng khi còn làm thêm được 2–3 lần, bài chân ${legReserve(false)} lần.`,
+  reduced: `${STRENGTH.reduced} Bài chân dừng khi còn ${legReserve(false)} lần.`,
 };
 
 /** The light week of a cycle has lighter sessions of its own. What an ordinary week says would ask for more than they do. */
@@ -221,18 +233,23 @@ export function trainingAdvice(session: Session, morning: MorningState, light: b
   const state = { ...morning, heavyLegs: morning.heavyLegs && isHighIntensity(session) };
   const tone = GUIDES[session].tone;
   const level = levelFor(state, tone);
-  if (level === null || session === "rest") return null;
+  // The light week leaves enough with every lift already.
+  const legs = light || !isStrength(session) ? null : morning.heavyLegs ? "Chân chưa hồi hết" : morning.hardTomorrow ? "Mai có buổi nặng" : null;
+  if (session === "rest") return null;
+  if (level === null) {
+    return legs && { level: "full", title: "Giữ sức cho chân", text: `Bài chân dừng khi còn làm thêm được ${legReserve(light)} lần.`, reason: legs, warning: null, instead: null };
+  }
   if (state.illness?.back === null) return illnessAdvice(state.illness.days);
 
   const texts =
-    tone === "strength" ? (light ? LIGHT_STRENGTH : STRENGTH) : session === "football" ? FOOTBALL : session === "match_sim" ? (light ? LIGHT_MATCH_SIM : MATCH_SIM) : EASY;
+    tone === "strength" ? (light ? LIGHT_STRENGTH : legs ? SPARE_LEGS : STRENGTH) : session === "football" ? FOOTBALL : session === "match_sim" ? (light ? LIGHT_MATCH_SIM : MATCH_SIM) : EASY;
   // Only lifting has weights to hold back.
   const title = level === "steady" && tone !== "strength" ? STEADY_TITLE[tone === "easy" ? "easy" : "intense"] : TITLE[level];
   return {
     level,
     title,
     text: texts[level],
-    reason: reasonFor(state),
+    reason: legs && level !== "recover" ? `${reasonFor(state)} · ${legs}` : reasonFor(state),
     warning: state.feeling === "pain" ? painWarning(state.painDays) : level === "recover" || state.illness ? STOP : null,
     instead: level !== "recover" || tone === "easy" ? null : session === "football" ? "rest" : "zone2",
   };

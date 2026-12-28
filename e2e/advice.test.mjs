@@ -137,6 +137,29 @@ test("a hard session beside the plan holds the next one back, on every page", as
   await app.sql("update activities set day = day - 90");
 });
 
+/** The plan's reminder is about days of one week, so a match on Monday is not in Sunday's. */
+const isSunday = new Date(`${day()}T00:00:00Z`).getUTCDay() === 0;
+const planTomorrow = (session) =>
+  app.sql("insert into plan_days (day, session, manual, football) values ($1, $2, true, $2 = 'football') on conflict (day) do update set session = excluded.session, manual = true, football = excluded.football, busy = false", [day(1), session]);
+
+test("the day before a match every page asks for the same number of reps left with the legs", async () => {
+  await planTomorrow("football");
+  // Known before the numbers of this morning are in.
+  await morning(0, {});
+  assert.match(await today(), /Giữ sức cho chân Bài chân dừng khi còn làm thêm được 3 lần/);
+  await morning(0, { readiness: 85 });
+  for (const path of ["/", `/workouts/strength_a?day=${day()}`]) {
+    await app.open(page, path);
+    assert.match(await text(), /2–3 lần, bài chân 3 lần\. Sẵn sàng 85 · Mai có buổi nặng/, path);
+  }
+  assert.match((await analyse()).appToday.advice.text, /bài chân 3 lần/);
+  await app.open(page, "/plan");
+  assert.equal((await text()).includes("hôm sau có buổi nặng, tập chân dừng khi còn 3 lần"), !isSunday);
+
+  await planTomorrow("rest");
+  assert.doesNotMatch(await today(), /bài chân/i);
+});
+
 test("pain that lasts sends the owner to a doctor, on every page", async () => {
   const pain = { readiness: 85, feeling: "pain" };
   for (const ago of [0, 1]) await morning(ago, pain);
@@ -227,12 +250,17 @@ test("in the light week everything asks for the same number of reps left", async
   const monday = new Date(`${day()}T00:00:00Z`);
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7) - 28);
   await app.sql("update app_state set value = $1 where key = 'cycle_anchor'", [monday.toISOString().slice(0, 10)]);
+  await planTomorrow("football");
   for (const path of ["/", `/workouts/strength_a?day=${day()}`]) {
     await app.open(page, path);
     const shown = await text();
     assert.match(shown, /còn 4 lần/, path);
     assert.match(shown, /Tuần nhẹ: dừng khi còn làm thêm được 4 lần/, path);
-    assert.doesNotMatch(shown, /2–3 lần|3–4 lần/, path);
+    assert.doesNotMatch(shown, /2–3 lần|còn 3 lần/, path);
   }
+  await app.open(page, "/plan");
+  assert.equal((await text()).includes("tập chân dừng khi còn 4 lần"), !isSunday);
+  assert.doesNotMatch(await text(), /còn 3 lần/);
+  await planTomorrow("rest");
   await app.sql("update app_state set value = $1 where key = 'cycle_anchor'", [anchor]);
 });
