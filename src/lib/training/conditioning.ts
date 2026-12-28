@@ -6,15 +6,8 @@ import {
   formatSpeed,
   inclineFor,
   isShortRun,
-  paceName,
-  PACES,
   roundHalf,
   RUN_KINDS,
-  RUN_TEXT,
-  speedsFor,
-  stagesFor,
-  timeline,
-  totalSeconds,
   type RunKind,
   type RunSize,
 } from "./run";
@@ -381,21 +374,6 @@ function pulsesFrom(peak: number): Record<RunKind, string> {
   return { bursts: match, long: heartBand(peak, INTERVAL_BAND).join("–"), hill: match };
 }
 
-function simulationPlan({ kind, burst, size, reason, pulse }: Simulation): RunPlan {
-  const speeds = speedsFor(kind, burst, size.incline);
-  const segments = timeline(stagesFor(kind, size));
-  const used = PACES.filter((pace) => segments.some((segment) => segment.pace === pace));
-  return {
-    title: `${RUN_TEXT[kind].title}, ${Math.round(totalSeconds(segments) / 60)} phút`,
-    text: reason,
-    targets: [
-      ...used.map((pace) => ({ label: paceName(kind, pace), value: `${formatSpeed(speeds[pace])} km/h` })),
-      ...(kind === "hill" ? [{ label: "Độ dốc", value: `${size.incline}%` }] : []),
-      ...(pulse ? [{ label: PULSE_LABEL[kind], value: pulse[kind] }] : []),
-    ],
-  };
-}
-
 /** The next easy session: only its length and the heart rate to stay under matter. */
 export function planEasy(workouts: readonly Workout[], heart: Heart, cycle: Cycle): RunPlan {
   const limit = heartLimit(workouts, heart);
@@ -425,8 +403,7 @@ export function planFromMatch(workouts: readonly Workout[], heart: Heart): RunPl
   };
 }
 
-/** The numbers that belong to a session's next run or, for a match, to the runs around it. `workouts` are newest first. */
-export function planFor(session: CardioSession, workouts: readonly Workout[], heart: Heart, cycle: Cycle, level: AdviceLevel | null = null): RunPlan | null {
-  if (session === "football") return planFromMatch(workouts, heart);
-  return session === "match_sim" ? simulationPlan(planSimulation(workouts, heart, cycle, level)) : planEasy(workouts, heart, cycle);
+/** The numbers that belong to the next easy session or, for a match, to the runs around it. `workouts` are newest first. */
+export function planFor(session: "football" | "zone2", workouts: readonly Workout[], heart: Heart, cycle: Cycle): RunPlan | null {
+  return session === "football" ? planFromMatch(workouts, heart) : planEasy(workouts, heart, cycle);
 }

@@ -1,4 +1,4 @@
-// A workout leads from set to set: the next thing to tap is on the screen and clear of the rest timer.
+// A workout leads from set to set: what to do next is on the screen, under the thumb and clear of the rest timer.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { day, eventually, startApp } from "./app.mjs";
@@ -6,39 +6,39 @@ import { day, eventually, startApp } from "./app.mjs";
 let app, page;
 
 const WORKOUT = `/workouts/strength_a?day=${day()}`;
-const lift = (index) => page.locator("main:visible li[id^=lift-] [data-logger]").nth(index);
-const ticks = (index) => lift(index).getByRole("button", { name: / xong$/ });
-const answer = (index, value) => lift(index).locator("fieldset").getByRole("button", { name: value, exact: true });
+/** Longer than the time a second tap on the bar is dropped. */
+const TAP_MS = 750;
+const lift = () => page.locator("main:visible [data-logger]");
+const title = () => lift().getByRole("heading", { level: 2 }).first();
+const chips = () => lift().getByRole("list", { name: "Các hiệp" }).getByRole("button");
+const strip = () => lift().getByRole("list", { name: "Các bài trong buổi" }).getByRole("button");
+const bar = () => page.getByRole("region", { name: "Ghi hiệp" });
+const finish = (set) => bar().getByRole("button", { name: `Xong hiệp ${set}`, exact: true });
+const question = () => bar().getByRole("group", { name: "Hiệp cuối còn làm thêm được mấy lần nữa?" });
+const answer = (value) => question().getByRole("button", { name: value, exact: true });
 const timer = () => page.getByRole("region", { name: "Đếm giờ nghỉ" });
-/** The page takes no taps for a moment while it moves by itself. */
-const REST_MS = 800;
+const current = (buttons) => buttons.evaluateAll((all) => all.findIndex((button) => button.getAttribute("aria-current") === "step"));
 const scrolled = () => page.evaluate(() => Math.round(scrollY));
 
-/** Waits until the page has come to rest. */
-async function settle() {
-  let from = -1;
-  for (let to = await scrolled(); to !== from; to = await scrolled()) {
-    from = to;
-    await page.waitForTimeout(120);
-  }
-}
-/** Whether all of it can be seen above the rest timer, or the tab bar without one. */
+/** Whether all of it can be seen above the bar. */
 async function isInView(target) {
-  await settle();
   const box = await target.boundingBox();
-  const cover = (await timer().count()) > 0 ? timer() : page.getByRole("navigation").last();
-  return box.y >= 0 && box.y + box.height <= (await cover.boundingBox()).y;
+  return box.y >= 0 && box.y + box.height <= (await bar().boundingBox()).y;
 }
 async function openWorkout() {
   await app.open(page, WORKOUT);
-  await lift(0).waitFor();
-  await settle();
+  await title().waitFor();
 }
-/** Gives every open set a weight, since a new owner has no last one, and ticks it off. */
-async function finishSet(index, set) {
-  const kg = lift(index).getByRole("textbox", { name: /số kí/ }).nth(set);
+/** Gives the set a weight, since a new owner has no last one, and ticks it off. */
+async function finishSet(set) {
+  const kg = lift().getByRole("textbox", { name: /số kí/ });
   if ((await kg.count()) > 0) await kg.fill("20");
-  await ticks(index).nth(set).click();
+  await finish(set).click();
+  await page.waitForTimeout(TAP_MS);
+}
+async function goTo(index) {
+  await strip().nth(index).click();
+  await page.waitForFunction((n) => [...document.querySelectorAll('main ol[aria-label="Các bài trong buổi"] button')].findIndex((button) => button.ariaCurrent === "step") === n, index);
 }
 
 before(async () => {
@@ -49,91 +49,109 @@ before(async () => {
 });
 after(() => app?.close());
 
-test("a workout that has not begun opens at its top", async () => {
+test("a workout that has not begun opens at its first set", async () => {
   await openWorkout();
   assert.equal(await scrolled(), 0);
+  assert.equal(await current(strip()), 0);
+  assert.equal(await current(chips()), 0);
+  await finish(1).waitFor();
 });
 
-test("after a set the next one is in view, and after the last one its question", async () => {
-  const sets = await ticks(0).count();
-  for (let set = 0; set < sets; set++) {
-    await finishSet(0, set);
-    const next = set + 1 < sets ? ticks(0).nth(set + 1) : lift(0).locator("fieldset");
-    assert.ok(await isInView(next), `after set ${set + 1}`);
+test("after a set the next one is open and in view, and after the last one its question", async () => {
+  const sets = await chips().count();
+  const name = await title().innerText();
+  for (let set = 1; set <= sets; set++) {
+    await finishSet(set);
+    if (set === sets) break;
+    assert.equal(await current(chips()), set, `after set ${set}`);
+    assert.ok(await isInView(lift().getByRole("button", { name: `Hiệp ${set + 1}, số lần, tăng` })), `numbers of set ${set + 1}`);
+    await finish(set + 1).waitFor();
   }
+  await question().waitFor();
+  assert.equal(await title().innerText(), name);
 });
 
 test("the answer leads to the next lift, and correcting it later does not", async () => {
-  await answer(0, "1").click();
-  await settle();
-  const top = (await lift(1).locator("xpath=ancestor::li[1]").boundingBox()).y;
-  assert.ok(top >= 0 && top < 80, `the next lift starts at ${top}`);
+  await page.evaluate(() => scrollTo(0, 300));
+  await answer("1").click();
+  await page.waitForTimeout(TAP_MS);
+  assert.equal(await current(strip()), 1);
+  assert.equal(await scrolled(), 0);
+  await finish(1).waitFor();
 
-  await answer(0, "2").scrollIntoViewIfNeeded();
-  await settle();
-  const before = await scrolled();
-  await answer(0, "2").click();
-  await settle();
-  assert.equal(await scrolled(), before);
+  await goTo(0);
+  await lift().getByRole("group", { name: "Hiệp cuối còn làm thêm được" }).getByRole("button", { name: "2", exact: true }).click();
   assert.equal(await eventually(() => app.sql("select rir from exercise_logs"), "2"), "2");
+  assert.equal(await current(strip()), 0);
+  // The way on is still there.
+  await bar().getByRole("button", { name: "Sang bài tiếp theo" }).click();
+  await page.waitForTimeout(TAP_MS);
+  assert.equal(await current(strip()), 1);
 });
 
 test("a workout left halfway opens at the set to go on with", async () => {
-  await finishSet(1, 0);
+  await finishSet(1);
   await eventually(() => app.sql("select jsonb_array_length(sets) from exercise_logs where exercise <> 'back-squat'"), "1");
   await openWorkout();
-  assert.ok(await isInView(ticks(1).nth(1)));
+  assert.equal(await current(strip()), 1);
+  assert.equal(await current(chips()), 1);
+  assert.ok(await isInView(lift().getByRole("button", { name: "Hiệp 2, số lần, tăng" })));
 });
 
 test("the rest timer leads back to the workout from another screen", async () => {
-  await page.getByRole("link", { name: "Hôm nay" }).last().click();
+  await page.getByRole("link", { name: "Hôm nay" }).first().click();
   await page.getByRole("heading", { name: "Hôm nay", level: 1 }).waitFor();
   await timer().getByRole("link").click();
   await page.waitForURL(/workouts/);
-  await lift(0).waitFor();
-  assert.ok(await isInView(ticks(1).nth(1)));
+  await finish(2).waitFor();
+  assert.equal(await current(strip()), 1);
 });
 
-test("a double tap does not reach what the scroll brings under the finger", async () => {
+test("a double tap finishes one set, not two", async () => {
   await openWorkout();
-  const total = await ticks(1).count();
-  const kg = lift(1).getByRole("textbox", { name: /số kí/ });
-  for (let set = 1; set < total; set++) await kg.nth(set).fill("20");
-  await settle();
-  const { x, y, width, height } = await ticks(1).nth(1).boundingBox();
-  const from = await scrolled();
+  await lift().getByRole("textbox", { name: "Hiệp 2, số kí" }).fill("20");
+  const { x, y, width, height } = await finish(2).boundingBox();
   await page.mouse.click(x + width / 2, y + height / 2);
   await page.waitForTimeout(150);
+  await finish(3).waitFor();
   await page.mouse.click(x + width / 2, y + height / 2);
-  await settle();
-  assert.notEqual(await scrolled(), from);
-  assert.equal(await ticks(1).nth(2).getAttribute("aria-pressed"), "false");
-  // It takes taps again once it rests.
-  await page.waitForTimeout(REST_MS);
-  await ticks(1).nth(1).click();
-  assert.equal(await ticks(1).nth(1).getAttribute("aria-pressed"), "false");
+  await page.waitForTimeout(TAP_MS);
+  assert.equal(await current(chips()), 2);
+  assert.doesNotMatch(await chips().nth(2).getAttribute("aria-label"), /đã xong/);
+  // It takes taps again after that.
+  await finish(3).click();
+  await page.waitForTimeout(TAP_MS);
+  assert.match(await chips().nth(2).getAttribute("aria-label"), /đã xong/);
+});
+
+test("a finished set can be opened again and taken back", async () => {
+  await chips().nth(0).click();
+  await bar().getByRole("button", { name: "Bỏ dấu xong" }).click();
+  await page.waitForTimeout(TAP_MS);
+  assert.equal(await current(chips()), 0);
+  await finish(1).click();
+  await page.waitForTimeout(TAP_MS);
+  await question().waitFor();
 });
 
 test("another exercise and an extra set are asked about the same way", async () => {
-  const [current, ...others] = await lift(2).locator("option").evaluateAll((options) => options.map(({ value }) => value));
-  await lift(2).locator("select").selectOption(others[0]);
-  assert.notEqual(await lift(2).getAttribute("data-logger"), current);
-  const sets = await ticks(2).count();
-  for (let set = 0; set < sets; set++) {
-    await finishSet(2, set);
-    await page.waitForTimeout(REST_MS);
-  }
-  assert.ok(await isInView(lift(2).locator("fieldset")));
+  await goTo(2);
+  await lift().getByText("Đổi bài khác").click();
+  const planned = await lift().getAttribute("data-logger");
+  await lift().locator("details", { hasText: "Đổi bài khác" }).getByRole("button", { pressed: false }).first().click();
+  const other = await lift().getAttribute("data-logger");
+  assert.notEqual(other, planned);
+  const sets = await chips().count();
+  for (let set = 1; set <= sets; set++) await finishSet(set);
+  await question().waitFor();
 
-  await lift(2).getByRole("button", { name: "Thêm hiệp" }).click();
-  await lift(2).locator("fieldset").waitFor({ state: "detached" });
-  await finishSet(2, sets);
-  assert.ok(await isInView(lift(2).locator("fieldset")));
-  await page.waitForTimeout(REST_MS);
-  await answer(2, "2").click();
-  await settle();
-  const top = (await lift(3).locator("xpath=ancestor::li[1]").boundingBox()).y;
-  assert.ok(top >= 0 && top < 80, `the next lift starts at ${top}`);
-  assert.equal(await eventually(() => app.sql("select jsonb_array_length(sets), rir from exercise_logs where exercise = $1", [others[0]]), `${sets + 1} 2`), `${sets + 1} 2`);
+  await lift().getByText("Thêm, bớt hiệp").click();
+  await lift().getByRole("button", { name: "Thêm hiệp" }).click();
+  await question().waitFor({ state: "detached" });
+  await finishSet(sets + 1);
+  await answer("2").click();
+  await page.waitForTimeout(TAP_MS);
+  assert.equal(await current(strip()), 3);
+  assert.equal(await eventually(() => app.sql("select jsonb_array_length(sets), rir from exercise_logs where exercise = $1", [other]), `${sets + 1} 2`), `${sets + 1} 2`);
   assert.deepEqual(app.pageErrors, []);
 });

@@ -13,6 +13,19 @@ export function ExerciseMotion({ id }: { id: ExerciseId }) {
   );
 }
 
+/** The same, fading into the dark top of a screen. */
+export function ExerciseFigure({ id, className }: { id: ExerciseId; className: string }) {
+  const { motion, still } = exercisePictures(id);
+  return (
+    <div className={`relative -mx-5 ${className}`}>
+      <picture className="absolute -top-[9%] left-1/2 block aspect-4/3 h-[117%] -translate-x-1/2 figure-fade">
+        <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
+        <Image src={motion} alt={`${EXERCISES[id].name}: ${EXERCISES[id].summary}`} fill unoptimized priority className="object-contain" />
+      </picture>
+    </div>
+  );
+}
+
 /** Small square picture used in lists. Decorative: the name is always next to it. */
 export function ExerciseThumb({ id, className = "h-14 w-14" }: { id: ExerciseId; className?: string }) {
   return (

@@ -93,7 +93,6 @@ describe("workout review", () => {
   it("speeds up an easy run, then turns to long intervals once it is hard enough", () => {
     expect(planSimulation([MATCH, EASY_RUN], NO_HEART, CYCLE)).toMatchObject({ kind: "bursts", burst: 10 });
     expect(planSimulation([MATCH, HARD_RUN], NO_HEART, CYCLE).kind).toBe("long");
-    expect(planFor("match_sim", [MATCH, EASY_RUN], NO_HEART, CYCLE)?.targets[0]).toEqual({ label: "Chạy nhanh", value: "10 km/h" });
   });
 
   it("takes easy running and match targets from the peak", () => {

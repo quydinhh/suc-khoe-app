@@ -1,6 +1,7 @@
 import type { LoggerOption } from "./logger-options";
 import { totalWeight, type Load } from "./loads";
 import { formatKg, warmupSets, type LoggedSet } from "./progression";
+import type { LiftProgress } from "./workout-flow";
 
 /** A row of the set table. `done` rows are saved; the others are only proposals. */
 export type Row = { kg: string; amount: string; done: boolean; at: string | null; warmup: boolean };
@@ -51,6 +52,14 @@ export function nextRow(rows: readonly Row[]): number | null {
   if (main.length === 0) return null;
   const latest = rows.findLastIndex((row) => row.done);
   return open.find((index) => index > latest) ?? main[0];
+}
+
+/** How far a lift is, judged from its sets. A hold has no question about how many more were possible. */
+export function progressOf({ rows, rir }: Entry, load: Load): Pick<LiftProgress, "done" | "asks" | "lastSetAt"> {
+  const main = rows.filter((row) => !row.warmup);
+  const done = main.length > 0 && main.every((row) => row.done);
+  const times = rows.flatMap((row) => (row.done && row.at ? [row.at] : []));
+  return { done, asks: done && load.kind !== "hold" && rir === null, lastSetAt: times.sort().at(-1) ?? null };
 }
 
 /** What is wrong with a row, or null when it can be saved. */

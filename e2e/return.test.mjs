@@ -34,7 +34,7 @@ async function tickSet(target, exercise, kg) {
   const logger = target.locator(`[data-logger="${exercise}"]`);
   await logger.getByRole("textbox", { name: "Hiệp 1, số kí" }).fill(kg);
   await logger.getByRole("textbox", { name: "Hiệp 1, số lần" }).fill("8");
-  await logger.getByRole("button", { name: "Hiệp 1 xong" }).click();
+  await logger.getByRole("button", { name: "Xong hiệp 1" }).click();
   return logger;
 }
 
@@ -91,7 +91,9 @@ test("two tabs without a connection keep each other's sets", async () => {
   const url = `/workouts/strength_a?day=${TODAY}`;
   await app.open(first, url);
   await app.open(second, url);
-  const exercises = await first.locator("[data-logger]").evaluateAll((loggers) => loggers.map((logger) => logger.dataset.logger));
+  await second.getByRole("list", { name: "Các bài trong buổi" }).getByRole("button").nth(1).click();
+  const exercises = await Promise.all([first, second].map((tab) => tab.locator("[data-logger]").getAttribute("data-logger")));
+  assert.notEqual(exercises[0], exercises[1]);
   await context.setOffline(true);
   await (await tickSet(first, exercises[0], "60")).getByText("Đã cất trong máy").waitFor();
   await (await tickSet(second, exercises[1], "50")).getByText("Đã cất trong máy").waitFor();

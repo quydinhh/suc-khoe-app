@@ -15,7 +15,7 @@ async function lift(date, session) {
   const logger = page.locator("[data-logger]").first();
   await logger.getByRole("textbox", { name: "Hiệp 1, số kí" }).fill("60");
   await logger.getByRole("textbox", { name: "Hiệp 1, số lần" }).fill("8");
-  await logger.getByRole("button", { name: "Hiệp 1 xong" }).click();
+  await logger.getByRole("button", { name: "Xong hiệp 1" }).click();
   await logger.getByText("Đã lưu").waitFor();
 }
 

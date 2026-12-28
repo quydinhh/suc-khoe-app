@@ -169,7 +169,7 @@ test("the watch's zones say how hard it was until the owner does", async () => {
   await save({ durationMinutes: "40", ...zones });
   await page.waitForURL(/workouts\/match_sim/);
   assert.equal(await effort(), "7");
-  await page.locator("main:visible dl").first().getByText("Mức nặng").waitFor();
+  await page.locator("main:visible span", { hasText: /^Mức nặng$/ }).last().waitFor();
 
   // A corrected number changes the estimate with it.
   await edit();

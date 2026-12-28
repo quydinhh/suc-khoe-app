@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   adjustSpeed,
@@ -15,9 +14,11 @@ import {
   type LiveRun,
 } from "@/lib/run-timer";
 import { beep, speak, unlockSound } from "@/lib/sound";
-import { clock, formatLength, formatSpeed, locate, paceName, stagesFor, timeline, totalSeconds, type Segment } from "@/lib/training/run";
+import { clock, formatLength, formatSpeed, locate, paceName, PACE_TEXT, stagesFor, timeline, totalSeconds, type Segment } from "@/lib/training/run";
 import { useKeepAwake } from "@/lib/use-keep-awake";
-import { PACE_COLOR } from "./pace";
+import { SessionFigure } from "./figure";
+import { RunProfile } from "./run-profile";
+import { ButtonLink } from "./ui";
 
 /** Seconds before a change of speed that the next one is announced: a treadmill needs time to follow. */
 const NOTICE = 6;
@@ -97,53 +98,51 @@ function Live({ run }: { run: LiveRun }) {
     setNow(Date.now());
   };
 
+  const kmh = formatSpeed(speed);
+
   return (
-    <section
-      role="dialog"
-      aria-modal="true"
-      aria-label="Đang chạy"
-      className={`fixed inset-0 z-50 overflow-y-auto overscroll-contain text-white ${PACE_COLOR[segment.pace]}`}
-    >
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-semibold">{stageLabel(segment)}</p>
-            <button
-              type="button"
-              aria-pressed={voice}
-              onClick={() => setVoice(!voice)}
-              className="h-11 shrink-0 rounded-full bg-black/20 px-4 text-sm font-semibold"
-            >
-              Đọc tốc độ: {voice ? "bật" : "tắt"}
-            </button>
+    <section role="dialog" aria-modal="true" aria-label="Đang chạy" className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-stage on-stage">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-between gap-3 px-5 pt-(--stage-top) short:gap-2 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <p className="font-semibold">{stageLabel(segment)}</p>
+          <button
+            type="button"
+            aria-pressed={voice}
+            onClick={() => setVoice(!voice)}
+            className="h-11 shrink-0 rounded-full bg-fill px-4 text-sm font-semibold"
+          >
+            Đọc tốc độ: {voice ? "bật" : "tắt"}
+          </button>
+        </div>
+
+        <div className="relative">
+          <SessionFigure session="match_sim" />
+          <div className="relative">
+            <p className="flex items-end gap-2">
+              <span className={`display text-action tabular-nums ${kmh.length > 2 ? "text-[min(7rem,27vw)] leading-[0.9]" : "text-[min(9.4rem,36vw)] leading-[0.8]"}`}>{kmh}</span>
+              <span className="text-xl font-semibold">km/h</span>
+            </p>
+            <p className="mt-3 display text-[2.5rem] leading-11 uppercase">{name}</p>
+            <p className="text-muted">{run.kind === "hill" ? `Dốc ${segment.incline}%` : PACE_TEXT[segment.pace].feel}</p>
           </div>
-          <RunProgress segments={segments} elapsed={elapsed} />
         </div>
 
-        <div className="flex flex-col items-center text-center">
-          <p className="text-3xl font-bold">{name}</p>
-          <p className="text-[clamp(4.25rem,15.5dvh,9.5rem)] leading-[1.15] font-bold tabular-nums">{formatSpeed(speed)}</p>
-          <p className="text-xl font-semibold">km/h{run.kind === "hill" ? `, dốc ${segment.incline}%` : null}</p>
-          <p role="timer" className="mt-2 text-[clamp(2.5rem,8dvh,4.5rem)] leading-none font-semibold tabular-nums">
-            {clock(left)}
-          </p>
-        </div>
+        <p role="timer" className="display text-[min(9.25rem,34vw)] leading-[0.86] tabular-nums short:text-[min(7rem,26vw)]">
+          {clock(left)}
+        </p>
 
-        <div className={`rounded-2xl px-4 py-3 text-center ${soon ? "bg-white text-neutral-900" : "bg-black/20"}`}>
-          <p className="text-sm">{soon ? "Bấm máy ngay" : "Tiếp theo"}</p>
-          <p className="text-2xl font-bold">
-            {next ? (
-              <>
-                {paceName(run.kind, next.pace)} {formatSpeed(run.speeds[next.pace])} km/h
-              </>
-            ) : (
-              "Kết thúc"
-            )}
-          </p>
+        <div className={`rounded-[22px] px-4 py-3 ${soon ? "bg-action text-action-foreground" : "bg-surface"}`}>
+          <p className="text-sm font-semibold">{soon ? "Bấm máy ngay" : "Tiếp theo"}</p>
+          <p className="text-2xl font-bold">{next ? `${paceName(run.kind, next.pace)} ${formatSpeed(run.speeds[next.pace])} km/h` : "Kết thúc"}</p>
           <p className="text-sm">
             {tilts ? <strong>chỉnh dốc {next.incline}%, </strong> : null}
             {next ? `trong ${formatLength(next.seconds)}` : "Đoạn cuối cùng"}
           </p>
+        </div>
+
+        <div>
+          <RunProfile segments={segments} speeds={run.speeds} current={index} className="h-14 short:hidden" />
+          <p className="mt-1.5 text-right text-sm text-muted tabular-nums">còn {clock(Math.max(0, Math.ceil(totalSeconds(segments) - elapsed)))}</p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -189,25 +188,13 @@ function stageLabel({ stage, round, rounds }: Segment): string {
   return rounds > 1 ? `${stage}, vòng ${round}/${rounds}` : stage;
 }
 
-function RunProgress({ segments, elapsed }: { segments: readonly Segment[]; elapsed: number }) {
-  const total = totalSeconds(segments);
-  return (
-    <div className="flex items-center gap-3 text-sm tabular-nums">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/25" aria-hidden="true">
-        <div className="h-full bg-white" style={{ width: `${Math.min(100, (elapsed / total) * 100)}%` }} />
-      </div>
-      <span>còn {clock(Math.max(0, Math.ceil(total - elapsed)))}</span>
-    </div>
-  );
-}
-
 function Control({ onClick, label, strong = false, children }: { onClick: () => void; label?: string; strong?: boolean; children: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`h-14 rounded-2xl text-base font-semibold active:opacity-80 ${strong ? "bg-white text-neutral-900" : "bg-black/25"}`}
+      className={`h-14 rounded-2xl font-semibold short:h-12 transition-transform active:scale-[0.97] ${strong ? "bg-foreground text-background" : "bg-fill"}`}
     >
       {children}
     </button>
@@ -216,19 +203,13 @@ function Control({ onClick, label, strong = false, children }: { onClick: () => 
 
 function Finished({ day, minutes }: { day: string; minutes: number }) {
   return (
-    <section role="dialog" aria-modal="true" aria-label="Chạy xong" className="fixed inset-0 z-50 flex flex-col justify-center overflow-y-auto bg-pace-walk px-6 text-white">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-6 text-center">
-        <div>
-          <p className="text-4xl font-bold">Xong bài chạy</p>
-          <p className="mt-2 text-lg">{minutes} phút. Kết thúc trên đồng hồ rồi gửi ảnh buổi chạy nhé.</p>
-        </div>
-        <Link
-          href={`/workouts/match_sim?day=${day}`}
-          onClick={stopRun}
-          className="flex h-14 items-center justify-center rounded-2xl bg-white text-lg font-semibold text-neutral-900"
-        >
+    <section role="dialog" aria-modal="true" aria-label="Chạy xong" className="fixed inset-0 z-50 flex flex-col justify-center overflow-y-auto bg-stage px-5 on-stage">
+      <div className="mx-auto w-full max-w-md">
+        <p className="display text-[4rem] leading-16 text-accent uppercase">Xong bài chạy</p>
+        <p className="mt-3 text-lg">{minutes} phút. Kết thúc trên đồng hồ rồi gửi ảnh buổi chạy nhé.</p>
+        <ButtonLink href={`/workouts/match_sim?day=${day}`} onClick={stopRun} className="mt-8">
           Đóng
-        </Link>
+        </ButtonLink>
       </div>
     </section>
   );

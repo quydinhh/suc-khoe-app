@@ -40,7 +40,7 @@ test("a set finished after the session ran out waits on the phone and is sent af
   await logger.getByRole("textbox", { name: "Hiệp 1, số kí" }).fill("60");
   await logger.getByRole("textbox", { name: "Hiệp 1, số lần" }).fill("8");
   await context.clearCookies();
-  await logger.getByRole("button", { name: "Hiệp 1 xong" }).click();
+  await logger.getByRole("button", { name: "Xong hiệp 1" }).click();
   await logger.getByText("Đã cất trong máy, đăng nhập lại sẽ tự gửi.").waitFor();
   assert.equal(await firstSet(), "");
 

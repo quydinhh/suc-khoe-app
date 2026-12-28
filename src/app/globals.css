@@ -27,11 +27,6 @@
   --zone-3: #fb8a53;
   --zone-4: #dd5b1b;
   --zone-5: #a13806;
-  /* Speeds of a treadmill run. The same in both themes, and dark enough for white text on top. */
-  --pace-fast: #c2410c;
-  --pace-steady: #7c3aed;
-  --pace-jog: #2f6db5;
-  --pace-walk: #0f7a55;
   /* The dark top of every screen, the tab bar, and the backdrop of the exercise pictures. The same in both themes. */
   --stage: #0f1a1d;
   /* What floats over the page has to stand out from the dark theme's background. */
@@ -77,10 +72,11 @@
   --color-action-foreground: var(--action-foreground);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  --color-pace-fast: var(--pace-fast);
-  --color-pace-steady: var(--pace-steady);
-  --color-pace-jog: var(--pace-jog);
-  --color-pace-walk: var(--pace-walk);
+  --color-zone-1: var(--zone-1);
+  --color-zone-2: var(--zone-2);
+  --color-zone-3: var(--zone-3);
+  --color-zone-4: var(--zone-4);
+  --color-zone-5: var(--zone-5);
   --color-stage: var(--stage);
   --color-float: var(--float);
   /* System fonts: native look on iPhone and full Vietnamese diacritics. */

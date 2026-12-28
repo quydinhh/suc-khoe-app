@@ -3,7 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AdviceNote } from "@/components/advice-note";
+import { SessionScene } from "@/components/figure";
+import { Rows } from "@/components/rows";
 import { Stage, StageBar, StageTitle } from "@/components/stage";
+import { buttonClass, Card } from "@/components/ui";
 import { isCardioSession } from "@/lib/activity-form";
 import { listCheckinsSince } from "@/lib/checkins";
 import { requireOwner } from "@/lib/dal";
@@ -15,16 +18,16 @@ import { getCycle, HISTORY_DAYS, lastLiftBefore, listActivities, listLogsBefore,
 import { isHardTomorrow, isStrained, unrecovered } from "@/lib/training/coach";
 import type { Heart, Workout as Activity } from "@/lib/training/conditioning";
 import { CYCLE_WEEKS, type Cycle } from "@/lib/training/cycle";
-import { formatMinutes, guideFor } from "@/lib/training/guides";
-import { loggableExercises } from "@/lib/training/logger-options";
+import { formatMinutes, formatRest, formatTarget, guideFor, type Block } from "@/lib/training/guides";
+import { loggableExercises, loggerSetup, type LoggerContext } from "@/lib/training/logger-options";
 import { morningState, tiredDays, trainingAdvice, type Advice } from "@/lib/training/readiness";
 import { isUnusual, usualBefore } from "@/lib/training/usual";
 import { isStillOn, now as clock, today } from "@/lib/today";
-import { ActivitySection } from "./activity-result";
-import { GuideBlock, type Logging } from "./guide-block";
-import { SetEntries } from "./set-logger";
+import { CardioPage } from "./cardio-page";
+import type { SetsInput } from "./actions";
+import { GuideBlock, GuideItems } from "./guide-block";
+import { Lifts, type LiftItem } from "./lifts";
 import { TrainEarly } from "./train-early";
-import { WorkoutFlow } from "./workout-flow";
 
 export const metadata: Metadata = { title: "Buổi tập" };
 
@@ -38,14 +41,14 @@ export default function WorkoutPage({ params, searchParams }: Props) {
   );
 }
 
-async function loadLogging(session: Logging["session"], day: string, live: boolean, level: Logging["level"], cycle: Cycle): Promise<Logging> {
+async function loadLogging(day: string, session: SetsInput["session"], level: LoggerContext["level"], cycle: Cycle): Promise<LoggerContext> {
   const [history, logged, checkins, lastLift] = await Promise.all([
     listLogsBefore(day, loggableExercises(session)),
     listLogsOn(day),
     listCheckinsSince(addDays(day, -HISTORY_DAYS)),
     lastLiftBefore(day),
   ]);
-  return { session, day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift, live };
+  return { day, history, logged, level, cycle, tired: tiredDays(checkins), lastLift };
 }
 
 async function adviceFor(session: Session, day: string, workouts: readonly Activity[], heart: Heart, light: boolean): Promise<Advice | null> {
@@ -64,6 +67,18 @@ async function adviceFor(session: Session, day: string, workouts: readonly Activ
     }),
     light,
   );
+}
+
+const hasLifts = (block: Block) => block.kind === "exercises" && block.items.some((item) => item.alternatives);
+
+function liftItems(blocks: readonly Block[], logging: LoggerContext): LiftItem[] {
+  const items = blocks.flatMap((block) => (block.kind === "exercises" && hasLifts(block) ? block.items : []));
+  return items.map((item) => ({
+    ...loggerSetup(item, logging),
+    exercise: item.exercise,
+    target: [formatTarget(item.target), item.rest ? `nghỉ ${formatRest(item.rest)}` : null].filter(Boolean).join(", "),
+    notes: Object.fromEntries((item.alternatives ?? []).map(({ exercise, when }) => [exercise, when])),
+  }));
 }
 
 /** What the plan has put on the day this session was brought forward from. */
@@ -94,57 +109,116 @@ async function Workout({ params, searchParams }: Props) {
   const live = day !== null && isStillOn(day);
   const [workouts, heart] = await Promise.all([isCardioSession(session) || live ? listActivities(until) : [], getHeart(until)]);
   const advice = live ? await adviceFor(session, day, workouts, heart, cycle.light) : null;
-  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(session, day, live, advice?.level ?? null, cycle) : null;
+  const logging = day !== null && day <= now && isStrength(session) ? await loadLogging(day, session, advice?.level ?? null, cycle) : null;
   const guide = guideFor(session, cycle, advice?.level ?? null);
-  // The lifts or the run plan are what the page is for. Everything around them starts folded.
-  const hasPlan = isStrength(session) || session === "match_sim";
+
+  const week = session === "rest" || session === "football" || day === null || day < cycle.anchor ? null : cycle.light ? "Tuần nhẹ" : `Tuần ${cycle.week}/${CYCLE_WEEKS}`;
+  const when = day ? [formatDayVi(day), week].filter(Boolean).join(" · ") : null;
+  const effort = guide.minutes ? `${formatMinutes(guide.minutes)}, ${guide.effort}` : null;
+  const note = moved ? (
+    <p role="status" className="mb-2 rounded-2xl bg-accent/10 px-3.5 py-2.5 text-sm">
+      {moved}
+    </p>
+  ) : null;
+
+  const back = live ? { href: "/", label: "Hôm nay" } : { href: "/plan", label: "Lịch tuần" };
+  const start =
+    day === null && session !== "rest" ? (
+      <Link href={`/workouts/${session}?day=${now}`} className={buttonClass("main")}>
+        Ghi buổi này cho hôm nay
+      </Link>
+    ) : day !== null && day > now && isEditableDay(day, now) && isFreeSession(session) && session !== "rest" ? (
+      <TrainEarly session={session} from={day} />
+    ) : null;
+
+  if (logging && isStrength(session)) {
+    return (
+      <Lifts
+        key={`${session}:${day}`}
+        day={logging.day}
+        session={session}
+        live={live}
+        back={back}
+        items={liftItems(guide.blocks, logging)}
+        title={SESSION_LABEL[session]}
+        subtitle={when ?? ""}
+        advice={
+          <>
+            {note}
+            {effort ? <p className="text-sm text-muted">{effort}</p> : null}
+            {advice ? <AdviceNote advice={advice} /> : null}
+          </>
+        }
+      >
+        <Rows>
+          {guide.blocks.map((block) => (hasLifts(block) ? null : <GuideBlock key={block.title} block={block} open={false} />))}
+        </Rows>
+      </Lifts>
+    );
+  }
+
+  if (isCardioSession(session)) {
+    return (
+      <CardioPage
+        day={day}
+        when={when}
+        back={back}
+        session={session}
+        workouts={workouts}
+        heart={heart}
+        today={now}
+        level={advice?.level ?? null}
+        cycle={cycle}
+        effort={effort}
+        advice={advice ? <AdviceNote advice={advice} /> : null}
+        notice={
+          <>
+            {note}
+            {start}
+          </>
+        }
+        guide={
+          <Rows key="guide">
+            {guide.blocks.map((block) => (
+              <GuideBlock key={block.title} block={block} open={false} />
+            ))}
+          </Rows>
+        }
+      />
+    );
+  }
 
   return (
     <>
       <Stage opened>
-        <StageBar back={{ href: "/plan", label: "Lịch tuần" }} />
-        {day ? (
-          <p className="mt-1 text-sm text-muted">
-            {formatDayVi(day)}
-            {session === "rest" || session === "football" || day < cycle.anchor ? null : ` · ${cycle.light ? "Tuần nhẹ" : `Tuần ${cycle.week}/${CYCLE_WEEKS}`}`}
-          </p>
-        ) : null}
-        <StageTitle>{SESSION_LABEL[session]}</StageTitle>
-        {guide.minutes ? (
-          <p className="text-sm text-muted">
-            {formatMinutes(guide.minutes)}, {guide.effort}
-          </p>
-        ) : null}
+        <StageBar back={back} />
+        <SessionScene session={session}>
+          {when ? <p className="text-sm text-muted">{when}</p> : null}
+          <StageTitle>{session === "rest" ? "Ngày nghỉ" : SESSION_LABEL[session]}</StageTitle>
+          {effort ? <p className="mt-1 text-sm text-muted">{effort}</p> : null}
+        </SessionScene>
         {advice ? (
           <div className="mt-2">
             <AdviceNote advice={advice} />
           </div>
         ) : null}
       </Stage>
-
-      {moved ? (
-        <p role="status" className="rounded-2xl bg-accent/10 px-3.5 py-2.5 text-sm">
-          {moved}
-        </p>
-      ) : null}
-
-      {day !== null && day > now && isEditableDay(day, now) && isFreeSession(session) && session !== "rest" ? <TrainEarly session={session} from={day} /> : null}
-
-      {isCardioSession(session) ? <ActivitySection day={day} session={session} workouts={workouts} heart={heart} today={now} level={advice?.level ?? null} cycle={cycle} /> : null}
-
-      {day === null && session !== "rest" ? (
-        <Link href={`/workouts/${session}?day=${now}`} className="flex h-12 items-center justify-center rounded-2xl bg-surface font-semibold text-accent">
-          Ghi buổi này cho hôm nay
-        </Link>
-      ) : null}
-
-      <SetEntries key={`${session}:${day}`}>
-        <WorkoutFlow live={live}>
-          {guide.blocks.map((block, index) => (
-            <GuideBlock key={block.title} block={block} tone={guide.tone} logging={logging} open={index === 0 && !hasPlan} />
+      {note}
+      {start}
+      {session === "rest" ? (
+        guide.blocks.map((block) => (
+          <Card key={block.title} className="pb-1.5!">
+            <h2 className="font-semibold">{block.title}</h2>
+            <GuideItems block={block} />
+          </Card>
+        ))
+      ) : (
+        <Rows>
+          {guide.blocks.map((block) => (
+            <GuideBlock key={block.title} block={block} open={hasLifts(block)} />
           ))}
-        </WorkoutFlow>
-      </SetEntries>
+        </Rows>
+      )}
     </>
   );
 }

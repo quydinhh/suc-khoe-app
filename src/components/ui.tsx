@@ -53,11 +53,20 @@ export function TextLink({ href, children }: { href: string; children: string })
   );
 }
 
-/** Of a button or a link. "main" is what to do next: at most one per screen, so everything else is "quiet". */
-export function buttonClass(look: "main" | "quiet"): string {
-  return `flex min-h-14 w-full items-center justify-center rounded-[18px] px-4 text-center transition-transform active:scale-[0.97] disabled:opacity-50 ${
-    look === "main" ? "bg-action text-lg font-bold text-action-foreground" : "bg-fill font-semibold"
-  }`;
+const LOOK = {
+  main: "min-h-14 bg-action text-lg font-bold text-action-foreground",
+  quiet: "min-h-14 bg-fill font-semibold",
+  plain: "min-h-11 text-sm font-semibold text-accent",
+};
+
+/** Of a button or a link. "main" is what to do next: at most one per screen, so everything else is "quiet" or "plain". */
+export function buttonClass(look: keyof typeof LOOK): string {
+  return `flex w-full items-center justify-center rounded-[18px] px-4 text-center transition-transform active:scale-[0.97] disabled:opacity-50 ${LOOK[look]}`;
+}
+
+/** A link that is what to do next. */
+export function ButtonLink({ className = "", ...props }: ComponentProps<typeof Link>) {
+  return <Link {...props} className={`${buttonClass("main")} ${className}`} />;
 }
 
 export function PrimaryButton({ className = "", ...props }: ComponentProps<"button">) {

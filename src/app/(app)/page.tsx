@@ -5,7 +5,7 @@ import { CoachNotes } from "@/components/coach-notes";
 import { PhotoInboxButton } from "@/components/photo-inbox-button";
 import { ReminderPrompt } from "@/components/reminder-prompt";
 import { Remarks } from "@/components/remarks";
-import { Figure, type FigureName } from "@/components/figure";
+import { SessionFigure } from "@/components/figure";
 import { Fold, Row, RowLink, Rows } from "@/components/rows";
 import { Stage } from "@/components/stage";
 import { Card } from "@/components/ui";
@@ -21,7 +21,7 @@ import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
 import { daysOff, getPlanDay, isEditableDay } from "@/lib/plan/week";
 import type { Session } from "@/lib/plan/sessions";
 import { getName } from "@/lib/profile";
-import { planFor } from "@/lib/training/conditioning";
+import { planFor, planSimulation } from "@/lib/training/conditioning";
 import { READINESS_BANDS, readinessBand, type Feeling } from "@/lib/training/readiness";
 import { extraSessions, isReplaced, sessionResult, strengthProgress } from "@/lib/training/results";
 import type { Range, Usual } from "@/lib/training/usual";
@@ -130,7 +130,8 @@ async function TodayContent() {
           illness={illness}
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
-          run={cardio && cardio !== "football" ? planFor(cardio, activities, heart, cycle, advice?.level) : null}
+          run={cardio === "zone2" ? planFor(cardio, activities, heart, cycle) : null}
+          simulation={cardio === "match_sim" ? planSimulation(activities, heart, cycle, advice?.level) : null}
           result={result}
           progress={strengthProgress(plan, logs, cycle)}
           awaitsPhoto={awaited !== null && !needsNumbers}
@@ -192,23 +193,13 @@ async function TodayContent() {
   );
 }
 
-const FIGURE: Record<Session, FigureName> = { strength_a: "squat", strength_b: "squat", match_sim: "run", zone2: "run", football: "kick", rest: "sit" };
-/** Placed so that nothing on the left or above covers the head. */
-const FIGURE_PLACE: Record<FigureName, string> = {
-  squat: "-top-11.5 -right-15.5 w-90 max-[389px]:-top-6",
-  run: "-top-3 -right-13.5 w-75",
-  kick: "-top-2 -right-12 w-74.5",
-  sit: "-top-5 -right-12.5 w-79.5",
-};
-
 /** The four numbers that say how the night went, next to a figure doing today's session. */
 function Morning({ checkin: { readiness, sleepMinutes, sleepScore, restingHr, hrvMs }, usual, session }: { checkin: DailyCheckin; usual: Usual; session: Session }) {
   const band = readiness === null ? null : readinessBand(readiness);
-  const figure = FIGURE[session];
   return (
     <>
       <div className="relative flex h-47 items-center max-[389px]:h-41">
-        <Figure name={figure} className={`${FIGURE_PLACE[figure]} max-[389px]:[zoom:0.85]`} />
+        <SessionFigure session={session} />
         <div className="relative">
           <p className="-ml-1 text-[8rem] leading-26 tracking-[-0.02em] text-accent display max-[389px]:text-[6.75rem] max-[389px]:leading-22.5">{readiness ?? "–"}</p>
           <p className="mt-1 font-semibold">{band ? `Sẵn sàng · ${band.label}` : "Chưa có điểm sẵn sàng"}</p>

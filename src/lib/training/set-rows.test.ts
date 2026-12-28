@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOADS } from "./loads";
-import { brokenRow, finishedSets, firstEntry, nextRow, oddWeight, rowName, rowProblem, type Row } from "./set-rows";
+import { brokenRow, finishedSets, firstEntry, nextRow, oddWeight, progressOf, rowName, rowProblem, type Row } from "./set-rows";
 
 const squat = LOADS["back-squat"];
 const press = LOADS["bench-press"];
@@ -116,4 +116,18 @@ describe("oddWeight", () => {
 it("counts warm-up and main sets apart", () => {
   const rows = [row("20", "8", { warmup: true }), row("40", "5", { warmup: true }), row("60", "6")];
   expect(rows.map((_, index) => rowName(rows, index))).toEqual(["Khởi động 1", "Khởi động 2", "Hiệp 1"]);
+});
+
+describe("progressOf", () => {
+  it("asks about the last set until it is answered", () => {
+    const rows = [row("60", "6", { at: "2027-01-04T10:00:00Z" }), row("60", "6", { at: "2027-01-04T10:03:00Z" })];
+    expect(progressOf({ rows, rir: null }, squat)).toEqual({ done: true, asks: true, lastSetAt: "2027-01-04T10:03:00Z" });
+    expect(progressOf({ rows, rir: 2 }, squat).asks).toBe(false);
+    expect(progressOf({ rows, rir: null }, LOADS.plank).asks).toBe(false);
+  });
+
+  it("does not wait for a warm-up set that was passed over", () => {
+    const rows = [row("40", "5", { warmup: true, done: false }), row("60", "6")];
+    expect(progressOf({ rows, rir: 2 }, squat)).toEqual({ done: true, asks: false, lastSetAt: null });
+  });
 });

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AdviceNote } from "@/components/advice-note";
 import { Chevron, ExerciseThumb } from "@/components/exercise";
 import { ExtraSessions, SessionResultView } from "@/components/session-result";
+import { RunSummary } from "@/components/run-profile";
 import { RunTargets } from "@/components/run-targets";
 import { Rows, Row } from "@/components/rows";
 import { Stage } from "@/components/stage";
@@ -13,7 +14,7 @@ import { OpButton, PlanToast, usePlanAction } from "@/components/plan-controls";
 import type { DaysOff } from "@/lib/plan/days-off";
 import { planOp } from "@/lib/plan/form";
 import { isStrength, SESSION_LABEL, type Session } from "@/lib/plan/sessions";
-import type { RunPlan } from "@/lib/training/conditioning";
+import type { RunPlan, Simulation } from "@/lib/training/conditioning";
 import { EXERCISES, type ExerciseId } from "@/lib/training/exercises";
 import type { Cycle } from "@/lib/training/cycle";
 import { formatMinutes, formatTarget, guideFor, mainPrescriptions, type Block } from "@/lib/training/guides";
@@ -55,6 +56,7 @@ export function TodayPlanCard({
   feeling,
   lifts,
   run,
+  simulation,
   result,
   progress,
   awaitsPhoto,
@@ -69,7 +71,10 @@ export function TodayPlanCard({
   illness: Illness | null;
   feeling: Feeling | null;
   lifts: readonly TodayLift[];
+  /** An easy run. */
   run: RunPlan | null;
+  /** The treadmill run in place of a match. */
+  simulation: Simulation | null;
   /** What has been recorded of the session so far. */
   result: SessionResult | null;
   /** How far that is, for a strength session. */
@@ -186,6 +191,10 @@ export function TodayPlanCard({
             );
           })}
         </ul>
+      ) : simulation && !plan.busy ? (
+        <Card className="flex flex-col gap-3.5">
+          <RunSummary simulation={simulation} />
+        </Card>
       ) : run && !plan.busy ? (
         <Card className="py-1!">
           <RunTargets plan={run} />

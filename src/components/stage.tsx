@@ -10,8 +10,19 @@ export function Stage({ children, className = "", opened = false }: { children: 
   );
 }
 
-export function StageTitle({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h1 className={`display text-[2.5rem] leading-[2.875rem] text-balance uppercase ${className}`}>{children}</h1>;
+/** `as` is for a screen whose first heading is the small line above it. */
+export function StageTitle({ as: Heading = "h1", children, className = "" }: { as?: "h1" | "h2"; children: ReactNode; className?: string }) {
+  return <Heading className={`display text-[2.5rem] leading-[2.875rem] tracking-normal text-balance uppercase ${className}`}>{children}</Heading>;
+}
+
+/** The small first heading of a screen whose large one names a part of the session. */
+export function StageLabel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <h1 className="relative z-1 text-sm text-muted">
+      <span className="font-semibold text-foreground">{title}</span>
+      {children ? <> · {children}</> : null}
+    </h1>
+  );
 }
 
 /** The row above a screen's title: the way back, and one thing on the right. */

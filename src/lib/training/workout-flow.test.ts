@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liftAfter, liftToResume, type LiftProgress } from "./workout-flow";
+import { liftAfter, liftInProgress, type LiftProgress } from "./workout-flow";
 
 const at = (minute: number) => `2026-12-23T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const lift = (order: number, values: Partial<LiftProgress> = {}): LiftProgress => ({ order, name: `Bài ${order}`, done: false, asks: false, lastSetAt: null, ...values });
@@ -19,29 +19,34 @@ describe("liftAfter", () => {
     expect(liftAfter([lift(3), lift(1), finished(0, 5)], 0)?.order).toBe(1);
   });
 
+  it("ends with a question that was left open", () => {
+    expect(liftAfter([finished(0, 5, true), finished(1, 10)], 1)?.order).toBe(0);
+    expect(liftAfter([finished(0, 5, true), finished(1, 10), lift(2)], 1)?.order).toBe(2);
+  });
+
   it("is null once every lift is done", () => {
     expect(liftAfter([finished(0, 5), finished(1, 10)], 1)).toBeNull();
   });
 });
 
-describe("liftToResume", () => {
-  it("leaves a workout without a finished set at its top", () => {
-    expect(liftToResume([lift(0), lift(1)])).toBeNull();
+describe("liftInProgress", () => {
+  it("is null before the first set", () => {
+    expect(liftInProgress([lift(0), lift(1)])).toBeNull();
   });
 
   it("goes on in the lift that was left halfway", () => {
-    expect(liftToResume([finished(0, 5), lift(1, { lastSetAt: at(9) }), lift(2)])?.order).toBe(1);
+    expect(liftInProgress([finished(0, 5), lift(1, { lastSetAt: at(9) }), lift(2)])?.order).toBe(1);
   });
 
   it("asks an open question first", () => {
-    expect(liftToResume([finished(0, 5, true), lift(1)])?.order).toBe(0);
+    expect(liftInProgress([finished(0, 5, true), lift(1)])?.order).toBe(0);
   });
 
   it("goes on after the latest lift, whatever its place", () => {
-    expect(liftToResume([finished(0, 5), lift(1), finished(2, 15), lift(3)])?.order).toBe(3);
+    expect(liftInProgress([finished(0, 5), lift(1), finished(2, 15), lift(3)])?.order).toBe(3);
   });
 
-  it("stays at the top after the last lift", () => {
-    expect(liftToResume([finished(0, 5), finished(1, 10)])).toBeNull();
+  it("stays with the last lift once all are done", () => {
+    expect(liftInProgress([finished(0, 5), finished(1, 10)])?.order).toBe(1);
   });
 });
