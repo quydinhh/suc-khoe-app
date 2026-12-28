@@ -1,7 +1,7 @@
 // A change of the plan says what moved where it can be seen, and can be taken back exactly.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openDay, startApp } from "./app.mjs";
 
 const TODAY = day();
 const TAB_BAR = 57;
@@ -14,11 +14,7 @@ const button = (name) => page.locator("main:visible").getByRole("button", { name
 /** Opens the controls of one day in its week. */
 async function openControls(of) {
   await app.open(page, `/plan?week=${of}`);
-  const card = page.locator(`#day-${of}`);
-  const controls = card.locator("summary", { hasText: "Đổi lịch" });
-  if (!(await controls.isVisible())) await card.locator("summary").first().click();
-  await controls.click();
-  return card;
+  return openDay(page, of);
 }
 /** Makes a change, takes it back, and expects the same plan as before. */
 async function takeBack(change) {
@@ -55,14 +51,18 @@ test("what a change moved is on the screen, wherever the day is", async () => {
 
 test("a match, a day off, another session and coaching days can be taken back", async () => {
   await takeBack(async () => (await openControls(day(1))).getByRole("button", { name: "Có trận đá banh" }).click());
-  await takeBack(async () => (await openControls(TODAY)).getByRole("button", { name: "Zone 2 + giãn cơ" }).click());
+  await takeBack(async () => {
+    await (await openControls(TODAY)).getByRole("button", { name: "Đổi buổi tập" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Zone 2 + giãn cơ" }).click();
+  });
   await takeBack(async () => {
     await app.open(page, "/");
     await button("Hôm nay tôi nghỉ").click();
   });
   await takeBack(async () => {
     await app.open(page, `/plan?week=${day(7)}`);
-    await button("T2 · T4 · T6").click();
+    await button(/^Ngày làm coach tuần này/).click();
+    await page.getByRole("dialog").getByRole("button", { name: "T2 · T4 · T6" }).click();
   });
 });
 

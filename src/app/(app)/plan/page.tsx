@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { RowLink } from "@/components/rows";
 import { Stage, StageTitle } from "@/components/stage";
 import { Card } from "@/components/ui";
 import { requireOwner } from "@/lib/dal";
@@ -11,22 +12,29 @@ import type { DaysOff } from "@/lib/plan/days-off";
 import { daysOff, getWeek, lastEditableMonday } from "@/lib/plan/week";
 import { today } from "@/lib/today";
 import { getCycle, listActivities, listLogsSince } from "@/lib/training-log";
+import { summarizeWeek } from "@/lib/training/guides";
 import { extraSessions, sessionResult } from "@/lib/training/results";
-import { CycleCard } from "./cycle-card";
+import { CycleProgress, NextCycleRow } from "./cycle-card";
+import { WeekOverview } from "./week-overview";
 import { WeekPlanner, type PlannerDay } from "./week-planner";
 
 export const metadata: Metadata = { title: "Lịch tuần" };
 
 export default function PlanPage({ searchParams }: PageProps<"/plan">) {
   return (
-    <>
-      <Stage>
-        <StageTitle>Lịch tuần</StageTitle>
-      </Stage>
-      <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
-        <PlanContent searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <Stage>
+            <StageTitle>Lịch tuần</StageTitle>
+            <div className="h-55" />
+          </Stage>
+          <div aria-busy="true" className="h-96 animate-pulse rounded-[22px] bg-surface" />
+        </>
+      }
+    >
+      <PlanContent searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -52,7 +60,7 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
   const previous = addDays(monday, -DAYS_IN_WEEK);
   const next = addDays(monday, DAYS_IN_WEEK);
   const href = (target: string) => (target === thisMonday ? "/plan" : `/plan?week=${target}`);
-  const name = monday === thisMonday ? "Tuần này" : monday === addDays(thisMonday, DAYS_IN_WEEK) ? "Tuần sau" : null;
+  const name = monday === thisMonday ? "Tuần này" : next === thisMonday ? "Tuần trước" : previous === thisMonday ? "Tuần sau" : "Tuần";
 
   // A reminder about a day that has already passed is no longer useful.
   const notes = (week?.notes ?? []).filter((note) => !("day" in note) || addDays(monday, note.day) >= now);
@@ -72,20 +80,31 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
     extras: extraSessions(row, logs, activities),
   }));
 
+  const summary = summarizeWeek(days, cycle);
+  const hours = String(Math.round((summary.minutes / 60) * 2) / 2).replace(".", ",");
+  const inCycle = week !== null && monday >= cycle.anchor;
+
   return (
     <>
-      <nav aria-label="Chọn tuần" className="flex items-center justify-between gap-2">
-        <WeekLink href={href(previous)} label="Tuần trước" direction="previous" />
-        <p className="text-center text-sm">
-          <span className="font-semibold">
-            {formatDayMonth(monday)} – {formatDayMonth(sunday)}
-          </span>
-          {name ? <span className="block text-xs text-muted">{name}</span> : null}
+      <Stage>
+        <div className="flex items-start justify-between gap-3">
+          <StageTitle>Lịch tuần</StageTitle>
+          <nav aria-label="Chọn tuần" className="flex gap-2">
+            <WeekLink href={href(previous)} label="Tuần trước" direction="previous" />
+            {monday < lastMonday ? <WeekLink href={href(next)} label="Tuần sau" direction="next" /> : null}
+          </nav>
+        </div>
+        <p className="text-sm text-muted">
+          {name}, {formatDayMonth(monday)} – {formatDayMonth(sunday)}
+          {week ? (
+            <span className="block">
+              {summary.done}/{summary.sessions} buổi xong, cả tuần khoảng {hours} giờ
+            </span>
+          ) : null}
         </p>
-        {monday < lastMonday ? <WeekLink href={href(next)} label="Tuần sau" direction="next" /> : <span className="h-11 w-11" />}
-      </nav>
-
-      {week && monday >= cycle.anchor ? <CycleCard cycle={cycle} /> : null}
+        {week ? <WeekOverview days={days} /> : null}
+        {inCycle ? <CycleProgress cycle={cycle} /> : null}
+      </Stage>
 
       {week ? (
         // Keyed by week and date so yesterday's "đã báo nghỉ" message does not greet the owner today.
@@ -96,7 +115,10 @@ async function PlanContent({ searchParams }: Pick<PageProps<"/plan">, "searchPar
           days={days}
           notes={notes.map((note) => noteText(note, monday, cycle.light))}
           editable={monday >= thisMonday}
-        />
+        >
+          {inCycle && cycle.light ? <RowLink href="/progress/training" title={`Tổng kết chu kỳ ${cycle.number}`} /> : null}
+          {inCycle ? <NextCycleRow cycle={cycle} /> : null}
+        </WeekPlanner>
       ) : (
         <Card>
           <p className="text-sm text-muted">Tuần này không có lịch nào được lưu.</p>
@@ -111,7 +133,7 @@ function WeekLink({ href, label, direction }: { href: string; label: string; dir
     <Link
       href={href}
       aria-label={label}
-      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface text-muted"
+      className="flex h-11 w-11 items-center justify-center rounded-2xl bg-fill"
     >
       <svg
         viewBox="0 0 24 24"

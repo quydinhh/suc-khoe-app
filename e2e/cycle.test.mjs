@@ -45,7 +45,7 @@ test("the light week opens with what the cycle brought", async () => {
   await buildUp(1, { squat: 60, sleep: 380 });
   await startedWeeksAgo(4);
   await app.open(page, "/plan");
-  await main().getByRole("link", { name: "Xem tổng kết chu kỳ 1" }).click();
+  await main().getByRole("link", { name: /^Tổng kết chu kỳ 1/ }).click();
   await main().getByText("Mức tạ tăng nhiều nhất").waitFor();
   const shown = await text();
   assert.match(shown, /Chu kỳ sau: ngủ từ 7 giờ mỗi đêm\. Đã tập 7\/8 buổi/);

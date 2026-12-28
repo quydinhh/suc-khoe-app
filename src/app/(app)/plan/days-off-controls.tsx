@@ -12,7 +12,7 @@ export function DaysOffControls({ day, off }: { day: string; off: DaysOff }) {
     <>
       {off.more.length > 0 ? (
         <div role="group" aria-label="Nghỉ luôn tới hết" className="flex flex-col gap-2">
-          <p className="text-sm text-muted">Nghỉ luôn tới hết</p>
+          <p className="text-sm font-semibold">Nghỉ luôn tới hết</p>
           <div className="grid grid-cols-4 gap-2">
             {off.more.map((next) => (
               <OpButton key={next} value={planOp.daysOff(next)} className="px-1!">

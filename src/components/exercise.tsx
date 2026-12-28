@@ -1,19 +1,8 @@
 import Image from "next/image";
-import type { ReactNode } from "react";
+import Link from "next/link";
 import { EXERCISES, exercisePictures, type ExerciseId } from "@/lib/training/exercises";
 
-/** The exercise in motion, with the working muscles in orange. People who asked for less motion get one frame. */
-export function ExerciseMotion({ id }: { id: ExerciseId }) {
-  const { motion, still } = exercisePictures(id);
-  return (
-    <picture className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-stage">
-      <source media="(prefers-reduced-motion: reduce)" srcSet={still} />
-      <Image src={motion} alt={`${EXERCISES[id].name}: ${EXERCISES[id].summary}`} fill unoptimized className="object-cover" />
-    </picture>
-  );
-}
-
-/** The same, fading into the dark top of a screen. */
+/** The exercise in motion with the working muscles in orange, fading into the dark top of a screen. People who asked for less motion get one frame. */
 export function ExerciseFigure({ id, className }: { id: ExerciseId; className: string }) {
   const { motion, still } = exercisePictures(id);
   return (
@@ -57,26 +46,18 @@ export function Cues({ id }: { id: ExerciseId }) {
   );
 }
 
-/** A list row that opens to the moving picture and cues. */
-export function ExerciseRow({ id, note, children }: { id: ExerciseId; note?: string; children?: ReactNode }) {
+/** A row that opens the exercise's own screen. `from` is the query that brings its way back. */
+export function ExerciseLink({ id, note, from = "" }: { id: ExerciseId; note?: string; from?: string }) {
   const { name, summary } = EXERCISES[id];
   return (
-    <details className="group">
-      <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-        <ExerciseThumb id={id} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">{name}</span>
-          <span className="block text-sm text-muted">{note ?? summary}</span>
-        </span>
-        <Chevron className="group-open:rotate-180" />
-      </summary>
-      <div className="flex flex-col gap-3 pb-4">
-        {children}
-        <ExerciseMotion id={id} />
-        <MuscleChips id={id} />
-        <Cues id={id} />
-      </div>
-    </details>
+    <Link href={`/exercises/${id}${from}`} className="flex items-center gap-3 py-2.5 active:opacity-70">
+      <ExerciseThumb id={id} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{name}</span>
+        <span className="block text-sm text-muted">{note ?? summary}</span>
+      </span>
+      <Chevron className="-rotate-90" />
+    </Link>
   );
 }
 

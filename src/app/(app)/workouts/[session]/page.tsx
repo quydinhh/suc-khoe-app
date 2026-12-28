@@ -122,7 +122,9 @@ async function Workout({ params, searchParams }: Props) {
     </p>
   ) : null;
 
-  const back = openedFrom(query.back, live ? { href: "/", label: "Hôm nay" } : { href: "/plan", label: "Lịch tuần" });
+  const usual = live ? { href: "/", label: "Hôm nay" } : day === null ? { href: "/exercises", label: "Giáo án" } : { href: "/plan", label: "Lịch tuần" };
+  const back = openedFrom(query.back, usual);
+  const here = `?${new URLSearchParams({ session, ...(day ? { day } : {}), ...(typeof query.back === "string" ? { back: query.back } : {}) })}`;
   const start =
     day === null && session !== "rest" ? (
       <Link href={`/workouts/${session}?day=${now}`} className={buttonClass("main")}>
@@ -152,7 +154,7 @@ async function Workout({ params, searchParams }: Props) {
         }
       >
         <Rows>
-          {guide.blocks.map((block) => (hasLifts(block) ? null : <GuideBlock key={block.title} block={block} open={false} />))}
+          {guide.blocks.map((block) => (hasLifts(block) ? null : <GuideBlock key={block.title} block={block} from={here} />))}
         </Rows>
       </Lifts>
     );
@@ -181,7 +183,7 @@ async function Workout({ params, searchParams }: Props) {
         guide={
           <Rows key="guide">
             {guide.blocks.map((block) => (
-              <GuideBlock key={block.title} block={block} open={false} />
+              <GuideBlock key={block.title} block={block} from={here} />
             ))}
           </Rows>
         }
@@ -210,15 +212,20 @@ async function Workout({ params, searchParams }: Props) {
         guide.blocks.map((block) => (
           <Card key={block.title} className="pb-1.5!">
             <h2 className="font-semibold">{block.title}</h2>
-            <GuideItems block={block} />
+            <GuideItems block={block} from={here} />
           </Card>
         ))
       ) : (
-        <Rows>
-          {guide.blocks.map((block) => (
-            <GuideBlock key={block.title} block={block} open={hasLifts(block)} />
+        <>
+          {guide.blocks.filter(hasLifts).map((block) => (
+            <Card key={block.title} className="py-1!">
+              <GuideItems block={block} from={here} />
+            </Card>
           ))}
-        </Rows>
+          <Rows>
+            {guide.blocks.map((block) => (hasLifts(block) ? null : <GuideBlock key={block.title} block={block} from={here} />))}
+          </Rows>
+        </>
       )}
     </>
   );

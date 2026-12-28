@@ -44,6 +44,14 @@ export function day(offset = 0) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(instant);
 }
 
+/** The card of a day in the week that is shown, unfolded. */
+export async function openDay(page, date) {
+  const card = page.locator(`#day-${date}`);
+  const isOpen = await card.locator("details").first().evaluate((details) => details.open);
+  if (!isOpen) await card.locator("summary").first().click();
+  return card;
+}
+
 /** Runs one of the project's scripts and returns its exit code and everything it printed. */
 export function runScript(path, ...args) {
   return runScriptIn(".", path, ...args);

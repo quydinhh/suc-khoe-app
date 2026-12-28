@@ -15,12 +15,9 @@ export default function LoginPage() {
           <TextInput type="password" name="password" autoComplete="current-password" required autoFocus />
         </Field>
       </AuthForm>
-      <p className="text-center text-sm text-muted">
-        Lần đầu dùng app?{" "}
-        <Link href="/setup" className="font-medium text-accent">
-          Thiết lập mật khẩu
-        </Link>
-      </p>
+      <Link href="/setup" className="flex min-h-12 items-center justify-center gap-1.5 text-sm text-muted">
+        Lần đầu dùng app? <span className="font-semibold text-accent">Thiết lập mật khẩu</span>
+      </Link>
     </AuthShell>
   );
 }

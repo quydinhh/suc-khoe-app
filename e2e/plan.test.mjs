@@ -1,7 +1,7 @@
 // The week plan gives way when a day falls through.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openDay, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page;
@@ -10,12 +10,9 @@ const today = () => app.sql("select session, busy from plan_days where day = $1"
 /** How many days after today have the session that is due. */
 const later = () => app.sql("select count(*) from plan_days where day > $1 and session = 'strength_a'", [TODAY]);
 
-/** Opens the controls of today's card. The card of today starts unfolded. */
 async function openControls() {
   await app.open(page, "/plan");
-  const card = page.locator(`#day-${TODAY}`);
-  await card.locator("summary", { hasText: "Đổi lịch" }).click();
-  return card;
+  return openDay(page, TODAY);
 }
 
 before(async () => {
@@ -47,7 +44,8 @@ test("taking the day off back offers training again", async () => {
 
 test("a session picked by hand stays where it is", async () => {
   const card = await openControls();
-  await card.getByRole("button", { name: "Strength B" }).click();
+  await card.getByRole("button", { name: "Đổi buổi tập" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Strength B" }).click();
   await page.getByRole("status").first().waitFor();
   assert.equal(await today(), "strength_b false");
 });
@@ -77,9 +75,7 @@ test("a new usual week also moves the weeks that are laid out already", async ()
   // The match of next Tuesday is called off by hand.
   const tuesday = await app.sql("select (date_trunc('week', $1::date)::date + 8)::text", [TODAY]);
   await app.open(page, `/plan?week=${tuesday}`);
-  const card = page.locator(`#day-${tuesday}`);
-  await card.locator("summary").first().click();
-  await card.locator("summary", { hasText: "Đổi lịch" }).click();
+  const card = await openDay(page, tuesday);
   await card.getByRole("button", { name: "Có trận đá banh" }).click();
   assert.equal(await eventually(() => matches(7), "3"), "3");
 

@@ -1,14 +1,5 @@
 import type { ReactNode } from "react";
 import type { Session } from "@/lib/plan/sessions";
-import type { Tone } from "@/lib/training/guides";
-
-/** Class names per tone. Written out in full so Tailwind can find them. */
-export const TONE_CLASS: Record<Tone, { text: string; tint: string; bar: string; border: string }> = {
-  strength: { text: "text-accent", tint: "bg-accent/10", bar: "bg-accent", border: "border-accent/30" },
-  intense: { text: "text-warn", tint: "bg-warn/10", bar: "bg-warn", border: "border-warn/30" },
-  easy: { text: "text-accent", tint: "bg-accent/10", bar: "bg-accent", border: "border-accent/30" },
-  rest: { text: "text-muted", tint: "bg-muted/10", bar: "bg-border", border: "border-border" },
-};
 
 const ICON: Record<Session, ReactNode> = {
   strength_a: <path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" />,
@@ -24,24 +15,19 @@ const ICON: Record<Session, ReactNode> = {
   rest: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />,
 };
 
-/** The session's icon on a quiet tile. */
-export function SessionIcon({ session, size = "md" }: { session: Session; size?: "md" | "lg" }) {
+export function SessionGlyph({ session, className }: { session: Session; className: string }) {
   return (
-    <span
-      className={`flex shrink-0 items-center justify-center bg-fill ${size === "lg" ? "h-14 w-14 rounded-2xl" : "h-10 w-10 rounded-xl"}`}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className={size === "lg" ? "h-7 w-7" : "h-5 w-5"}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        {ICON[session]}
-      </svg>
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON[session]}
+    </svg>
+  );
+}
+
+/** The session's icon on a quiet tile. */
+export function SessionIcon({ session }: { session: Session }) {
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fill">
+      <SessionGlyph session={session} className="h-5 w-5" />
     </span>
   );
 }

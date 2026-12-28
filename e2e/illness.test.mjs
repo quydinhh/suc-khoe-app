@@ -1,7 +1,7 @@
 // Being ill, being well again, and being away for several days.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openDay, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page;
@@ -86,10 +86,7 @@ test("several days off take two taps, and one to take them back", async () => {
 test("a trip can be called off ahead in the week screen, and undone", async () => {
   const from = day(7);
   await app.open(page, `/plan?week=${from}`);
-  const card = page.locator(`#day-${from}`);
-  const controls = card.locator("summary", { hasText: "Đổi lịch" });
-  if (!(await controls.isVisible())) await card.locator("summary").first().click();
-  await controls.click();
+  const card = await openDay(page, from);
   await card.getByRole("button", { name: "Báo nghỉ ngày này" }).click();
   const chip = card.getByRole("button", { name: label(day(11)), exact: true });
   await chip.waitFor();

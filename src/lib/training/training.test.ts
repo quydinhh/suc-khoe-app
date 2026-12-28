@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SESSIONS, type Session } from "@/lib/plan/sessions";
 import { cycleOn } from "./cycle";
 import { EXERCISE_IDS } from "./exercises";
-import { GUIDES, mainExercises, summarizeWeek } from "./guides";
+import { alternativesTo, GUIDES, mainExercises, summarizeWeek } from "./guides";
 import { morningState, painDays, readinessBand, tiredDays, trainingAdvice, type Feeling, type MorningState } from "./readiness";
 
 /** The first week of training. */
@@ -31,6 +31,15 @@ describe("session guides", () => {
         }
       }
     }
+  });
+
+  it("names what can stand in for an exercise once, and nothing for one that has no stand-in", () => {
+    expect(alternativesTo("back-squat").map((a) => a.exercise)).toEqual(["front-squat", "leg-press"]);
+    for (const id of EXERCISE_IDS) {
+      const others = alternativesTo(id).map((a) => a.exercise);
+      expect(new Set(others).size).toBe(others.length);
+    }
+    expect(alternativesTo("front-squat")).toEqual([]);
   });
 
   it("keeps the owner's two gym programs complete and in order", () => {

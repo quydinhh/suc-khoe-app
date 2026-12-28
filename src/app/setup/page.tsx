@@ -16,12 +16,9 @@ export default function SetupPage() {
       <Suspense fallback={null}>
         <SetupForm />
       </Suspense>
-      <p className="text-center text-sm text-muted">
-        Đã có mật khẩu?{" "}
-        <Link href="/login" className="font-medium text-accent">
-          Đăng nhập
-        </Link>
-      </p>
+      <Link href="/login" className="flex min-h-12 items-center justify-center gap-1.5 text-sm text-muted">
+        Đã có mật khẩu? <span className="font-semibold text-accent">Đăng nhập</span>
+      </Link>
     </AuthShell>
   );
 }

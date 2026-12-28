@@ -1,7 +1,7 @@
 // What was recorded decides the plan, whatever its day was meant for.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openDay, startApp } from "./app.mjs";
 
 const TODAY = day();
 const TOMORROW = day(1);
@@ -46,8 +46,7 @@ test("a lift on the day of a match counts and is not planned again the day after
 
 test("taking that match off leaves the lift as what was done", async () => {
   await app.open(page, "/plan");
-  const card = page.locator(`#day-${TODAY}`);
-  await card.locator("summary", { hasText: "Đổi lịch" }).click();
+  const card = await openDay(page, TODAY);
   await card.getByRole("button", { name: "Có trận đá banh" }).click();
   assert.equal(await eventually(() => planned(TODAY), "strength_b true"), "strength_b true");
 });

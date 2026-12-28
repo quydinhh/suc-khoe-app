@@ -1,20 +1,20 @@
-import { ExerciseRow } from "@/components/exercise";
+import { ExerciseLink } from "@/components/exercise";
 import { Fold } from "@/components/rows";
-import { EXERCISES } from "@/lib/training/exercises";
 import { formatRest, formatTarget, type Block, type Prescription } from "@/lib/training/guides";
 
 const inWords = ({ target, note, rest }: Prescription) => [formatTarget(target), note, rest ? `nghỉ ${formatRest(rest)}` : null].filter(Boolean).join(", ");
 
 /** One part of a session, as a row that opens. */
-export function GuideBlock({ block, open }: { block: Block; open: boolean }) {
+export function GuideBlock({ block, from }: { block: Block; from: string }) {
   return (
-    <Fold title={<h2 className="text-base font-semibold">{block.title}</h2>} value={block.meta} open={open}>
-      <GuideItems block={block} />
+    <Fold title={<h2 className="text-base font-semibold">{block.title}</h2>} value={block.meta}>
+      <GuideItems block={block} from={from} />
     </Fold>
   );
 }
 
-export function GuideItems({ block }: { block: Block }) {
+/** `from` is the query that brings the way back to this guide from an exercise. */
+export function GuideItems({ block, from }: { block: Block; from: string }) {
   return (
     <>
       {block.note ? <p className="mb-1 text-sm text-muted">{block.note}</p> : null}
@@ -22,17 +22,7 @@ export function GuideItems({ block }: { block: Block }) {
         {block.kind === "exercises"
           ? block.items.map((item) => (
               <li key={item.exercise}>
-                <ExerciseRow id={item.exercise} note={inWords(item)}>
-                  {item.alternatives ? (
-                    <ul className="flex flex-col gap-1 text-sm">
-                      {item.alternatives.map(({ exercise, when }) => (
-                        <li key={exercise}>
-                          <span className="font-medium">{EXERCISES[exercise].name}:</span> <span className="text-muted">{when}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </ExerciseRow>
+                <ExerciseLink id={item.exercise} note={inWords(item)} from={from} />
               </li>
             ))
           : block.steps.map((step) => (

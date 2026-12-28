@@ -490,6 +490,14 @@ export function mainExercises(session: Session, cycle: Cycle): ExerciseId[] {
   return mainPrescriptions(session, cycle).map((item) => item.exercise);
 }
 
+/** What can stand in for an exercise in any session, each once. */
+export function alternativesTo(exercise: ExerciseId): Alternative[] {
+  const all = Object.values(GUIDES).flatMap(({ blocks }) =>
+    blocks.flatMap((block) => (block.kind === "exercises" ? block.items.flatMap((item) => (item.exercise === exercise ? (item.alternatives ?? []) : [])) : [])),
+  );
+  return all.filter((one, i) => all.findIndex((other) => other.exercise === one.exercise) === i);
+}
+
 export type WeekSummary = { sessions: number; done: number; minutes: number; byTone: Record<Exclude<Tone, "rest">, number> };
 
 /** Totals for the week overview. Rest days count for nothing. */

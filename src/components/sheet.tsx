@@ -74,8 +74,8 @@ export function Sheet({ title, open, onClose, children }: { title: string; open:
   );
 }
 
-/** A row that opens a sheet. */
-export function SheetRow({ sheet, icon, children, ...text }: RowProps & { sheet: string; icon?: ReactNode; children: ReactNode }) {
+/** A row that opens a sheet. With `once`, sending a form from the sheet closes it. */
+export function SheetRow({ sheet, icon, once, children, ...text }: RowProps & { sheet: string; icon?: ReactNode; once?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
@@ -85,7 +85,7 @@ export function SheetRow({ sheet, icon, children, ...text }: RowProps & { sheet:
         <Chevron className="-rotate-90" />
       </button>
       <Sheet title={sheet} open={open} onClose={() => setOpen(false)}>
-        {children}
+        {once ? <div onSubmit={() => setOpen(false)}>{children}</div> : children}
       </Sheet>
     </div>
   );

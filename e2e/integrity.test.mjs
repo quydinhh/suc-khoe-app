@@ -1,7 +1,7 @@
 // One action is saved whole or not at all, also when something fails or two things happen at once.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { day, eventually, startApp } from "./app.mjs";
+import { day, eventually, openDay, startApp } from "./app.mjs";
 
 const TODAY = day();
 let app, page;
@@ -27,8 +27,7 @@ after(() => app?.close());
 test("a change of the plan waits for the one before it", async () => {
   await app.sql("update plan_days set session = 'strength_a', football = false where day = $1", [TODAY]);
   await app.open(page, "/plan");
-  const card = page.locator(`#day-${TODAY}`);
-  await card.locator("summary", { hasText: "Đổi lịch" }).click();
+  const card = await openDay(page, TODAY);
 
   const release = await app.hold("select pg_advisory_xact_lock(7201)");
   await card.getByRole("button", { name: "Hôm nay tôi nghỉ" }).click();

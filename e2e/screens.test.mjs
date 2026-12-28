@@ -51,6 +51,8 @@ const screens = [
   "/progress/hrv",
   "/progress/heart",
   "/exercises",
+  "/exercises/overhead-cable-triceps",
+  "/analyses",
   "/settings",
   "/checkin",
   "/activity",
@@ -71,6 +73,21 @@ for (const path of screens) {
     assert.deepEqual(app.pageErrors, []);
   });
 }
+
+test("an exercise opened from a guide leads back to it", async () => {
+  const main = () => page.locator("main:visible");
+  /** Taps a link and waits for the screen it leads to. */
+  const go = async (link, title) => {
+    await main().getByRole("link", { name: link }).click();
+    await main().getByRole("heading", { name: title, level: 1 }).waitFor();
+  };
+  await app.open(page, "/exercises");
+  await go("Strength B", "Strength B");
+  await go("Hip Thrust", "Hip Thrust");
+  await go("Back Extension", "Back Extension");
+  await go("Strength B", "Strength B");
+  await go("Giáo án", "Giáo án và bài tập");
+});
 
 test("phones keep exercise pictures, and ask again for everything that has to match the code", async () => {
   const headers = async (path) => (await fetch(`${app.base}${path}`)).headers;

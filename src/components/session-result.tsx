@@ -1,7 +1,7 @@
-import { ExerciseThumb } from "@/components/exercise";
-import { EXERCISES } from "@/lib/training/exercises";
 import Link from "next/link";
+import { ExerciseThumb } from "@/components/exercise";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
+import { EXERCISES } from "@/lib/training/exercises";
 import type { ExtraSession, SessionResult } from "@/lib/training/results";
 
 /** What was done on a day beside the session it was planned for. */
@@ -24,7 +24,7 @@ export function SessionResultView({ result }: { result: SessionResult }) {
       <span className="grid grid-cols-3 gap-2">
         {result.stats.map(({ value, unit }) => (
           <span key={unit} className="flex flex-col items-center rounded-2xl bg-fill py-2.5 leading-tight">
-            <span className="text-lg font-semibold tabular-nums">{value}</span>
+            <span className="text-2xl leading-7 display">{value}</span>
             <span className="text-xs text-muted">{unit}</span>
           </span>
         ))}
@@ -43,7 +43,7 @@ export function SessionResultView({ result }: { result: SessionResult }) {
           <span key={exercise} className="flex gap-3 py-3 first:pt-0 last:pb-0">
             <ExerciseThumb id={exercise} className="h-12 w-12" />
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <span className="text-sm font-medium">
+              <span className="text-sm font-semibold">
                 {EXERCISES[exercise].name}
                 {perSide ? <span className="font-normal text-muted"> · kg mỗi bên</span> : null}
               </span>
@@ -65,9 +65,9 @@ function SetTile({ kg, amount, held, top }: { kg: number | null; amount: number;
   const unit = held ? "giây" : "lần";
   const [main, mainUnit] = kg === null ? [String(amount), unit] : [String(kg).replace(".", ","), "kg"];
   return (
-    <span className={`flex flex-col items-center rounded-lg py-1 leading-tight ${top ? "bg-accent/15 text-accent" : "bg-background"}`}>
+    <span className={`flex flex-col items-center rounded-[10px] py-1 leading-tight ${top ? "bg-accent/15 text-accent" : "bg-fill"}`}>
       <span className="whitespace-nowrap">
-        <span className="text-sm font-semibold tabular-nums">{main}</span> <span className="text-[0.6875rem]">{mainUnit}</span>
+        <span className="text-sm font-semibold tabular-nums">{main}</span> <span className="text-xs">{mainUnit}</span>
       </span>
       {kg === null ? null : (
         <span className={`text-xs tabular-nums ${top ? "" : "text-muted"}`}>
