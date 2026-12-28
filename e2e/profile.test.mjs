@@ -55,8 +55,14 @@ test("the easy zone is the one on the watch", async () => {
   await page.getByText("Zone 2 là vùng “Ưa khí cơ bản” trên đồng hồ.").waitFor();
 });
 
-test("weighing in takes one number", async () => {
+/** The weight is behind its row on the progress screen. */
+async function openWeight() {
   await app.open(page, "/progress");
+  await page.getByRole("button", { name: "Cân nặng" }).click();
+}
+
+test("weighing in takes one number", async () => {
+  await openWeight();
   const kg = page.getByLabel("Cân nặng hôm nay (kg)");
   await kg.fill("8,04");
   await page.getByRole("button", { name: "Lưu cân" }).click();
@@ -75,7 +81,7 @@ test("weighing in takes one number", async () => {
 
 test("a weight sent again after midnight stays on the day of the form", async () => {
   await app.sql("delete from weigh_ins");
-  await app.open(page, "/progress");
+  await openWeight();
   const kg = page.getByLabel("Cân nặng hôm nay (kg)");
   // As if the form had been opened just before midnight.
   await page.locator('form:has(input[name="kg"]) input[name="day"]').evaluate((input, date) => (input.value = date), day(-1));
@@ -88,7 +94,7 @@ test("a weight sent again after midnight stays on the day of the form", async ()
 test("a weight far from the last one is asked about", async () => {
   await app.sql("delete from weigh_ins");
   await app.sql("insert into weigh_ins (day, kg) values ($1, 81.6), ($2, 80.8)", [day(-28), day(-14)]);
-  await app.open(page, "/progress");
+  await openWeight();
   await page.getByLabel("Cân nặng hôm nay (kg)").fill("90");
   await page.getByRole("button", { name: "Lưu cân" }).click();
   await page.getByText("là 80,8 kg, lệch 9,2 kg.").waitFor();
@@ -101,41 +107,40 @@ test("a weight far from the last one is asked about", async () => {
 test("a lift with a standard bar is compared with the weight of that time", async () => {
   const sets = JSON.stringify([{ kg: 90, amount: 5, at: null }]);
   await app.sql("insert into exercise_logs (day, exercise, session, sets, rir) values ($1, 'back-squat', 'strength_a', $2, 1), ($1, 'barbell-curl', 'strength_a', $2, 1)", [day(-1), sets]);
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   await page.getByText("Back Squat").first().click();
   await page.getByText(/nâng được tối đa một lần khoảng .* kg, bằng 1,4 lần cân nặng\./).waitFor();
   assert.equal(await page.getByText("lần cân nặng").count(), 1);
 });
 
 test("trends show averages of what is known, over four weeks or three months", async () => {
+  const shown = async (path) => {
+    await app.open(page, `/progress/${path}`);
+    return (await page.locator("main:visible").innerText()).replace(/\s+/g, " ");
+  };
   await app.sql("delete from daily_checkins");
-  await app.open(page, "/progress");
-  await page.getByText("Có sau 7 sáng nhập số liệu đồng hồ.").waitFor();
+  assert.match(await shown("sleep"), /Chưa có số hôm nay .*Cần thêm 7 sáng có số\./);
 
   // Seven hours of late, six before, and every third morning without a number. HRV is known only twice.
   for (let ago = 0; ago < 84; ago += 1) {
     if (ago % 3 === 2) continue;
     await app.sql("insert into daily_checkins (day, sleep_minutes, resting_hr, hrv_ms) values ($1, $2, $3, $4)", [day(-ago), ago < 28 ? 420 : 360, 60 + (ago % 2), ago < 2 ? 50 : null]);
   }
-  await app.open(page, "/progress");
-  const card = page.locator("section", { has: page.getByRole("heading", { name: "Xu hướng" }) });
-  const row = (label) => card.locator("dl > div").filter({ hasText: label });
-  assert.match(await row("Giấc ngủ đêm").innerText(), /7 giờ\nChưa thay đổi rõ/);
-  assert.match(await row("Nhịp tim nghỉ").innerText(), /6[01] nhịp\/phút\nChưa thay đổi rõ/);
-  assert.match(await row("HRV").innerText(), /–\nCần thêm 5 sáng có số/);
-  assert.match(await row("Buổi tập").innerText(), /–\nCần một tuần trọn vẹn/);
+  assert.match(await shown("training"), /Buổi tập mỗi tuần Cần một tuần trọn vẹn –/);
+  assert.match(await shown("heart"), /Chưa thay đổi rõ\. Thấp nhất 60 Trung bình 6[01] Cao nhất 61/);
+  assert.match(await shown("hrv"), /50 ms .*Cần thêm 5 sáng có số\./);
+  assert.match(await shown("sleep"), /Chưa thay đổi rõ\. Thấp nhất 7:00 Trung bình 7:00 Cao nhất 7:00/);
 
-  await card.getByRole("button", { name: "3 tháng" }).click();
-  assert.match(await row("Giấc ngủ đêm").innerText(), /6 giờ 20 phút\nTăng /);
-  assert.equal(await card.getByRole("button", { name: "3 tháng" }).getAttribute("aria-pressed"), "true");
-  await card.getByText(/^Số liệu có từ /).waitFor();
+  const longer = page.getByRole("button", { name: "3 tháng" });
+  await longer.click();
+  assert.equal(await longer.getAttribute("aria-pressed"), "true");
+  assert.match((await page.locator("main:visible").innerText()).replace(/\s+/g, " "), /Tăng .* Số liệu có từ \S+ Thấp nhất 6:00 Trung bình 6:20 Cao nhất 7:00/);
 });
 
 test("a weigh-in can be deleted", async () => {
-  await app.open(page, "/progress");
-  await page.getByText("Các lần cân").click();
-  await page.locator("li").filter({ hasText: "80,8 kg" }).last().locator("summary").click();
-  const remove = page.locator("li").filter({ hasText: "80,8 kg" }).last();
+  await openWeight();
+  const remove = page.locator("dialog details").filter({ hasText: "80,8 kg" });
+  await remove.locator("summary").click();
   await remove.getByRole("button", { name: "Xóa lần cân này" }).click();
   await remove.getByRole("button", { name: "Chạm lần nữa để xóa" }).click();
   await eventually(weights, "81.6\n80.0");

@@ -41,7 +41,7 @@ test("a save whose answer gets lost still ends on Today", async () => {
   });
   await save();
   await page.waitForURL(`${app.base}/`);
-  await page.locator("dl", { hasText: "58" }).first().waitFor();
+  await page.getByRole("link", { name: /Tim nghỉ\s*58/ }).waitFor();
   assert.equal(saves(), 2);
   assert.equal(await saved(), `${day()} 58`);
   assert.equal(await page.getByText(PROBLEM).count(), 0);
@@ -54,7 +54,7 @@ test("a save whose answer is cut off still ends on Today", async () => {
   });
   await save();
   await page.waitForURL(`${app.base}/`);
-  await page.locator("dl", { hasText: "58" }).first().waitFor();
+  await page.getByRole("link", { name: /Tim nghỉ\s*58/ }).waitFor();
   assert.equal(await page.getByText(PROBLEM).count(), 0);
 });
 
@@ -82,6 +82,6 @@ test("a screen that arrives cut off opens again by itself", async () => {
   await page.getByRole("link", { name: "Tiến bộ" }).click();
   await page.waitForURL(`${app.base}/progress`);
   assert.equal(await eventually(() => cut, 1), 1);
-  await page.getByRole("heading", { name: "Tuần này" }).waitFor();
+  await page.getByText("Thường lệch").or(page.getByText("sáng có số")).first().waitFor();
   assert.equal(await page.getByText(PROBLEM).count(), 0);
 });

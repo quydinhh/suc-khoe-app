@@ -78,7 +78,7 @@ export function dueReminders(hours: ReminderHours, status: DayStatus, sent: Read
       body: `Tuần này bạn tập ${status.week.done}/${status.week.planned} buổi${status.week.extra > 0 ? `, thêm ${status.week.extra} buổi ngoài lịch` : ""}. ${
         status.backupDue ? "Xem nhận xét và tải dữ liệu về máy để có bản sao." : "Xem nhận xét và mức cho tuần sau."
       }`,
-      url: "/progress",
+      url: "/progress/training",
     });
   }
   return reminders;

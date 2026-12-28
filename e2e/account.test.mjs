@@ -32,7 +32,7 @@ test("a page that fails says so, names no detail and can be tried again", async 
   const { page } = phone;
   await app.sql("alter table exercise_logs rename to moved_away");
   try {
-    await page.goto(`${app.base}/progress`);
+    await page.goto(`${app.base}/progress/training`);
     await page.getByRole("heading", { name: "Chưa mở được trang này" }).waitFor();
     assert.doesNotMatch(await page.locator("body").innerText(), /exercise_logs|error/i);
   } finally {

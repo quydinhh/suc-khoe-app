@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Chevron, ExerciseThumb } from "@/components/exercise";
+import { ExerciseThumb } from "@/components/exercise";
 import { Remarks } from "@/components/remarks";
-import { Card } from "@/components/ui";
+import { Fold, Rows } from "@/components/rows";
 import { formatDayMonth, formatDurationVi } from "@/lib/dates";
 import type { Average, CycleReview, LiftChange } from "@/lib/training/cycle-review";
 import { EXERCISES } from "@/lib/training/exercises";
@@ -19,28 +19,21 @@ const formatNight = (minutes: number) => formatDurationVi(Math.round(minutes));
 const formatSpeed = (speed: number) => `${decimal.format(speed)} km/h`;
 
 /** The last finished cycle on the progress screen: open in the light week, one line after it. */
-export function CycleReviewCard({ review, open }: { review: CycleReview; open: boolean }) {
+export function CycleReviewFold({ review, open }: { review: CycleReview; open: boolean }) {
   return (
-    <Card className="py-1!">
-      <details open={open} className="group/review">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 [&::-webkit-details-marker]:hidden">
-          <span>
-            <h2 className="font-semibold">Tổng kết chu kỳ {review.cycle.number}</h2>
-            <Dates review={review} />
-          </span>
-          <Chevron className="group-open/review:rotate-180" />
-        </summary>
+    <Rows>
+      <Fold open={open} title={<h2 className="font-semibold">Tổng kết chu kỳ {review.cycle.number}</h2>} note={<Dates review={review} />}>
         <CycleResult review={review} />
-      </details>
-    </Card>
+      </Fold>
+    </Rows>
   );
 }
 
 export function Dates({ review: { from, to } }: { review: CycleReview }) {
   return (
-    <span className="block text-sm text-muted">
+    <>
       {formatDayMonth(from)} – {formatDayMonth(to)}
-    </span>
+    </>
   );
 }
 
@@ -52,13 +45,13 @@ export function CycleResult({ review: { cycle, sessions, lifts, topSpeed, matchP
     sleep && averageRow("Giấc ngủ đêm", sleep, formatNight),
   ].filter((row) => row !== null && row !== false);
   return (
-    <div className="flex flex-col gap-3 pb-3">
+    <div className="flex flex-col gap-3.5">
       {focus ? <Remarks remarks={[{ tone: "act", text: focus }]} /> : null}
-      <dl className="grid grid-cols-2 gap-2">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
         {rows.map(({ label, value, note }) => (
-          <div key={label} className="rounded-2xl bg-fill px-3 py-2.5">
-            <dt className="text-xs text-muted">{label}</dt>
-            <dd className="text-lg font-bold">{value}</dd>
+          <div key={label}>
+            <dt className="text-sm text-muted">{label}</dt>
+            <dd className="text-2xl leading-7 display">{value}</dd>
             {note ? <dd className="text-xs text-muted">{note}</dd> : null}
           </div>
         ))}
@@ -66,7 +59,7 @@ export function CycleResult({ review: { cycle, sessions, lifts, topSpeed, matchP
       <LiftList title="Mức tạ tăng nhiều nhất" lifts={lifts.gained.slice(0, SHOWN)} />
       <LiftList title="Chưa tăng" lifts={lifts.stuck.slice(0, SHOWN)} />
       {cycle.number > 1 ? (
-        <Link href={`/progress/cycle?n=${cycle.number - 1}`} className="flex min-h-11 items-center text-sm font-medium text-accent">
+        <Link href={`/progress/cycle?n=${cycle.number - 1}`} className="flex min-h-11 items-center text-sm font-semibold text-accent">
           Xem chu kỳ {cycle.number - 1}
         </Link>
       ) : null}
@@ -85,13 +78,13 @@ function LiftList({ title, lifts }: { title: string; lifts: readonly LiftChange[
   if (lifts.length === 0) return null;
   return (
     <div>
-      <h3 className="text-xs text-muted">{title}</h3>
+      <h3 className="font-semibold">{title}</h3>
       <ul className="divide-y divide-border">
         {lifts.map((lift) => (
           <li key={lift.exercise} className="flex items-center gap-3 py-2">
             <ExerciseThumb id={lift.exercise} className="h-10 w-10" />
             <span className="min-w-0">
-              <span className="block font-medium">{EXERCISES[lift.exercise].name}</span>
+              <span className="block">{EXERCISES[lift.exercise].name}</span>
               <span className="block text-sm text-muted">{formatChange(lift)}</span>
             </span>
           </li>

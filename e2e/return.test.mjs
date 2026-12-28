@@ -52,7 +52,7 @@ test("numbers saved elsewhere appear after a minute away", async () => {
   await app.open(other, "/");
   await saveRestingHr("52");
   await away(61_000);
-  await other.locator("dl", { hasText: "52" }).first().waitFor();
+  await other.getByRole("link", { name: /Tim nghỉ\s*52/ }).waitFor();
 });
 
 test("a form that is being filled in keeps what was typed", async () => {
@@ -68,6 +68,7 @@ test("a form that is being filled in keeps what was typed", async () => {
     ["/settings", "heightCm", "171"],
   ]) {
     await app.open(other, path);
+    if (field === "kg") await other.getByRole("button", { name: "Cân nặng" }).click();
     const input = other.locator(`main:visible input[name="${field}"]`);
     await input.fill(value);
     await away(61_000);

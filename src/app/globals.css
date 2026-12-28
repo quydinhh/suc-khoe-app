@@ -13,6 +13,8 @@
   --border: #10201f1f;
   /* Quiet buttons and tiles on a card. */
   --fill: #10201f0f;
+  /* The chosen part of a segmented control, on top of a fill. */
+  --selected: #ffffff;
   /* Health numbers, charts, what is done, and links. */
   --accent: #17695a;
   --accent-foreground: #ffffff;
@@ -46,6 +48,7 @@
     --muted: #9fb2ae;
     --border: #ffffff1c;
     --fill: #ffffff12;
+    --selected: #33494e;
     --accent: #a4e6d6;
     --accent-foreground: #10201f;
     --warn: #ff9d6e;
@@ -66,6 +69,7 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-fill: var(--fill);
+  --color-selected: var(--selected);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-action: var(--action);

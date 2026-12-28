@@ -34,7 +34,7 @@ async function buildUp(ago, { squat, sleep }) {
 }
 
 test("nothing is summed up before the first cycle has built up", async () => {
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   assert.doesNotMatch(await text(), /Tổng kết chu kỳ/);
   await app.open(page, "/progress/cycle?n=1");
   assert.match(await text(), /Không có trang này/i);
@@ -56,7 +56,7 @@ test("the light week opens with what the cycle brought", async () => {
 test("the next one compares with it", async () => {
   await buildUp(6, { squat: 45, sleep: 450 });
   await startedWeeksAgo(9);
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   assert.match(await text(), /Tổng kết chu kỳ 2 .*Giấc ngủ đêm 6 giờ 19 phút Giảm 1 giờ 10 phút so với chu kỳ trước/);
 });
 
@@ -64,12 +64,12 @@ test("an older cycle can still be opened", async () => {
   await main().getByRole("link", { name: "Xem chu kỳ 1" }).click();
   await main().getByRole("heading", { name: "Tổng kết chu kỳ 1", level: 1 }).waitFor();
   assert.match(await text(), /Giấc ngủ đêm 7 giờ 29 phút Mức tạ/);
-  assert.equal(await page.locator('nav a[aria-current="page"]').innerText(), "Tiến bộ");
+  assert.equal(await page.locator('nav a[aria-current="page"]').last().innerText(), "Tiến bộ");
 });
 
 test("after the light week it folds into one line", async () => {
   await startedWeeksAgo(5);
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   assert.equal(await main().getByText("Mức tạ tăng nhiều nhất").isVisible(), false);
   await main().getByText("Tổng kết chu kỳ 1").click();
   await main().getByText("Mức tạ tăng nhiều nhất").waitFor();

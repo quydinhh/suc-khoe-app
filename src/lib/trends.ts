@@ -96,7 +96,7 @@ export function spreadOf(known: readonly Point[], today: string, weeks: number):
   return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
 }
 
-function inRange(points: readonly Point[], today: string, weeks: number): Point[] {
+export function inRange(points: readonly Point[], today: string, weeks: number): Point[] {
   return points.filter(({ day }) => day <= today && daysBetween(day, today) < weeks * DAYS_IN_WEEK);
 }
 
@@ -136,7 +136,7 @@ export function sessionTrend(perWeek: readonly Point[]): Trend | null {
 const oneDecimal = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 export const formatMinutes = (minutes: number) => formatDurationVi(Math.round(minutes));
-export const formatBeats = (beats: number) => `${Math.round(beats)} nhịp/phút`;
+export const formatBeats = (beats: number) => `${Math.round(beats)} bpm`;
 export const formatMs = (ms: number) => `${Math.round(ms)} ms`;
 export const formatSessions = (sessions: number) => `${oneDecimal.format(sessions)} buổi`;
 

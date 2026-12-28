@@ -33,3 +33,14 @@ export const TABS: Tab[] = [
   { href: "/progress", label: "Tiến bộ", icon: "M4 19h16M5 15l4.5-5 3.5 3 6-7M14.5 6H19v4.5" },
   { href: "/settings", label: "Cài đặt", icon: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4" },
 ];
+
+/** Screens that others are opened from, by the name that `?back=` gives them. A screen that has only one way in needs none. */
+const OPENERS = {
+  today: { href: "/", label: "Hôm nay" },
+  history: { href: "/progress/history", label: "Lịch sử" },
+} as const;
+
+/** The screen that `?back=` names, or `usual`. */
+export function openedFrom<T>(back: unknown, usual: T): { href: string; label: string } | T {
+  return typeof back === "string" && Object.hasOwn(OPENERS, back) ? OPENERS[back as keyof typeof OPENERS] : usual;
+}

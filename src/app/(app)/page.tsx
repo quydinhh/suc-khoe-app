@@ -17,7 +17,7 @@ import { getAnalysis } from "@/lib/analysis/store";
 import { hasWatchNumbers, listCheckinsSince } from "@/lib/checkins";
 import { coachToday } from "@/lib/coach-data";
 import { requireOwner } from "@/lib/dal";
-import { addDays, formatDayVi, formatDurationVi } from "@/lib/dates";
+import { addDays, formatClockLength, formatDayVi, formatDurationVi } from "@/lib/dates";
 import { daysOff, getPlanDay, isEditableDay } from "@/lib/plan/week";
 import type { Session } from "@/lib/plan/sessions";
 import { getName } from "@/lib/profile";
@@ -200,43 +200,43 @@ function Morning({ checkin: { readiness, sleepMinutes, sleepScore, restingHr, hr
     <>
       <div className="relative flex h-47 items-center max-[389px]:h-41">
         <SessionFigure session={session} />
-        <div className="relative">
-          <p className="-ml-1 text-[8rem] leading-26 tracking-[-0.02em] text-accent display max-[389px]:text-[6.75rem] max-[389px]:leading-22.5">{readiness ?? "–"}</p>
-          <p className="mt-1 font-semibold">{band ? `Sẵn sàng · ${band.label}` : "Chưa có điểm sẵn sàng"}</p>
+        <Link href="/progress" className="relative">
+          <span className="-ml-1 block text-[8rem] leading-26 tracking-[-0.02em] text-accent display max-[389px]:text-[6.75rem] max-[389px]:leading-22.5">{readiness ?? "–"}</span>
+          <span className="mt-1 block font-semibold">{band ? `Sẵn sàng · ${band.label}` : "Chưa có điểm sẵn sàng"}</span>
           {band ? (
-            <div aria-hidden="true" className="mt-2.5 grid w-30.5 grid-cols-5 gap-0.75">
+            <span aria-hidden="true" className="mt-2.5 grid w-30.5 grid-cols-5 gap-0.75">
               {READINESS_BANDS.toReversed().map(({ min }) => (
                 <span key={min} className={`h-1.25 rounded-full ${min === band.min ? "bg-accent" : "bg-border"}`} />
               ))}
-            </div>
+            </span>
           ) : null}
-        </div>
+        </Link>
       </div>
-      <dl className="relative -mx-5 grid grid-cols-3 divide-x divide-border border-y border-border px-2">
-        <Metric label="Ngủ" value={sleepMinutes === null ? null : clockLength(sleepMinutes)} note={sleepScore === null ? null : `Điểm ${sleepScore}`} />
-        <Metric label="HRV" value={hrvMs} unit="ms" note={usualText(usual.hrvMs)} />
-        <Metric label="Tim nghỉ" value={restingHr} unit="bpm" note={usualText(usual.restingHr)} />
-      </dl>
+      <ul className="relative -mx-5 grid grid-cols-3 divide-x divide-border border-y border-border px-2">
+        <Metric href="/progress/sleep?back=today" label="Ngủ" value={sleepMinutes === null ? null : formatClockLength(sleepMinutes)} note={sleepScore === null ? null : `Điểm ${sleepScore}`} />
+        <Metric href="/progress/hrv?back=today" label="HRV" value={hrvMs} unit="ms" note={usualText(usual.hrvMs)} />
+        <Metric href="/progress/heart?back=today" label="Tim nghỉ" value={restingHr} unit="bpm" note={usualText(usual.restingHr)} />
+      </ul>
     </>
   );
 }
 
-function Metric({ label, value, unit, note }: { label: string; value: string | number | null; unit?: string; note: string | null }) {
+function Metric({ href, label, value, unit, note }: { href: string; label: string; value: string | number | null; unit?: string; note: string | null }) {
   return (
-    <div className="flex min-h-18 flex-col px-3 pt-2 pb-2.5">
-      <dt className="text-sm font-semibold">{label}</dt>
-      <dd className="text-[2.125rem] leading-8.5 display">
-        {value ?? "–"}
-        {unit && value !== null ? <span className="font-sans text-sm font-semibold text-muted"> {unit}</span> : null}
-      </dd>
-      {note ? <dd className="text-xs text-muted">{note}</dd> : null}
-    </div>
+    <li>
+      <Link href={href} className="flex min-h-18 flex-col px-3 pt-2 pb-2.5 active:bg-fill">
+        <span className="text-sm font-semibold">{label}</span>
+        <span className="text-[2.125rem] leading-8.5 display">
+          {value ?? "–"}
+          {unit && value !== null ? <span className="font-sans text-sm font-semibold text-muted"> {unit}</span> : null}
+        </span>
+        {note ? <span className="text-xs text-muted">{note}</span> : null}
+      </Link>
+    </li>
   );
 }
 
 const usualText = (range: Range | null) => (range ? `Thường ${range.low}–${range.high}` : null);
-/** 441 as "7:21". */
-const clockLength = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 
 const FEELING_LABEL: Record<Feeling, string> = { tired: "Thấy mệt", pain: "Bị đau", sick: "Bị ốm", well: "Khỏe lại" };
 

@@ -65,6 +65,9 @@ export function formatDurationVi(totalMinutes: number): string {
   return minutes === 0 ? `${hours} giờ` : `${hours} giờ ${minutes} phút`;
 }
 
+/** 441 -> "7:21". */
+export const formatClockLength = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+
 /** 0 for Monday … 6 for Sunday. */
 export function weekdayIndex(day: string): number {
   return (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;

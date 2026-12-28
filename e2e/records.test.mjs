@@ -40,7 +40,7 @@ test("a lift on the day of a match counts and is not planned again the day after
   await page.locator("[data-extra]", { hasText: "Strength B" }).waitFor();
   await app.open(page, "/plan");
   await page.locator(`#day-${TODAY} [data-extra]`, { hasText: "Strength B" }).waitFor();
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   await page.getByText("Thêm 1 buổi ngoài lịch").waitFor();
 });
 

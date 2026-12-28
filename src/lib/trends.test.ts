@@ -50,7 +50,7 @@ describe("a measurement over time", () => {
     expect(measureTrend(series(28, (ago) => 60 + wobble(ago)), TODAY, 4)?.change).toBe(0);
     const falling = measureTrend(series(28, (ago) => 56 + ago * 0.5 + wobble(ago) / 3), TODAY, 4);
     expect(falling?.change).toBeCloseTo(-13.5, 0);
-    expect(formatChange(falling!.change!, formatBeats)).toMatch(/^Giảm 1[34] nhịp\/phút$/);
+    expect(formatChange(falling!.change!, formatBeats)).toMatch(/^Giảm 1[34] bpm$/);
   });
 
   it("looks only at its own range, today included", () => {

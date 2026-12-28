@@ -6,6 +6,7 @@ import { AdviceNote } from "@/components/advice-note";
 import { SessionScene } from "@/components/figure";
 import { Rows } from "@/components/rows";
 import { Stage, StageBar, StageTitle } from "@/components/stage";
+import { openedFrom } from "@/components/tabs";
 import { buttonClass, Card } from "@/components/ui";
 import { isCardioSession } from "@/lib/activity-form";
 import { listCheckinsSince } from "@/lib/checkins";
@@ -121,7 +122,7 @@ async function Workout({ params, searchParams }: Props) {
     </p>
   ) : null;
 
-  const back = live ? { href: "/", label: "Hôm nay" } : { href: "/plan", label: "Lịch tuần" };
+  const back = openedFrom(query.back, live ? { href: "/", label: "Hôm nay" } : { href: "/plan", label: "Lịch tuần" });
   const start =
     day === null && session !== "rest" ? (
       <Link href={`/workouts/${session}?day=${now}`} className={buttonClass("main")}>

@@ -134,7 +134,7 @@ export function TodayPlanCard({
             </form>
           ) : null}
           {plan.busy ? null : (
-            <Link href={`/workouts/${plan.session}?day=${plan.day}`} className={buttonClass(instead || isOver || awaitsNumbers || plan.session === "rest" ? "quiet" : "main")}>
+            <Link href={`/workouts/${plan.session}?day=${plan.day}&back=today`} className={buttonClass(instead || isOver || awaitsNumbers || plan.session === "rest" ? "quiet" : "main")}>
               {action}
             </Link>
           )}

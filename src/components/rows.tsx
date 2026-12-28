@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Chevron } from "@/components/exercise";
 
-const ROW = "flex min-h-13 items-center justify-between gap-3 py-2";
+export const ROW = "flex min-h-13 items-center justify-between gap-3 py-2";
 
 /** A card made of rows with a line between them. */
 export function Rows({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -10,7 +10,7 @@ export function Rows({ children, className = "" }: { children: ReactNode; classN
 }
 
 /** `note` is a second line under the title. */
-function RowText({ title, note, value }: { title: ReactNode; note?: ReactNode; value?: ReactNode }) {
+export function RowText({ title, note, value }: { title: ReactNode; note?: ReactNode; value?: ReactNode }) {
   return (
     <>
       <span className="min-w-0 flex-1">
@@ -22,7 +22,7 @@ function RowText({ title, note, value }: { title: ReactNode; note?: ReactNode; v
   );
 }
 
-type RowProps = Parameters<typeof RowText>[0];
+export type RowProps = Parameters<typeof RowText>[0];
 
 export function Row({ icon, ...text }: RowProps & { icon?: ReactNode }) {
   return (

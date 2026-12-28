@@ -16,7 +16,7 @@ type Props = { searchParams: Promise<{ n?: string | string[] }> };
 
 export default function CyclePage(props: Props) {
   return (
-    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-2xl bg-surface" />}>
+    <Suspense fallback={<div aria-busy="true" className="h-96 animate-pulse rounded-[22px] bg-surface" />}>
       <Review {...props} />
     </Suspense>
   );
@@ -33,11 +33,13 @@ async function Review({ searchParams }: Props) {
   return (
     <>
       <Stage opened>
-        <StageBar back={{ href: "/progress", label: "Tiến bộ" }} />
+        <StageBar back={{ href: "/progress/training", label: "Tập luyện" }} />
         <StageTitle>Tổng kết chu kỳ {number}</StageTitle>
-        <Dates review={review} />
+        <p className="mt-1 text-sm text-muted">
+          <Dates review={review} />
+        </p>
       </Stage>
-      <Card className="pb-1!">
+      <Card>
         <CycleResult review={review} />
       </Card>
     </>

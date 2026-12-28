@@ -88,14 +88,14 @@ after(async () => {
 });
 
 test("the progress page offers a copy until one is taken", async () => {
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   await page.getByRole("heading", { name: "Bản sao dữ liệu" }).waitFor();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Tải dữ liệu về máy" }).click()]);
   assert.equal(JSON.parse(readFileSync(await download.path(), "utf8")).version, 4);
   await page.getByRole("heading", { name: "Bản sao dữ liệu" }).waitFor({ state: "detached" });
 
   await app.sql("update app_state set value = $1 where key = 'exported_on'", [day(-7)]);
-  await app.open(page, "/progress");
+  await app.open(page, "/progress/training");
   await page.getByText("Lần cuối").waitFor();
 });
 

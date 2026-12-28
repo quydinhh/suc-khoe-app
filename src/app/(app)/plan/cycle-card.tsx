@@ -24,7 +24,7 @@ export function CycleCard({ cycle }: { cycle: Cycle }) {
       </div>
       <p className="text-sm text-muted">{cycle.light ? "Tuần nhẹ: giữ mức tạ, bớt một nửa số hiệp, chạy nửa bài." : `Tăng dần tới tuần ${CYCLE_WEEKS - 1}, tuần ${CYCLE_WEEKS} tập nhẹ.`}</p>
       {cycle.light ? (
-        <Link href="/progress" className="flex min-h-11 items-center text-sm font-medium text-accent">
+        <Link href="/progress/training" className="flex min-h-11 items-center text-sm font-medium text-accent">
           Xem tổng kết chu kỳ {cycle.number}
         </Link>
       ) : null}

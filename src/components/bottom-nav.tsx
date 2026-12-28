@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { TABS } from "./tabs";
+import { openedFrom, TABS } from "./tabs";
 
 export function BottomNav() {
   return (
-    // The path of a page with a dynamic segment is unknown while prerendering.
+    // The path of a page with a dynamic segment, and what follows any path, are unknown while prerendering.
     <Suspense fallback={<Tabs pathname="" />}>
       <CurrentTabs />
     </Suspense>
@@ -15,7 +15,8 @@ export function BottomNav() {
 }
 
 function CurrentTabs() {
-  return <Tabs pathname={usePathname()} />;
+  const pathname = usePathname();
+  return <Tabs pathname={openedFrom(useSearchParams().get("back"), null)?.href ?? pathname} />;
 }
 
 function Tabs({ pathname }: { pathname: string }) {
