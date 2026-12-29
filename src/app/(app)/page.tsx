@@ -21,7 +21,7 @@ import { addDays, formatClockLength, formatDayVi, formatDurationVi } from "@/lib
 import { daysOff, getPlanDay, isEditableDay } from "@/lib/plan/week";
 import type { Session } from "@/lib/plan/sessions";
 import { getName } from "@/lib/profile";
-import { planFor, planSimulation } from "@/lib/training/conditioning";
+import { planEasy, planSimulation } from "@/lib/training/conditioning";
 import { READINESS_BANDS, readinessBand, type Feeling } from "@/lib/training/readiness";
 import { extraSessions, isReplaced, sessionResult, strengthProgress } from "@/lib/training/results";
 import type { Range, Usual } from "@/lib/training/usual";
@@ -130,7 +130,7 @@ async function TodayContent() {
           illness={illness}
           feeling={checkin?.feeling ?? null}
           lifts={lifts.map(({ exercise, suggestion }) => ({ exercise, kg: suggestion.kg, sets: suggestion.sets, amount: suggestion.amount }))}
-          run={cardio === "zone2" ? planFor(cardio, activities, heart, cycle) : null}
+          run={cardio === "zone2" ? planEasy(activities, heart, cycle) : null}
           simulation={cardio === "match_sim" ? planSimulation(activities, heart, cycle, advice?.level) : null}
           result={result}
           progress={strengthProgress(plan, logs, cycle)}

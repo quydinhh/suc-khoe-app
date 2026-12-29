@@ -244,7 +244,7 @@ export const GUIDES: Record<Session, SessionGuide> = {
     tone: "intense",
     load: 3,
     minutes: [75, 90],
-    effort: "rất nặng",
+    effort: "trên sân, rất nặng",
     blocks: [
       {
         kind: "steps",

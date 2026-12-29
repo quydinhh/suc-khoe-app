@@ -402,8 +402,3 @@ export function planFromMatch(workouts: readonly Workout[], heart: Heart): RunPl
     ],
   };
 }
-
-/** The numbers that belong to the next easy session or, for a match, to the runs around it. `workouts` are newest first. */
-export function planFor(session: "football" | "zone2", workouts: readonly Workout[], heart: Heart, cycle: Cycle): RunPlan | null {
-  return session === "football" ? planFromMatch(workouts, heart) : planEasy(workouts, heart, cycle);
-}

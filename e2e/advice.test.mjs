@@ -125,6 +125,9 @@ test("a hard session beside the plan holds the next one back, on every page", as
   assert.match(shown, /Tập như lịch, giữ sức một chút/);
   await app.open(page, `/workouts/football?day=${day()}`);
   assert.match(await text(), /Tập như lịch, giữ sức một chút/);
+  // A real match: nothing on its page is about the treadmill.
+  assert.match(await text(), /75–90 phút, trên sân, rất nặng/);
+  assert.doesNotMatch(await text(), /Vùng nhịp tim|Chạy mô phỏng trận/);
   assert.equal((await analyse()).appToday.advice.level, "steady");
 
   // A match two days ago, on a day the plan had for something else: two hard days in a row hold the weights too.

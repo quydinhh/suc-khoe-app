@@ -10,7 +10,7 @@ import { buttonClass, Card } from "@/components/ui";
 import type { Activity } from "@/db/schema";
 import { ACTIVITY_FIELDS, EFFORTS, displayNumber, type ActivityKey, type CardioSession } from "@/lib/activity-form";
 import { SESSION_LABEL } from "@/lib/plan/sessions";
-import { estimateEffort, planFor, planSimulation, reviewWorkout, type Heart } from "@/lib/training/conditioning";
+import { estimateEffort, planEasy, planSimulation, reviewWorkout, type Heart } from "@/lib/training/conditioning";
 import type { Cycle } from "@/lib/training/cycle";
 import type { AdviceLevel } from "@/lib/training/readiness";
 import { NextRun, RunPage } from "./run-plan";
@@ -53,7 +53,7 @@ export function CardioPage({
   guide: ReactNode;
 }) {
   const saved = workouts.find((workout) => workout.day === day && workout.session === session);
-  const plan = session === "match_sim" ? null : planFor(session, workouts, heart, cycle);
+  const easy = session === "zone2" ? planEasy(workouts, heart, cycle) : null;
   const simulation = session === "match_sim" ? planSimulation(workouts, heart, cycle, saved ? null : level) : null;
   const label = SESSION_LABEL[session];
   const edit = `/activity?session=${session}&day=${day}`;
@@ -80,7 +80,7 @@ export function CardioPage({
         </Card>
         <Numbers activity={saved} />
         {simulation ? <NextRun key={simulation.kind} simulation={simulation} /> : null}
-        {plan ? <PlanCard title={session === "football" ? plan.title : `Lần sau: ${plan.title}`} text={plan.text} targets={<RunTargets plan={plan} />} /> : null}
+        {easy ? <PlanCard title={`Lần sau: ${easy.title}`} text={easy.text} targets={<RunTargets plan={easy} />} /> : null}
         {guide}
       </>
     );
@@ -133,7 +133,7 @@ export function CardioPage({
         <div className="mt-2 empty:hidden">{advice}</div>
       </Stage>
       {notice}
-      {plan ? <PlanCard title={session === "football" ? plan.title : `Đề xuất lần này: ${plan.title}`} text={plan.text} targets={<RunTargets plan={plan} />} /> : null}
+      {easy ? <PlanCard title={`Đề xuất lần này: ${easy.title}`} text={easy.text} targets={<RunTargets plan={easy} />} /> : null}
       {rest}
     </>
   );

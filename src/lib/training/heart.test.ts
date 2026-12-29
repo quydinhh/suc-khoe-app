@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
-import { easyBand, heartLimit, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
+import { easyBand, heartLimit, planEasy, planFromMatch, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 
 const EMPTY = Object.fromEntries(ACTIVITY_KEYS.map((key) => [key, null])) as ActivityMetrics;
@@ -40,18 +40,18 @@ describe("the easy zone", () => {
   it("is the watch's own when the resting heart rate is known", () => {
     // 59% and 74% of the 140 beats between 60 and 200, one beat short of the next zone.
     expect(easyBand(200, 60)).toEqual([143, 163]);
-    expect(planFor("zone2", [], WATCH, CYCLE)).toMatchObject({ text: expect.stringContaining("“Ưa khí cơ bản” trên đồng hồ"), targets: [{ value: "143–163" }] });
-    expect(planFor("football", [], WATCH, CYCLE)?.targets[0]).toEqual({ label: "Zone 2", value: "143–163" });
+    expect(planEasy([], WATCH, CYCLE)).toMatchObject({ text: expect.stringContaining("“Ưa khí cơ bản” trên đồng hồ"), targets: [{ value: "143–163" }] });
+    expect(planFromMatch([], WATCH)?.targets[0]).toEqual({ label: "Zone 2", value: "143–163" });
   });
 
   it("falls back to a share of the limit without a resting heart rate", () => {
     expect(easyBand(200, null)).toEqual([128, 152]);
-    expect(planFor("zone2", [], heart({ watchMax: 200 }), CYCLE)?.text).toContain("tối đa trên đồng hồ (200)");
-    expect(planFor("zone2", [], heart({ ageMax: 188, resting: 60 }), CYCLE)?.text).toContain("ước tính theo tuổi (188)");
+    expect(planEasy([], heart({ watchMax: 200 }), CYCLE)?.text).toContain("tối đa trên đồng hồ (200)");
+    expect(planEasy([], heart({ ageMax: 188, resting: 60 }), CYCLE)?.text).toContain("ước tính theo tuổi (188)");
   });
 
   it("says so when the sessions went above what the watch is set to", () => {
-    const text = planFor("zone2", [match("2026-11-19", 172, 205), match("2026-11-17", 175, 208)], WATCH, CYCLE)?.text;
+    const text = planEasy([match("2026-11-19", 172, 205), match("2026-11-17", 175, 208)], WATCH, CYCLE)?.text;
     expect(text).toContain("Bạn từng lên tới 208, cao hơn mức cài trên đồng hồ (200).");
   });
 

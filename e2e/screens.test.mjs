@@ -70,6 +70,13 @@ for (const path of screens) {
       const content = await page.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(content <= width, `${content} px of content at ${width} px`);
     }
+    // What iOS takes the colour of its status bar from, and only then leaves the page below it sharp.
+    const strip = await page.locator("[data-status-bar]").evaluate((bar) => {
+      const { top, width, height } = bar.getBoundingClientRect();
+      const { position, backgroundColor, zIndex } = getComputedStyle(bar);
+      return { top, isWide: width === innerWidth, isHigh: height > 10, position, backgroundColor, zIndex };
+    });
+    assert.deepEqual(strip, { top: 0, isWide: true, isHigh: true, position: "fixed", backgroundColor: "rgb(15, 26, 29)", zIndex: "40" });
     assert.deepEqual(app.pageErrors, []);
   });
 }

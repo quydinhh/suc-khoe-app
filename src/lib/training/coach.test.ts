@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITY_KEYS, type ActivityMetrics } from "@/lib/activity-form";
 import { dailyNotes, isHardTomorrow, isStrained, unrecovered, weekStats, weekVerdict, type CoachDay, type CoachInput, type ExerciseSetLog } from "./coach";
-import { estimateEffort, heartBand, ownEffort, peakHr, planFor, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
+import { estimateEffort, heartBand, ownEffort, peakHr, planEasy, planFromMatch, planSimulation, reviewWorkout, type Heart, type Workout } from "./conditioning";
 import { cycleOn } from "./cycle";
 import { liftHistories } from "./lifts";
 import { mainPrescriptions } from "./guides";
@@ -51,7 +51,7 @@ describe("workout review", () => {
     const hard = { ...MATCH, avgHr: 160, maxHr: 190 };
     const light = workout("2026-11-24", "football", { avgHr: 125, maxHr: 150, aerobicEffect: 2, zone3Minutes: 5, zone4Minutes: 1, zone5Minutes: 0 });
     expect(peakHr([light, hard])).toBe(190);
-    expect(planFor("zone2", [light, hard], NO_HEART, CYCLE)?.targets[0].value).toBe("122–144");
+    expect(planEasy([light, hard], NO_HEART, CYCLE)?.targets[0].value).toBe("122–144");
     expect(reviewWorkout(light, [hard], NO_HEART)[0].text).toContain("66% mức tối đa");
     // On its own the light match does not show how high the heart can go.
     expect(peakHr([light])).toBeNull();
@@ -96,9 +96,9 @@ describe("workout review", () => {
   });
 
   it("takes easy running and match targets from the peak", () => {
-    expect(planFor("zone2", [MATCH], NO_HEART, CYCLE)?.targets[0].value).toBe("115–137");
-    expect(planFor("football", [MATCH], NO_HEART, CYCLE)?.targets).toHaveLength(3);
-    expect(planFor("zone2", [], NO_HEART, CYCLE)).toMatchObject({ title: "35 phút nhẹ", targets: [] });
+    expect(planEasy([MATCH], NO_HEART, CYCLE)?.targets[0].value).toBe("115–137");
+    expect(planFromMatch([MATCH], NO_HEART)?.targets).toHaveLength(3);
+    expect(planEasy([], NO_HEART, CYCLE)).toMatchObject({ title: "35 phút nhẹ", targets: [] });
   });
 });
 
