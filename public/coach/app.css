@@ -330,6 +330,8 @@ svg .gr{stroke:var(--eq)}
 .swr :is(small,span){display:block;font-size:13px;line-height:17px;color:var(--mu)}
 .swr b{display:block;font:800 22px/26px var(--disp);white-space:nowrap}.swr .bad span{color:var(--bad);font-weight:600}
 .swc{margin-top:12px}.swc .btn3{flex:1}
+.swl{margin:8px 0 14px}.swq{font-size:15px;line-height:20px;font-weight:600;margin-bottom:6px}
+.swb{display:inline-flex;align-items:center;gap:6px;margin-right:8px;vertical-align:top}.swb .ic{width:18px;height:18px}
 .dxl{display:grid;gap:10px;margin-top:12px}
 .dx{border-radius:18px;padding:14px;background:var(--fill)}
 .dx .btn3{background:var(--trk)}.dx .btn3.dk{background:var(--ink)}
