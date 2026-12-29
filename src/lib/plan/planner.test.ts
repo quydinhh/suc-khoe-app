@@ -19,19 +19,32 @@ function plan(days: PlanDayInput[], extra: Partial<Omit<PlanInput, "days">> = {}
   return { sessions, notes: weekNotes(sessions, extra.before?.at(-1) ?? null) };
 }
 
-const USUAL_FOOTBALL = { [TUE]: { football: true }, [THU]: { football: true } };
+const TWO_MATCHES = { [TUE]: { football: true }, [THU]: { football: true } };
 
-const USUAL: Session[] = ["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"];
+/** A week with nothing special in it: no match until the owner picks one. */
+const USUAL: Session[] = ["strength_a", "match_sim", "rest", "match_sim", "strength_b", "zone2", "rest"];
 
 describe("planDays", () => {
   it("returns the usual week when nothing special is going on", () => {
-    const result = plan(week(USUAL_FOOTBALL));
-    expect(result.sessions).toEqual(["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"]);
+    expect(plan(week()).sessions).toEqual(USUAL);
   });
 
-  it("replaces missing matches with match-simulation runs", () => {
-    const result = plan(week());
-    expect(result.sessions).toEqual(["strength_a", "match_sim", "rest", "match_sim", "strength_b", "zone2", "rest"]);
+  it("keeps the day before a match free of strength and hard runs", () => {
+    const eves = (matches: number[]) => {
+      const { sessions } = plan([...week(Object.fromEntries(matches.map((day) => [day, { football: true }]))), ...week(), ...week(), ...week()], { before: USUAL });
+      return matches.filter((day) => day > 0).map((day) => sessions[day - 1]);
+    };
+    for (const matches of [[TUE], [WED], [THU], [FRI], [SAT], [SUN], [WED, FRI], [WED, SAT], [TUE, FRI]]) {
+      for (const eve of eves(matches)) expect(["zone2", "rest"]).toContain(eve);
+    }
+  });
+
+  it("does not follow a match and a lift with a hard run", () => {
+    const { sessions } = plan([...week({ [MON]: { busy: true }, [TUE]: { coach: true }, [WED]: { football: true } }), ...week(), ...week(), ...week()], {
+      coachDayMode: "none",
+      before: ["strength_b", "match_sim", "rest", "match_sim", "strength_a", "rest", "zone2"],
+    });
+    expect(sessions.slice(0, 7)).toEqual(["rest", "rest", "football", "strength_b", "zone2", "match_sim", "strength_a"]);
   });
 
   it("counts a match played on top of a lift as one of the week's hard sessions", () => {
@@ -43,7 +56,7 @@ describe("planDays", () => {
   });
 
   it("moves a session off a busy day instead of dropping it", () => {
-    const result = plan(week({ ...USUAL_FOOTBALL, [MON]: { busy: true } }));
+    const result = plan(week({ ...TWO_MATCHES, [MON]: { busy: true } }));
     expect(result.sessions[MON]).toBe("rest");
     expect(result.sessions).toContain("strength_a");
     expect(result.sessions).toContain("strength_b");
@@ -87,13 +100,12 @@ describe("planDays", () => {
 
   it("leaves coaching days alone in normal mode", () => {
     const coach = { [MON]: { coach: true }, [WED]: { coach: true }, [FRI]: { coach: true } };
-    const result = plan(week({ ...USUAL_FOOTBALL, ...coach }));
-    expect(result.sessions).toEqual(["strength_a", "football", "rest", "football", "strength_b", "zone2", "rest"]);
+    expect(plan(week(coach)).sessions).toEqual(USUAL);
   });
 
   it("puts nothing on coaching days in 'none' mode", () => {
     const coach = { [MON]: { coach: true }, [WED]: { coach: true }, [FRI]: { coach: true } };
-    const result = plan(week({ ...USUAL_FOOTBALL, ...coach }), { coachDayMode: "none" });
+    const result = plan(week({ ...TWO_MATCHES, ...coach }), { coachDayMode: "none" });
     expect([result.sessions[MON], result.sessions[WED], result.sessions[FRI]]).toEqual(["rest", "rest", "rest"]);
     expect(result.sessions[TUE]).toBe("football");
   });
@@ -119,13 +131,13 @@ describe("planDays", () => {
   });
 
   it("respects a manual pick and does not repeat it", () => {
-    const result = plan(week({ ...USUAL_FOOTBALL, [WED]: { locked: "zone2" } }));
+    const result = plan(week({ ...TWO_MATCHES, [WED]: { locked: "zone2" } }));
     expect(result.sessions[WED]).toBe("zone2");
     expect(result.sessions.filter((s) => s === "zone2")).toHaveLength(1);
   });
 
   it("does not start the week with strength right after a strength Sunday", () => {
-    const result = plan(week(USUAL_FOOTBALL), { before: ["strength_a"] });
+    const result = plan(week(TWO_MATCHES), { before: ["strength_a"] });
     expect(["strength_a", "strength_b"]).not.toContain(result.sessions[MON]);
     expect(result.sessions).toContain("strength_a");
   });
@@ -142,7 +154,7 @@ describe("planDays", () => {
   });
 
   it("flags heavy legs the day before a match", () => {
-    const result = plan(week(USUAL_FOOTBALL));
+    const result = plan(week({ ...TWO_MATCHES, [MON]: { locked: "strength_a" } }));
     expect(result.notes).toContainEqual({ code: "strength_before_match", day: MON });
   });
 
@@ -194,7 +206,7 @@ describe("planDays", () => {
 });
 
 describe("planning across weeks", () => {
-  const usualWeek = week(USUAL_FOOTBALL);
+  const usualWeek = week();
   const weeks = (first: PlanDayInput[], rest: PlanDayInput[] = usualWeek) => plan([...first, ...rest, ...rest, ...rest]).sessions;
 
   /** Strength on Monday, the middle of the week called off, Saturday and Sunday free. */

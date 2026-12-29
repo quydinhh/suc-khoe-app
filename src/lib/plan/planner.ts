@@ -56,7 +56,11 @@ const COST = {
   /** Each day past LONG_STRENGTH_GAP costs this times 1, 3, 5 and so on, up to MAX_DAYS_TOO_MANY days. */
   longStrengthGap: 2,
   longHardStreak: 90,
-  strengthBeforeMatch: 12,
+  /** A third hard day in a row. */
+  hardStreak: 35,
+  strengthBeforeMatch: 60,
+  /** On top of `backToBackHighIntensity`: a match needs fresh legs more than a run does. */
+  runBeforeMatch: 60,
   strengthBetweenMatches: 45,
   strengthBeforeRun: 6,
   strengthAfterHighIntensity: 6,
@@ -208,9 +212,11 @@ function addDay(state: State, day: number, session: Session, forced: boolean, in
     if (session === "football" && state.beforePrevious === "football") cost += COST.strengthBetweenMatches;
   }
   if (isHighIntensity(session) && previous && isHighIntensity(previous)) cost += COST.backToBackHighIntensity;
+  if (session === "football" && previous === "match_sim") cost += COST.runBeforeMatch;
 
   const hardStreak = isHard(session) ? state.hardStreak + 1 : 0;
   if (hardStreak > MAX_HARD_STREAK) cost += COST.longHardStreak;
+  else if (hardStreak === MAX_HARD_STREAK && !forced) cost += COST.hardStreak;
   if (isHard(session) && ++week.hard > MAX_HARD_DAYS) cost += COST.tooManyHardDays;
 
   const endsWeek = day % DAYS_IN_WEEK === DAYS_IN_WEEK - 1;

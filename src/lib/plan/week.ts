@@ -22,7 +22,7 @@ const LOOKAHEAD_WEEKS = 3;
 const HISTORY_DAYS = 14;
 
 /** Raise this when the planning rules change, so stored weeks are laid out again. */
-const PLANNER_VERSION = 4;
+const PLANNER_VERSION = 5;
 const REFRESHED_KEY = "plan_refreshed";
 
 export type WeekPlan = { monday: string; days: PlanDay[]; notes: PlanNote[] };
