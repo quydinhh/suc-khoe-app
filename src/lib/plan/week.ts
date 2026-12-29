@@ -22,7 +22,7 @@ const LOOKAHEAD_WEEKS = 3;
 const HISTORY_DAYS = 14;
 
 /** Raise this when the planning rules change, so stored weeks are laid out again. */
-const PLANNER_VERSION = 3;
+const PLANNER_VERSION = 4;
 const REFRESHED_KEY = "plan_refreshed";
 
 export type WeekPlan = { monday: string; days: PlanDay[]; notes: PlanNote[] };
@@ -35,11 +35,14 @@ export type DayPatch = Partial<Pick<PlanDay, "football" | "coach" | "busy" | "do
 /** Any fixed number: whoever changes the plan holds the lock with this one. */
 const PLAN_LOCK = 7201;
 
-/** The owner's usual week until they change it in settings: matches on Tuesday and Thursday. */
+/**
+ * The owner's usual week until they change it in settings. No day has a match
+ * until the owner picks one, and a day spent coaching leaves no time to train.
+ */
 const DEFAULT_SETTINGS: PlanDefaults = {
-  defaultFootballDays: [1, 3],
+  defaultFootballDays: [],
   defaultCoachDays: [],
-  coachDayMode: "normal",
+  coachDayMode: "none",
 };
 
 /**

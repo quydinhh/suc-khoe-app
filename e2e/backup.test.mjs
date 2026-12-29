@@ -157,10 +157,12 @@ test("a copy from before the profile still loads", async () => {
   const { code, printed } = await inNewDatabase(() => runScript(RESTORE, write("version3.json", before)));
   assert.equal(code, 0, printed);
 
-  const { version, migration } = await exported();
+  const { version, migration, planSettings } = await exported();
   const { exportedAt, ...old } = before;
   assert.ok(exportedAt);
-  assert.deepEqual(await exported(), { ...old, version, migration, profile: [], weighIns: [] });
+  // Since then no day has a match by itself.
+  const [{ updatedAt }] = planSettings;
+  assert.deepEqual(await exported(), { ...old, version, migration, profile: [], weighIns: [], planSettings: [{ ...old.planSettings[0], defaultFootballDays: [], updatedAt }] });
 });
 
 test("numbers from before a migration that changes them are changed too, later ones are not", async () => {

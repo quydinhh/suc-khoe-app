@@ -42,6 +42,28 @@ test("taking the day off back offers training again", async () => {
   assert.match(await today(), /false$/);
 });
 
+test("a new plan has no match until the owner picks a day", async () => {
+  const booked = () => app.sql("select string_agg(day::text, ',') from plan_days where football or session = 'football'");
+  assert.equal(await booked(), "");
+  const chosen = day(8);
+  await app.open(page, `/plan?week=${chosen}`);
+  const card = await openDay(page, chosen);
+  await card.getByRole("button", { name: "Có trận đá banh" }).click();
+  assert.equal(await eventually(booked, chosen), chosen);
+  await card.getByRole("button", { name: "Có trận đá banh" }).click();
+  assert.equal(await eventually(booked, ""), "");
+});
+
+test("a day spent coaching has no training of its own", async () => {
+  await app.sql("update plan_days set session = 'strength_a', manual = false, football = false where day = $1", [TODAY]);
+  const card = await openControls();
+  await card.getByRole("button", { name: "Làm coach" }).click();
+  assert.equal(await eventually(today, "rest false"), "rest false");
+  assert.notEqual(await later(), "0", "the session moves to a later day");
+  await card.getByRole("button", { name: "Làm coach" }).click();
+  await eventually(() => app.sql("select coach from plan_days where day = $1", [TODAY]), "false");
+});
+
 test("a session picked by hand stays where it is", async () => {
   const card = await openControls();
   await card.getByRole("button", { name: "Đổi buổi tập" }).click();

@@ -128,9 +128,9 @@ export const planSettings = pgTable(
   "plan_settings",
   {
     id: integer("id").primaryKey().default(1),
-    defaultFootballDays: smallint("default_football_days").array().notNull().default(sql`'{1,3}'::smallint[]`),
+    defaultFootballDays: smallint("default_football_days").array().notNull().default(sql`'{}'::smallint[]`),
     defaultCoachDays: smallint("default_coach_days").array().notNull().default(sql`'{}'::smallint[]`),
-    coachDayMode: text("coach_day_mode").$type<CoachDayMode>().notNull().default("normal"),
+    coachDayMode: text("coach_day_mode").$type<CoachDayMode>().notNull().default("none"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
