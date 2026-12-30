@@ -155,6 +155,7 @@ html[data-embed] .bar [aria-current]{background:#3a4d50;color:#fff;font-weight:6
 .kl .val{flex:none;text-align:right;font:800 26px/27px var(--disp);white-space:nowrap}
 .kl .val em{font:600 13px/17px var(--sf);margin-left:2px;color:var(--mu)}.kl .val small{font:400 14px/18px var(--sf)}
 .kl .val.up{color:var(--tint)}
+.kl .nd{display:block}.kl .nd.up{color:var(--tint)}.kl .nd.doi,.kl .nd.xet,.kl .nd.pain,.kl .nd.down{color:var(--ink);font-weight:600}
 .kl .did::after{content:"";position:absolute;inset:0;background:#0f1a1dcc}.kl .did .ic{position:absolute;z-index:1;inset:19px;color:var(--mint);stroke-width:3}
 .why{display:flex;align-items:flex-start;gap:8px;margin-top:6px;min-height:44px;font-size:16px;line-height:21px;color:#d3dfdc}
 .why>.ic{margin-top:11px;color:var(--mint);stroke-width:2.4}.why.pain>.ic,.why.down>.ic,.why.stall>.ic{color:var(--bad)}
